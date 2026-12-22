@@ -6,7 +6,7 @@ enum GoalRecordMappingError: Error, Equatable, Sendable {
     case invalidRecord
 }
 
-private typealias GoalRecord = DuoPlannerSchemaV2.GoalRecord
+private typealias V2GoalRecord = DuoPlannerSchemaV2.GoalRecord
 
 @MainActor
 final class SwiftDataGoalRepository: GoalRepository {
@@ -80,21 +80,21 @@ final class SwiftDataGoalRepository: GoalRepository {
         try context.save()
     }
 
-    private func records() throws -> [GoalRecord] {
-        try context.fetch(FetchDescriptor<GoalRecord>())
+    private func records() throws -> [V2GoalRecord] {
+        try context.fetch(FetchDescriptor<V2GoalRecord>())
     }
 
-    private func record(id: UUID) throws -> GoalRecord? {
+    private func record(id: UUID) throws -> V2GoalRecord? {
         try records().first { $0.id == id }
     }
 
-    private func insertRecord() -> GoalRecord {
-        let stored = GoalRecord()
+    private func insertRecord() -> V2GoalRecord {
+        let stored = V2GoalRecord()
         context.insert(stored)
         return stored
     }
 
-    private func mapped(_ record: GoalRecord) throws -> Goal {
+    private func mapped(_ record: V2GoalRecord) throws -> Goal {
         guard let goal = record.asGoal() else { throw GoalRecordMappingError.invalidRecord }
         return goal
     }
