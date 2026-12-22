@@ -59,6 +59,23 @@ private func goal(
     #expect(PeriodKey.life.ancestorPeriodKeys().isEmpty)
 }
 
+@Test func ancestorPeriodKeysKeepBoundaryDaysInsideEveryAncestor() throws {
+    for raw in ["2025-12-29", "2026-03-31"] {
+        let day = try key(raw)
+        let ancestors = day.ancestorPeriodKeys()
+        #expect(!ancestors.isEmpty)
+        for ancestor in ancestors {
+            #expect(ancestor.contains(day))
+        }
+    }
+    #expect(try key("2025-12-29").ancestorPeriodKeys().map(\.rawValue) == [
+        "2026-W01", "2025-12", "2025-Q4", "2025", "life",
+    ])
+    #expect(try key("2026-03-31").ancestorPeriodKeys().map(\.rawValue) == [
+        "2026-W14", "2026-03", "2026-Q1", "2026", "life",
+    ])
+}
+
 @Test func childPeriodSummariesCountGoalsAndRollUpProgress() throws {
     let week = try goal("Week", "2026-W16")
     let done = try goal("Done", "2026-04-15", parent: week.id, status: .completed)

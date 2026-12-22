@@ -42,8 +42,8 @@ public final class SpreadSession {
         loadGeneration += 1
         let generation = loadGeneration
         do {
-            let loadedGoals = try await repository.goals(for: period).sorted(by: GoalCascade.ordered)
             let loadedCatalog = try await repository.allGoals()
+            let loadedGoals = loadedCatalog.filter { $0.periodKey == period }.sorted(by: GoalCascade.ordered)
             var progress: [UUID: Double] = [:]
             for goal in loadedGoals {
                 progress[goal.id] = GoalCascade.progress(for: goal.id, in: loadedCatalog)
