@@ -1,6 +1,6 @@
 import SwiftUI
 
-enum DisplayPosture: Equatable {
+enum DisplayPosture: Equatable, Sendable {
     case folded
     case unfolded(hingeGap: CGFloat, leftWidth: CGFloat, rightWidth: CGFloat)
 
@@ -9,17 +9,27 @@ enum DisplayPosture: Equatable {
     static func derive(
         size: CGSize,
         horizontalSizeClass: UserInterfaceSizeClass?,
+        leftRatio: CGFloat = 0.5
+    ) -> DisplayPosture {
+        let wide = horizontalSizeClass == .regular || size.width > size.height
+        return wide ? unfoldedLayout(size: size, leftRatio: leftRatio) : .folded
+    }
+
+    #if DEBUG
+    static func derive(
+        size: CGSize,
+        horizontalSizeClass: UserInterfaceSizeClass?,
         leftRatio: CGFloat = 0.5,
-        override: DisplayPostureOverride = .automatic
+        override: DisplayPostureOverride
     ) -> DisplayPosture {
         switch override {
         case .folded: return .folded
         case .unfolded: return unfoldedLayout(size: size, leftRatio: leftRatio)
         case .automatic:
-            let wide = horizontalSizeClass == .regular || size.width > size.height
-            return wide ? unfoldedLayout(size: size, leftRatio: leftRatio) : .folded
+            return derive(size: size, horizontalSizeClass: horizontalSizeClass, leftRatio: leftRatio)
         }
     }
+    #endif
 
     static func unfoldedLayout(size: CGSize, leftRatio: CGFloat) -> DisplayPosture {
         let gap = hingeGap
@@ -30,9 +40,11 @@ enum DisplayPosture: Equatable {
     }
 }
 
-enum DisplayPostureOverride: Equatable {
+#if DEBUG
+enum DisplayPostureOverride: Equatable, Sendable {
     case automatic, folded, unfolded
 }
+#endif
 
 private struct DisplayPostureKey: EnvironmentKey {
     static let defaultValue: DisplayPosture = .folded

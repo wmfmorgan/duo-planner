@@ -73,34 +73,3 @@ import Testing
     #expect(router.scrollAnchors[month] == "keep")
     #expect(router.navStack.isEmpty)
 }
-
-@MainActor
-@Test func flowCRouterStateUntouchedByPostureSimulation() throws {
-    let week = try #require(PeriodKey(rawValue: "2026-W16"))
-    let goalID = UUID()
-    let editorID = UUID()
-    let router = PlannerRouter(
-        activeSpread: week,
-        selectedGoalID: goalID,
-        activeEditorID: editorID
-    )
-    router.setScrollAnchor("week-anchor")
-    router.openGoal(id: goalID)
-
-    let snapshot = (
-        router.activeSpread,
-        router.mode,
-        router.selectedGoalID,
-        router.activeEditorID,
-        router.scrollAnchors,
-        router.navStack
-    )
-
-    // Posture lives in the app shell; the router is never notified.
-    #expect(router.activeSpread == snapshot.0)
-    #expect(router.mode == snapshot.1)
-    #expect(router.selectedGoalID == snapshot.2)
-    #expect(router.activeEditorID == snapshot.3)
-    #expect(router.scrollAnchors == snapshot.4)
-    #expect(router.navStack == snapshot.5)
-}

@@ -10,27 +10,31 @@ struct RootShellView: View {
 
     var body: some View {
         GeometryReader { proxy in
-            let posture = DisplayPosture.derive(
-                size: proxy.size,
-                horizontalSizeClass: horizontalSizeClass,
-                leftRatio: router.activeSpread.level.spreadLeftRatio,
-                override: currentOverride
-            )
+            let posture = derivedPosture(size: proxy.size)
             VStack(spacing: 8) {
                 chrome
                 workspace
             }
-            .padding(8)
             .environment(\.displayPosture, posture)
         }
+        .padding(8)
         .accessibilityIdentifier("root-shell")
     }
 
-    private var currentOverride: DisplayPostureOverride {
+    private func derivedPosture(size: CGSize) -> DisplayPosture {
         #if DEBUG
-        postureOverride
+        DisplayPosture.derive(
+            size: size,
+            horizontalSizeClass: horizontalSizeClass,
+            leftRatio: router.activeSpread.level.spreadLeftRatio,
+            override: postureOverride
+        )
         #else
-        .automatic
+        DisplayPosture.derive(
+            size: size,
+            horizontalSizeClass: horizontalSizeClass,
+            leftRatio: router.activeSpread.level.spreadLeftRatio
+        )
         #endif
     }
 
@@ -60,7 +64,7 @@ struct RootShellView: View {
     private var workspace: some View {
         switch router.mode {
         case .spread:
-            TwoPageSpreadShell(leftRatio: router.activeSpread.level.spreadLeftRatio) {
+            TwoPageSpreadShell {
                 spreadPane(title: "Left")
             } right: {
                 spreadPane(title: "Right")
@@ -99,16 +103,16 @@ struct RootShellView: View {
         Goal(id: Self.demoGoalID, title: "Demo goal", periodKey: router.activeSpread)
     }
 
-    private static let demoGoalID = UUID(uuidString: "AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE")!
+    private static let demoGoalID = UUID(uuidString: "AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE") ?? UUID()
 
     private func samplePeriod(for level: TimeframeLevel) -> PeriodKey {
         switch level {
         case .life: .life
-        case .year: PeriodKey(rawValue: "2026")!
-        case .quarter: PeriodKey(rawValue: "2026-Q2")!
-        case .month: PeriodKey(rawValue: "2026-04")!
-        case .week: PeriodKey(rawValue: "2026-W16")!
-        case .day: PeriodKey(rawValue: "2026-04-15")!
+        case .year: PeriodKey(rawValue: "2026") ?? .life
+        case .quarter: PeriodKey(rawValue: "2026-Q2") ?? .life
+        case .month: PeriodKey(rawValue: "2026-04") ?? .life
+        case .week: PeriodKey(rawValue: "2026-W16") ?? .life
+        case .day: PeriodKey(rawValue: "2026-04-15") ?? .life
         }
     }
 }

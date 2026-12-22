@@ -3,7 +3,6 @@ import DuoPlannerCore
 
 struct TwoPageSpreadShell<Left: View, Right: View>: View {
     @Environment(\.displayPosture) private var posture
-    var leftRatio: CGFloat = 0.5
     @ViewBuilder var left: () -> Left
     @ViewBuilder var right: () -> Right
 
@@ -16,20 +15,12 @@ struct TwoPageSpreadShell<Left: View, Right: View>: View {
             }
             .tabViewStyle(.page(indexDisplayMode: .automatic))
         case .unfolded(let hingeGap, let leftWidth, let rightWidth):
-            let widths = split(leftWidth: leftWidth, rightWidth: rightWidth)
             HStack(spacing: hingeGap) {
-                left().frame(width: widths.left)
-                right().frame(width: widths.right)
+                left().frame(width: leftWidth)
+                right().frame(width: rightWidth)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-    }
-
-    private func split(leftWidth: CGFloat, rightWidth: CGFloat) -> (left: CGFloat, right: CGFloat) {
-        let usable = leftWidth + rightWidth
-        let ratio = min(max(leftRatio, 0.2), 0.8)
-        let left = max((usable * ratio).rounded(.down), 1)
-        return (left, max(usable - left, 1))
     }
 }
 
