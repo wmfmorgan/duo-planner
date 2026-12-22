@@ -38,11 +38,11 @@ final class EventKitCalendarProvider: CalendarEventProvider {
         return CalendarEventItem.displaySorted(items)
     }
 
-    static func occurrenceID(eventIdentifier: String?, title: String?, startDate: Date) -> String {
+    nonisolated static func occurrenceID(eventIdentifier: String?, title: String?, startDate: Date) -> String {
         "\(eventIdentifier ?? title ?? "")-\(Int(startDate.timeIntervalSince1970))"
     }
 
-    static func map(_ status: EKAuthorizationStatus) -> CalendarAuthStatus {
+    nonisolated static func map(_ status: EKAuthorizationStatus) -> CalendarAuthStatus {
         switch status {
         case .notDetermined: return .notDetermined
         case .restricted: return .restricted
