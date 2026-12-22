@@ -27,13 +27,55 @@ jobs:
           set -euo pipefail
           PROJECT="Apps/DuoPlannerApp/DuoPlannerApp.xcodeproj"
           SCHEME="DuoPlannerApp"
-          DEST="$(
-            xcodebuild -project "$PROJECT" -scheme "$SCHEME" -showdestinations 2>/dev/null \
-              | sed -n 's/.*platform:iOS Simulator,.* id:\([^,]*\),.* name:\(iPhone[^}]*\).*/id=\1/p' \
-              | head -n 1
-          )"
+          pick_simulator_dest() {
+            local udid
+            udid="$(
+              xcrun simctl list devices available -j 2>/dev/null | python3 -c '
+import json, sys
+try:
+    data = json.load(sys.stdin)
+except json.JSONDecodeError:
+    sys.exit(0)
+by_runtime = sorted(
+    ((k, v) for k, v in data.get("devices", {}).items() if "iOS" in k),
+    key=lambda kv: kv[0],
+    reverse=True,
+)
+for _runtime, devices in by_runtime:
+    iphones = [
+        d for d in devices
+        if d.get("isAvailable") and "iPhone" in d.get("name", "")
+    ]
+    if iphones:
+        print(iphones[0]["udid"])
+        break
+' || true
+            )"
+            if [ -n "$udid" ]; then
+              echo "id=$udid"
+              return 0
+            fi
+            local showdest
+            showdest="$(xcodebuild -project "$PROJECT" -scheme "$SCHEME" -showdestinations 2>&1 || true)"
+            udid="$(printf '%s\n' "$showdest" | sed -n 's/.*platform:iOS Simulator,.* id:\([^,]*\),.* name:\(iPhone[^}]*\).*/\1/p' | sed -n '1p')"
+            if [ -n "$udid" ]; then
+              echo "id=$udid"
+              return 0
+            fi
+            return 1
+          }
+          DEST=""
+          for attempt in 1 2 3 4 5; do
+            DEST="$(pick_simulator_dest || true)"
+            if [ -n "$DEST" ]; then
+              break
+            fi
+            echo "iPhone Simulator not ready (attempt $attempt/5), retrying in 3s..."
+            sleep 3
+          done
           if [ -z "$DEST" ]; then
-            echo "No iPhone Simulator destination found"
+            echo "No iPhone Simulator destination found after retries"
+            xcrun simctl list devices available || true
             xcodebuild -project "$PROJECT" -scheme "$SCHEME" -showdestinations || true
             exit 1
           fi
