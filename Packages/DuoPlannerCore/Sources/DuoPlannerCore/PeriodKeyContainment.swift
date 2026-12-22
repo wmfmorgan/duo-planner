@@ -77,7 +77,7 @@ extension PeriodKey {
 
     private static let isoCalendar: Calendar = {
         var calendar = Calendar(identifier: .iso8601)
-        calendar.timeZone = TimeZone(secondsFromGMT: 0) ?? TimeZone(identifier: "GMT")!
+        calendar.timeZone = TimeZone.gmt
         return calendar
     }()
 }

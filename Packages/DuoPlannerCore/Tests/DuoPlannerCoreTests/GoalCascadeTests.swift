@@ -85,6 +85,13 @@ private func goal(
     #expect(GoalCascade.descendants(of: year.id, in: goals).map(\.title) == ["Earlier", "Nested", "Later"])
 }
 
+@Test func descendantsAreSafeAgainstCycles() throws {
+    var year = try goal("Year", "2026")
+    let quarter = try goal("Quarter", "2026-Q2", parent: year.id)
+    year.parentID = quarter.id
+    #expect(GoalCascade.descendants(of: year.id, in: [year, quarter]).map(\.title) == ["Quarter"])
+}
+
 @Test func progressRollsUpLeavesParentsAndArchivedChildren() throws {
     let leafDone = try goal("Done", "2026-04-03", status: .completed)
     let leafOpen = try goal("Open", "2026-04-04")

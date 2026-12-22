@@ -35,21 +35,20 @@ final class SwiftDataGoalRepository: GoalRepository {
     }
 
     func all() throws -> [Goal] {
-        try records().map { try mapped($0) }.sorted {
-            $0.sortOrder != $1.sortOrder ? $0.sortOrder < $1.sortOrder : $0.title < $1.title
-        }
+        try records().map { try mapped($0) }.sorted(by: GoalCascade.ordered)
     }
 
     func save(_ goal: Goal) async throws {
-        var snapshot = try all().filter { $0.id != goal.id }
+        let storedRecords = try records()
+        var snapshot = try storedRecords.map { try mapped($0) }.filter { $0.id != goal.id }
         snapshot.append(goal)
         try GoalCascade.validate(goal, in: snapshot)
         for child in snapshot where child.parentID == goal.id {
             try GoalCascade.validate(child, in: snapshot)
         }
-        let stored = try record(id: goal.id) ?? insertRecord()
+        let stored = storedRecords.first { $0.id == goal.id } ?? insertRecord()
         stored.apply(goal)
-        stored.parent = try goal.parentID.flatMap { try record(id: $0) }
+        stored.parent = goal.parentID.flatMap { parentID in storedRecords.first { $0.id == parentID } }
         try context.save()
     }
 

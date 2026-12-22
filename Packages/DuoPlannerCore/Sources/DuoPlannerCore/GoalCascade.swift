@@ -16,8 +16,8 @@ public enum GoalCascade: Sendable {
         var cursor: UUID? = parentID
         var seen: Set<UUID> = [goal.id]
         while let id = cursor {
-            if id == goal.id || !seen.insert(id).inserted { throw GoalCascadeError.cycle }
-            cursor = resolvedParentID(of: id, proposed: goal, in: goals)
+            if !seen.insert(id).inserted { throw GoalCascadeError.cycle }
+            cursor = goals.first(where: { $0.id == id })?.parentID
         }
         guard parent.level < goal.level else { throw GoalCascadeError.invalidLevel }
         guard parent.periodKey.contains(goal.periodKey) else { throw GoalCascadeError.periodNotContained }
@@ -32,7 +32,13 @@ public enum GoalCascade: Sendable {
     }
 
     public static func descendants(of id: UUID, in goals: [Goal]) -> [Goal] {
-        children(of: id, in: goals).flatMap { [$0] + descendants(of: $0.id, in: goals) }
+        descendants(of: id, in: goals, visiting: [id])
+    }
+
+    public static func ordered(_ lhs: Goal, _ rhs: Goal) -> Bool {
+        if lhs.sortOrder != rhs.sortOrder { return lhs.sortOrder < rhs.sortOrder }
+        if lhs.title != rhs.title { return lhs.title < rhs.title }
+        return lhs.id.uuidString < rhs.id.uuidString
     }
 
     public static func ancestors(of id: UUID, in goals: [Goal]) -> [Goal] {
@@ -52,6 +58,15 @@ public enum GoalCascade: Sendable {
         return [goal] + ancestors(of: id, in: goals)
     }
 
+    private static func descendants(of id: UUID, in goals: [Goal], visiting: Set<UUID>) -> [Goal] {
+        children(of: id, in: goals).flatMap { child in
+            guard !visiting.contains(child.id) else { return [Goal]() }
+            var next = visiting
+            next.insert(child.id)
+            return [child] + descendants(of: child.id, in: goals, visiting: next)
+        }
+    }
+
     private static func progress(for goalID: UUID, in goals: [Goal], visiting: Set<UUID>) -> Double {
         guard let goal = goals.first(where: { $0.id == goalID }), !visiting.contains(goalID) else { return 0 }
         let activeChildren = children(of: goalID, in: goals).filter { $0.status != .archived }
@@ -60,13 +75,5 @@ public enum GoalCascade: Sendable {
         next.insert(goalID)
         let total = activeChildren.reduce(0.0) { $0 + progress(for: $1.id, in: goals, visiting: next) }
         return total / Double(activeChildren.count)
-    }
-
-    private static func resolvedParentID(of id: UUID, proposed goal: Goal, in goals: [Goal]) -> UUID? {
-        id == goal.id ? goal.parentID : goals.first(where: { $0.id == id })?.parentID
-    }
-
-    private static func ordered(_ lhs: Goal, _ rhs: Goal) -> Bool {
-        lhs.sortOrder != rhs.sortOrder ? lhs.sortOrder < rhs.sortOrder : lhs.title < rhs.title
     }
 }
