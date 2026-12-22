@@ -1,6 +1,6 @@
 import Foundation
 
-public enum GoalStatus: String, Sendable, Codable {
+public enum GoalStatus: String, CaseIterable, Sendable, Codable {
     case toDo, doing, done, cancelled
 
     public static var active: Self { .toDo }

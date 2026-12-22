@@ -4,7 +4,8 @@ public enum RolloverChoice: String, Sendable { case keepToday, tomorrow, cancel 
 
 public enum RolloverPlanner: Sendable {
     public static func candidates(in goals: [Goal], today: PeriodKey) -> [Goal] {
-        goals.filter {
+        guard today.level == .day else { return [] }
+        return goals.filter {
             $0.level == .day && ($0.status == .toDo || $0.status == .doing)
                 && $0.periodKey.rawValue < today.rawValue
         }.sorted(by: GoalCascade.ordered)

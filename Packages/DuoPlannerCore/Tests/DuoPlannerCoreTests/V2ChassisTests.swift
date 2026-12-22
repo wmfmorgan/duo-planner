@@ -130,6 +130,49 @@ private func goal(
     #expect(again.rolledOverFromPeriodKey?.rawValue == "2026-04-01")
 }
 
+@Test func rolloverIgnoresNonDayTodayKeys() throws {
+    let past = try goal("Past", "2026-04-03", status: .doing)
+    let catalog = [past]
+    for raw in ["2026-W14", "life", "2026", "2026-Q2", "2026-04"] {
+        let today = try key(raw)
+        #expect(RolloverPlanner.candidates(in: catalog, today: today).isEmpty)
+        #expect(RolloverPlanner.plan(goals: catalog, today: today).isEmpty)
+    }
+}
+
+@Test func rolloverApplyKeepTodayTomorrowAndCancel() throws {
+    let today = try key("2026-04-04")
+    let past = try goal("Past", "2026-04-03", status: .doing)
+
+    let kept = RolloverPlanner.apply(.keepToday, to: past, today: today)
+    #expect(kept.periodKey == today)
+    #expect(kept.rolledOverFromPeriodKey?.rawValue == "2026-04-03")
+    #expect(kept.status == .doing)
+
+    let tomorrow = RolloverPlanner.apply(.tomorrow, to: past, today: today)
+    #expect(tomorrow.periodKey.rawValue == "2026-04-05")
+    #expect(tomorrow.rolledOverFromPeriodKey?.rawValue == "2026-04-03")
+
+    let cancelled = RolloverPlanner.apply(.cancel, to: past, today: today)
+    #expect(cancelled.status == .cancelled)
+    #expect(cancelled.periodKey.rawValue == "2026-04-03")
+    #expect(cancelled.id == past.id)
+}
+
+@Test func deleteSubtreeRemovesDescendantsBeforeTheRoot() async throws {
+    let repo = MemoryGoalRepository()
+    let week = try goal("Week", "2026-W14")
+    let day = try goal("Day", "2026-04-03", parent: week.id)
+    let sub = try goal("Sub", "2026-04-03", parent: day.id)
+    try await repo.save(week)
+    try await repo.save(day)
+    try await repo.save(sub)
+
+    try await repo.deleteSubtree(id: week.id)
+    #expect(await repo.deletionOrder() == [sub.id, day.id, week.id])
+    #expect(try await repo.allGoals().isEmpty)
+}
+
 @Test func goalFilterMatchesResolvedDomainStatusAndSearch() async throws {
     let repo = MemoryGoalRepository()
     let life = try goal("Life", "life", domain: .health)
@@ -142,11 +185,16 @@ private func goal(
 
 private actor MemoryGoalRepository: GoalRepository {
     private var stored: [UUID: Goal] = [:]
+    private var deletedIDs: [UUID] = []
     func goals(for periodKey: PeriodKey) async throws -> [Goal] { stored.values.filter { $0.periodKey == periodKey } }
     func allGoals() async throws -> [Goal] { Array(stored.values) }
     func goal(id: UUID) async throws -> Goal? { stored[id] }
     func descendants(of id: UUID) async throws -> [Goal] { GoalCascade.descendants(of: id, in: Array(stored.values)) }
     func ancestors(of id: UUID) async throws -> [Goal] { GoalCascade.ancestors(of: id, in: Array(stored.values)) }
     func save(_ goal: Goal) async throws { stored[goal.id] = goal }
-    func delete(id: UUID) async throws { stored.removeValue(forKey: id) }
+    func delete(id: UUID) async throws {
+        deletedIDs.append(id)
+        stored.removeValue(forKey: id)
+    }
+    func deletionOrder() -> [UUID] { deletedIDs }
 }

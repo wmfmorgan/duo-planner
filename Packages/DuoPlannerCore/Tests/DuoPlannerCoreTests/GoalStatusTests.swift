@@ -16,6 +16,7 @@ import Testing
     #expect(GoalStatus.toDo.rawValue == "toDo")
     #expect(GoalStatus.done.rawValue == "done")
     #expect(GoalStatus.cancelled.rawValue == "cancelled")
+    #expect(GoalStatus.allCases == [.toDo, .doing, .done, .cancelled])
 }
 
 @Test func lifeDomainHasEightFixedCases() {
