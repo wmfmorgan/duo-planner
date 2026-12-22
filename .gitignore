@@ -1,0 +1,14 @@
+.build/
+.swiftpm/
+Packages/DuoPlannerCore/.build/
+Packages/DuoPlannerCore/.swiftpm/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+*.xccheckout
+*.moved-aside
+*.hmap
+*.ipa
+*.dSYM.zip
+*.dSYM
+.DS_Store

@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  core-linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: swift-actions/setup-swift@v2
+        with:
+          swift-version: "6.1.2"
+      - name: make ci
+        run: make ci
+
+  app-macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: make ci
+        run: make ci
+      - name: Build and test DuoPlannerApp
+        run: |
+          set -euo pipefail
+          PROJECT="Apps/DuoPlannerApp/DuoPlannerApp.xcodeproj"
+          SCHEME="DuoPlannerApp"
+          DEST="$(
+            xcodebuild -project "$PROJECT" -scheme "$SCHEME" -showdestinations 2>/dev/null \
+              | sed -n 's/.*platform:iOS Simulator,.* id:\([^,]*\),.* name:\(iPhone[^}]*\).*/id=\1/p' \
+              | head -n 1
+          )"
+          if [ -z "$DEST" ]; then
+            echo "No iPhone Simulator destination found"
+            xcodebuild -project "$PROJECT" -scheme "$SCHEME" -showdestinations || true
+            exit 1
+          fi
+          echo "Using destination $DEST"
+          xcodebuild \
+            -project "$PROJECT" \
+            -scheme "$SCHEME" \
+            -destination "$DEST" \
+            -sdk iphonesimulator \
+            CODE_SIGNING_ALLOWED=NO \
+            build test

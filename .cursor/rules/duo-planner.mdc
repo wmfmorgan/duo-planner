@@ -1,0 +1,13 @@
+---
+description: duo-planner native Swift/SwiftUI repo rules
+alwaysApply: true
+---
+
+# duo-planner
+
+- Native iOS 18.0+ Swift/SwiftUI. No third-party packages without Bill's OK.
+- Hand-written production churn cap: target ~300, hard cap 380 (additions + deletions). Tests, docs/config, and generated Xcode project files excluded.
+- `Packages/DuoPlannerCore`: `Foundation` and `Observation` only. No SwiftUI, SwiftData, CloudKit, UIKit, or EventKit.
+- Run `make ci` before every push and paste the output in the PR.
+- No direct push to `main`.
+- CloudKit-safe SwiftData: no unique attributes; defaulted/optional stored fields; optional relationships with inverses; versioned schemas.
