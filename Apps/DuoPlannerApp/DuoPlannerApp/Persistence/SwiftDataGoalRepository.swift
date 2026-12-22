@@ -18,6 +18,10 @@ final class SwiftDataGoalRepository: GoalRepository {
         try all().filter { $0.periodKey == periodKey }
     }
 
+    func allGoals() async throws -> [Goal] {
+        try all()
+    }
+
     func goal(id: UUID) async throws -> Goal? {
         try record(id: id).flatMap { try mapped($0) }
     }

@@ -22,9 +22,12 @@ public final class SpreadSession {
     public var goals: [Goal] = []
     public var events: [CalendarEventItem] = []
     public var progressByGoal: [UUID: Double] = [:]
+    public var childSummaries: [PeriodRollup] = []
+    public var cascadeGoals: [Goal] = []
     public var authStatus: CalendarAuthStatus = .notDetermined
     public var draftTitle = ""
     public var lastErrorMessage: String?
+    public private(set) var catalog: [Goal] = []
 
     private let repository: any GoalRepository
     private let calendar: any CalendarEventProvider
@@ -40,11 +43,13 @@ public final class SpreadSession {
         let generation = loadGeneration
         do {
             let loadedGoals = try await repository.goals(for: period).sorted(by: GoalCascade.ordered)
+            let loadedCatalog = try await repository.allGoals()
             var progress: [UUID: Double] = [:]
             for goal in loadedGoals {
-                let descendants = try await repository.descendants(of: goal.id)
-                progress[goal.id] = GoalCascade.progress(for: goal.id, in: [goal] + descendants)
+                progress[goal.id] = GoalCascade.progress(for: goal.id, in: loadedCatalog)
             }
+            let summaries = period.childPeriods(in: loadedCatalog).map { GoalCascade.rollup(for: $0, in: loadedCatalog) }
+            let pinned = GoalCascade.pinnedGoals(for: period, in: loadedCatalog)
             let status = await calendar.authStatus
             var loadedEvents: [CalendarEventItem] = []
             if status.allowsEventRead, let range = period.dateInterval() {
@@ -54,7 +59,10 @@ public final class SpreadSession {
             }
             guard loadGeneration == generation, !Task.isCancelled else { return }
             goals = loadedGoals
+            catalog = loadedCatalog
             progressByGoal = progress
+            childSummaries = summaries
+            cascadeGoals = pinned
             authStatus = status
             events = loadedEvents
             lastErrorMessage = nil
@@ -86,6 +94,23 @@ public final class SpreadSession {
     public func toggle(_ goal: Goal, period: PeriodKey) async {
         var updated = goal
         updated.status = goal.status == .completed ? .active : .completed
+        updated.updatedAt = Date()
+        do {
+            try await repository.save(updated)
+            lastErrorMessage = nil
+            await load(period: period)
+        } catch {
+            lastErrorMessage = error.localizedDescription
+        }
+    }
+
+    public func parentCandidates(for goal: Goal) -> [Goal] {
+        GoalCascade.parentCandidates(for: goal, in: catalog)
+    }
+
+    public func pin(_ goal: Goal, to parentID: UUID?, period: PeriodKey) async {
+        var updated = goal
+        updated.parentID = parentID
         updated.updatedAt = Date()
         do {
             try await repository.save(updated)
