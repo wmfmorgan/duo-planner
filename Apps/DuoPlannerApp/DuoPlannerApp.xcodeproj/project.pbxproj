@@ -28,6 +28,9 @@
 		A1000000000000000000004A /* HigherLevelSpreadTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000004B /* HigherLevelSpreadTests.swift */; };
 		A1000000000000000000004C /* DuoPlannerSchemaV2.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000004D /* DuoPlannerSchemaV2.swift */; };
 		A1000000000000000000004E /* SchemaV2SmokeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000004F /* SchemaV2SmokeTests.swift */; };
+		A10000000000000000000056 /* SwiftDataRolloverStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000057 /* SwiftDataRolloverStore.swift */; };
+		A10000000000000000000058 /* SchemaV1toV2MigrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000059 /* SchemaV1toV2MigrationTests.swift */; };
+		A1000000000000000000005A /* RolloverStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000005B /* RolloverStoreTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -63,6 +66,9 @@
 		A1000000000000000000004B /* HigherLevelSpreadTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HigherLevelSpreadTests.swift; sourceTree = "<group>"; };
 		A1000000000000000000004D /* DuoPlannerSchemaV2.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DuoPlannerSchemaV2.swift; sourceTree = "<group>"; };
 		A1000000000000000000004F /* SchemaV2SmokeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SchemaV2SmokeTests.swift; sourceTree = "<group>"; };
+		A10000000000000000000057 /* SwiftDataRolloverStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwiftDataRolloverStore.swift; sourceTree = "<group>"; };
+		A10000000000000000000059 /* SchemaV1toV2MigrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SchemaV1toV2MigrationTests.swift; sourceTree = "<group>"; };
+		A1000000000000000000005B /* RolloverStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RolloverStoreTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -116,7 +122,9 @@
 			children = (
 				A10000000000000000000027 /* SchemaSmokeTests.swift */,
 				A1000000000000000000004F /* SchemaV2SmokeTests.swift */,
+				A10000000000000000000059 /* SchemaV1toV2MigrationTests.swift */,
 				A1000000000000000000002A /* GoalRepositoryTests.swift */,
+				A1000000000000000000005B /* RolloverStoreTests.swift */,
 				A1000000000000000000002D /* DisplayPostureTests.swift */,
 				A1000000000000000000003B /* EventKitCalendarProviderTests.swift */,
 				A1000000000000000000003D /* DayWeekSpreadTests.swift */,
@@ -141,6 +149,7 @@
 				A10000000000000000000024 /* DuoPlannerSchemaV1.swift */,
 				A1000000000000000000004D /* DuoPlannerSchemaV2.swift */,
 				A10000000000000000000029 /* SwiftDataGoalRepository.swift */,
+				A10000000000000000000057 /* SwiftDataRolloverStore.swift */,
 			);
 			path = Persistence;
 			sourceTree = "<group>";
@@ -264,6 +273,7 @@
 				A10000000000000000000014 /* DuoPlannerSchemaV1.swift in Sources */,
 				A1000000000000000000004C /* DuoPlannerSchemaV2.swift in Sources */,
 				A10000000000000000000018 /* SwiftDataGoalRepository.swift in Sources */,
+				A10000000000000000000056 /* SwiftDataRolloverStore.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -273,7 +283,9 @@
 			files = (
 				A10000000000000000000017 /* SchemaSmokeTests.swift in Sources */,
 				A1000000000000000000004E /* SchemaV2SmokeTests.swift in Sources */,
+				A10000000000000000000058 /* SchemaV1toV2MigrationTests.swift in Sources */,
 				A10000000000000000000019 /* GoalRepositoryTests.swift in Sources */,
+				A1000000000000000000005A /* RolloverStoreTests.swift in Sources */,
 				A1000000000000000000001D /* DisplayPostureTests.swift in Sources */,
 				A1000000000000000000003A /* EventKitCalendarProviderTests.swift in Sources */,
 				A1000000000000000000003C /* DayWeekSpreadTests.swift in Sources */,

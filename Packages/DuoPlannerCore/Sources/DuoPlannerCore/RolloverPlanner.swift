@@ -12,7 +12,13 @@ public enum RolloverPlanner: Sendable {
     }
 
     public static func plan(goals: [Goal], today: PeriodKey) -> [Goal] {
-        candidates(in: goals, today: today).map { moved($0, to: today) }
+        var byID: [UUID: Goal] = [:]
+        for candidate in candidates(in: goals, today: today) {
+            for item in movedWithDayDescendants(candidate, to: today, in: goals) {
+                byID[item.id] = item
+            }
+        }
+        return byID.values.sorted(by: GoalCascade.ordered)
     }
 
     public static func apply(_ choice: RolloverChoice, to goal: Goal, today: PeriodKey) -> Goal {
@@ -24,6 +30,26 @@ public enum RolloverPlanner: Sendable {
             next.status = .cancelled
             return next
         }
+    }
+
+    public static func moves(
+        for choice: RolloverChoice, goal: Goal, today: PeriodKey, in goals: [Goal]
+    ) -> [Goal] {
+        switch choice {
+        case .cancel: return [apply(.cancel, to: goal, today: today)]
+        case .keepToday: return movedWithDayDescendants(goal, to: today, in: goals)
+        case .tomorrow: return movedWithDayDescendants(goal, to: day(after: today) ?? today, in: goals)
+        }
+    }
+
+    public static func movedWithDayDescendants(_ goal: Goal, to day: PeriodKey, in goals: [Goal]) -> [Goal] {
+        let origin = goal.periodKey
+        var result = [moved(goal, to: day)]
+        for descendant in GoalCascade.descendants(of: goal.id, in: goals)
+        where descendant.level == .day && descendant.periodKey == origin {
+            result.append(moved(descendant, to: day))
+        }
+        return result
     }
 
     public static func moved(_ goal: Goal, to day: PeriodKey) -> Goal {
