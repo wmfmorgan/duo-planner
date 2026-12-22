@@ -22,4 +22,7 @@ import Testing
     #expect(goal.status == .active)
     #expect(goal.sortOrder == 2)
     #expect(goal.updatedAt == stamp)
+    #expect(goal.goalDescription == nil)
+    #expect(goal.tags.isEmpty)
+    #expect(goal.domain == nil)
 }

@@ -78,7 +78,7 @@ extension PeriodKey {
 
     nonisolated static func activeYears(in goals: [Goal]) -> [PeriodKey] {
         Set(goals.compactMap { goal -> String? in
-            guard goal.periodKey.level != .life, goal.status != .archived else { return nil }
+            guard goal.periodKey.level != .life, goal.status != .cancelled else { return nil }
             return String(goal.periodKey.rawValue.prefix(4))
         }).sorted().compactMap { PeriodKey(rawValue: $0) }
     }

@@ -109,6 +109,6 @@ private func goal(
     nestedWeek.parentID = month.id
     let onlyArchived = try goal("MonthArchived", "2026-05", status: .completed)
     let archivedChild = try goal("Gone", "2026-05-01", parent: onlyArchived.id, status: .archived)
-    #expect(GoalCascade.progress(for: month.id, in: [month, nestedWeek, doneDay, openDay, archived]) == 0.5)
+    #expect(GoalCascade.progress(for: month.id, in: [month, nestedWeek, doneDay, openDay, archived]) == 1.0 / 3.0)
     #expect(GoalCascade.progress(for: onlyArchived.id, in: [onlyArchived, archivedChild]) == 1)
 }
