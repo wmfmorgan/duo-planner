@@ -24,7 +24,11 @@ final class EventKitCalendarProvider: CalendarEventProvider {
         let predicate = store.predicateForEvents(withStart: start, end: end, calendars: nil)
         let items = store.events(matching: predicate).map { event in
             CalendarEventItem(
-                id: event.eventIdentifier ?? "\(event.startDate.timeIntervalSince1970)-\(event.title ?? "")",
+                id: Self.occurrenceID(
+                    eventIdentifier: event.eventIdentifier,
+                    title: event.title,
+                    startDate: event.startDate
+                ),
                 title: event.title ?? "",
                 start: event.startDate,
                 end: event.endDate,
@@ -32,6 +36,10 @@ final class EventKitCalendarProvider: CalendarEventProvider {
             )
         }
         return CalendarEventItem.displaySorted(items)
+    }
+
+    static func occurrenceID(eventIdentifier: String?, title: String?, startDate: Date) -> String {
+        "\(eventIdentifier ?? title ?? "")-\(Int(startDate.timeIntervalSince1970))"
     }
 
     static func map(_ status: EKAuthorizationStatus) -> CalendarAuthStatus {

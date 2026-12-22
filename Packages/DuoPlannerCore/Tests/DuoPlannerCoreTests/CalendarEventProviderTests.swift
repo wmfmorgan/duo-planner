@@ -115,6 +115,42 @@ private func event(
 }
 
 @MainActor
+@Test func staleSpreadLoadDoesNotOverwriteNewerLoad() async throws {
+    let dayA = try #require(PeriodKey(rawValue: "2026-04-15"))
+    let dayB = try #require(PeriodKey(rawValue: "2026-04-16"))
+    let repo = DelayedGoalRepository()
+    try await repo.save(Goal(title: "Slow day", periodKey: dayA))
+    try await repo.save(Goal(title: "Fast day", periodKey: dayB))
+    await repo.setDelay(period: dayA, nanoseconds: 80_000_000)
+    let session = SpreadSession(
+        repository: repo,
+        calendar: StubCalendarEventProvider(status: .denied)
+    )
+
+    async let slow: Void = session.load(period: dayA)
+    try await Task.sleep(nanoseconds: 10_000_000)
+    await session.load(period: dayB)
+    await slow
+
+    #expect(session.goals.map(\.title) == ["Fast day"])
+    #expect(session.lastErrorMessage == nil)
+}
+
+@MainActor
+@Test func addGoalFailurePreservesDraftTitleAndSetsLastErrorMessage() async throws {
+    let day = try #require(PeriodKey(rawValue: "2026-04-15"))
+    let session = SpreadSession(
+        repository: FailingSaveRepository(),
+        calendar: StubCalendarEventProvider(status: .denied)
+    )
+    session.draftTitle = "Keep me"
+    await session.addGoal(period: day)
+    #expect(session.draftTitle == "Keep me")
+    #expect(session.lastErrorMessage != nil)
+    #expect(session.goals.isEmpty)
+}
+
+@MainActor
 @Test func spreadSessionConnectCalendarRequestsAccessThenLoadsEvents() async throws {
     let day = try #require(PeriodKey(rawValue: "2026-04-15"))
     let range = try #require(day.dateInterval())
@@ -160,4 +196,37 @@ private actor MemoryGoalRepository: GoalRepository {
     func delete(id: UUID) async throws {
         stored.removeValue(forKey: id)
     }
+}
+
+private actor DelayedGoalRepository: GoalRepository {
+    private var stored: [UUID: Goal] = [:]
+    private var delayedPeriod: PeriodKey?
+    private var delayNanoseconds: UInt64 = 0
+
+    func setDelay(period: PeriodKey, nanoseconds: UInt64) {
+        delayedPeriod = period
+        delayNanoseconds = nanoseconds
+    }
+
+    func goals(for periodKey: PeriodKey) async throws -> [Goal] {
+        if periodKey == delayedPeriod {
+            try await Task.sleep(nanoseconds: delayNanoseconds)
+        }
+        return stored.values.filter { $0.periodKey == periodKey }
+    }
+
+    func goal(id: UUID) async throws -> Goal? { stored[id] }
+    func descendants(of id: UUID) async throws -> [Goal] { GoalCascade.descendants(of: id, in: Array(stored.values)) }
+    func ancestors(of id: UUID) async throws -> [Goal] { GoalCascade.ancestors(of: id, in: Array(stored.values)) }
+    func save(_ goal: Goal) async throws { stored[goal.id] = goal }
+    func delete(id: UUID) async throws { stored.removeValue(forKey: id) }
+}
+
+private actor FailingSaveRepository: GoalRepository {
+    func goals(for periodKey: PeriodKey) async throws -> [Goal] { [] }
+    func goal(id: UUID) async throws -> Goal? { nil }
+    func descendants(of id: UUID) async throws -> [Goal] { [] }
+    func ancestors(of id: UUID) async throws -> [Goal] { [] }
+    func save(_ goal: Goal) async throws { throw GoalCascadeError.parentNotFound }
+    func delete(id: UUID) async throws {}
 }

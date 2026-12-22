@@ -26,7 +26,7 @@ public protocol CalendarEventProvider: Sendable {
     func events(from start: Date, to end: Date) async throws -> [CalendarEventItem]
 }
 
-public final class StubCalendarEventProvider: CalendarEventProvider, @unchecked Sendable {
+public actor StubCalendarEventProvider: CalendarEventProvider {
     public var status: CalendarAuthStatus
     public var storedEvents: [CalendarEventItem]
 
