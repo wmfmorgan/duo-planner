@@ -89,6 +89,8 @@ struct RootShellView: View {
     private var leftPane: some View {
         if let session, router.activeSpread.level == .day || router.activeSpread.level == .week {
             DayWeekLeftPane(period: router.activeSpread, session: session, router: router)
+        } else if let session {
+            HigherLevelLeftPane(session: session, router: router)
         } else {
             spreadPane(title: "Left")
         }
@@ -96,7 +98,7 @@ struct RootShellView: View {
 
     @ViewBuilder
     private var rightPane: some View {
-        if let session, router.activeSpread.level == .day || router.activeSpread.level == .week {
+        if let session {
             SpreadGoalsPane(period: router.activeSpread, session: session, router: router)
         } else {
             spreadPane(title: "Right")

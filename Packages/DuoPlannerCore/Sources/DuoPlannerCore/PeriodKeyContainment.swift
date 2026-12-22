@@ -49,7 +49,7 @@ extension PeriodKey {
 
     private func quarterNumber(forMonth month: Int) -> Int { (month - 1) / 3 + 1 }
 
-    private var isoWeekRawValue: String? {
+    var isoWeekRawValue: String? {
         guard let date = dayDate else { return nil }
         let c = Self.isoCalendar.dateComponents([.yearForWeekOfYear, .weekOfYear], from: date)
         guard let year = c.yearForWeekOfYear, let week = c.weekOfYear else { return nil }
@@ -63,7 +63,7 @@ extension PeriodKey {
         return Self.isoCalendar.date(from: DateComponents(year: y, month: m, day: d))
     }
 
-    private var isoWeekThursday: Date? {
+    var isoWeekThursday: Date? {
         guard level == .week, let year = Int(rawValue.prefix(4)), let week = Int(rawValue.suffix(2)) else { return nil }
         var components = DateComponents()
         components.yearForWeekOfYear = year
@@ -75,7 +75,7 @@ extension PeriodKey {
         return date
     }
 
-    private static let isoCalendar: Calendar = {
+    static let isoCalendar: Calendar = {
         var calendar = Calendar(identifier: .iso8601)
         calendar.timeZone = TimeZone.gmt
         return calendar

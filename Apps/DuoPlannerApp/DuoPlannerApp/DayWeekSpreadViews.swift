@@ -56,14 +56,28 @@ struct SpreadGoalsPane: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
+            if !session.cascadeGoals.isEmpty {
+                ForEach(session.cascadeGoals) { goal in
+                    Button("\(goal.periodKey.rawValue) · \(goal.title)") { router.openGoal(goal) }
+                        .font(.caption)
+                }
+            }
             ForEach(session.goals) { goal in
                 HStack {
                     Button(goal.status == .completed ? "Done" : "Open") {
                         Task { await session.toggle(goal, period: period) }
                     }
                     Button(goal.title) { router.openGoal(goal) }
-                    if period.level == .week {
+                    if period.level != .day {
                         Text("\(Int((session.progressByGoal[goal.id] ?? 0) * 100))%")
+                    }
+                    if period.level != .life {
+                        Menu("Pin") {
+                            Button("None") { Task { await session.pin(goal, to: nil, period: period) } }
+                            ForEach(session.parentCandidates(for: goal)) { parent in
+                                Button(parent.title) { Task { await session.pin(goal, to: parent.id, period: period) } }
+                            }
+                        }
                     }
                 }
             }
@@ -71,6 +85,7 @@ struct SpreadGoalsPane: View {
                 TextField("New goal", text: Bindable(session).draftTitle)
                 Button("Add") { Task { await session.addGoal(period: period) } }
             }
+            if let message = session.lastErrorMessage { Text(message).font(.caption) }
             Spacer()
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

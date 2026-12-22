@@ -176,6 +176,8 @@ private actor MemoryGoalRepository: GoalRepository {
         stored.values.filter { $0.periodKey == periodKey }
     }
 
+    func allGoals() async throws -> [Goal] { Array(stored.values) }
+
     func goal(id: UUID) async throws -> Goal? { stored[id] }
 
     func descendants(of id: UUID) async throws -> [Goal] {
@@ -215,6 +217,7 @@ private actor DelayedGoalRepository: GoalRepository {
         return stored.values.filter { $0.periodKey == periodKey }
     }
 
+    func allGoals() async throws -> [Goal] { Array(stored.values) }
     func goal(id: UUID) async throws -> Goal? { stored[id] }
     func descendants(of id: UUID) async throws -> [Goal] { GoalCascade.descendants(of: id, in: Array(stored.values)) }
     func ancestors(of id: UUID) async throws -> [Goal] { GoalCascade.ancestors(of: id, in: Array(stored.values)) }
@@ -224,6 +227,7 @@ private actor DelayedGoalRepository: GoalRepository {
 
 private actor FailingSaveRepository: GoalRepository {
     func goals(for periodKey: PeriodKey) async throws -> [Goal] { [] }
+    func allGoals() async throws -> [Goal] { [] }
     func goal(id: UUID) async throws -> Goal? { nil }
     func descendants(of id: UUID) async throws -> [Goal] { [] }
     func ancestors(of id: UUID) async throws -> [Goal] { [] }

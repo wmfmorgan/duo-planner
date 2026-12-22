@@ -24,6 +24,8 @@
 		A1000000000000000000001F /* DayWeekSpreadViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000002F /* DayWeekSpreadViews.swift */; };
 		A1000000000000000000003A /* EventKitCalendarProviderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000003B /* EventKitCalendarProviderTests.swift */; };
 		A1000000000000000000003C /* DayWeekSpreadTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000003D /* DayWeekSpreadTests.swift */; };
+		A1000000000000000000003E /* HigherLevelSpreadViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000003F /* HigherLevelSpreadViews.swift */; };
+		A1000000000000000000004A /* HigherLevelSpreadTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000004B /* HigherLevelSpreadTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -55,6 +57,8 @@
 		A1000000000000000000002F /* DayWeekSpreadViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DayWeekSpreadViews.swift; sourceTree = "<group>"; };
 		A1000000000000000000003B /* EventKitCalendarProviderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EventKitCalendarProviderTests.swift; sourceTree = "<group>"; };
 		A1000000000000000000003D /* DayWeekSpreadTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DayWeekSpreadTests.swift; sourceTree = "<group>"; };
+		A1000000000000000000003F /* HigherLevelSpreadViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HigherLevelSpreadViews.swift; sourceTree = "<group>"; };
+		A1000000000000000000004B /* HigherLevelSpreadTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HigherLevelSpreadTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -95,6 +99,7 @@
 				A1000000000000000000002C /* TwoPageSpreadShell.swift */,
 				A1000000000000000000002E /* EventKitCalendarProvider.swift */,
 				A1000000000000000000002F /* DayWeekSpreadViews.swift */,
+				A1000000000000000000003F /* HigherLevelSpreadViews.swift */,
 				A10000000000000000000065 /* Persistence */,
 				A10000000000000000000025 /* Assets.xcassets */,
 				A10000000000000000000026 /* DuoPlannerApp.entitlements */,
@@ -110,6 +115,7 @@
 				A1000000000000000000002D /* DisplayPostureTests.swift */,
 				A1000000000000000000003B /* EventKitCalendarProviderTests.swift */,
 				A1000000000000000000003D /* DayWeekSpreadTests.swift */,
+				A1000000000000000000004B /* HigherLevelSpreadTests.swift */,
 			);
 			path = DuoPlannerAppTests;
 			sourceTree = "<group>";
@@ -247,6 +253,7 @@
 				A1000000000000000000001C /* TwoPageSpreadShell.swift in Sources */,
 				A1000000000000000000001E /* EventKitCalendarProvider.swift in Sources */,
 				A1000000000000000000001F /* DayWeekSpreadViews.swift in Sources */,
+				A1000000000000000000003E /* HigherLevelSpreadViews.swift in Sources */,
 				A10000000000000000000013 /* GoalRecord.swift in Sources */,
 				A10000000000000000000014 /* DuoPlannerSchemaV1.swift in Sources */,
 				A10000000000000000000018 /* SwiftDataGoalRepository.swift in Sources */,
@@ -262,6 +269,7 @@
 				A1000000000000000000001D /* DisplayPostureTests.swift in Sources */,
 				A1000000000000000000003A /* EventKitCalendarProviderTests.swift in Sources */,
 				A1000000000000000000003C /* DayWeekSpreadTests.swift in Sources */,
+				A1000000000000000000004A /* HigherLevelSpreadTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

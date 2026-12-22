@@ -58,6 +58,33 @@ public enum GoalCascade: Sendable {
         return [goal] + ancestors(of: id, in: goals)
     }
 
+    /// Parent-level active goals whose period contains `period`.
+    nonisolated public static func pinnedGoals(for period: PeriodKey, in goals: [Goal]) -> [Goal] {
+        goals.filter { goal in
+            goal.status != .archived && goal.periodKey != period && goal.periodKey.contains(period)
+        }.sorted { lhs, rhs in
+            if lhs.level != rhs.level { return lhs.level < rhs.level }
+            return ordered(lhs, rhs)
+        }
+    }
+
+    /// Goals that can parent `goal` under cascade rules, including skipped levels.
+    nonisolated public static func parentCandidates(for goal: Goal, in goals: [Goal]) -> [Goal] {
+        goals.filter { candidate in
+            guard candidate.id != goal.id, candidate.status != .archived else { return false }
+            var linked = goal
+            linked.parentID = candidate.id
+            return (try? validate(linked, in: goals)) != nil
+        }.sorted(by: ordered)
+    }
+
+    nonisolated public static func rollup(for period: PeriodKey, in goals: [Goal]) -> PeriodRollup {
+        let periodGoals = goals.filter { $0.periodKey == period && $0.status != .archived }
+        let rolled = periodGoals.isEmpty ? 0 :
+            periodGoals.map { progress(for: $0.id, in: goals) }.reduce(0, +) / Double(periodGoals.count)
+        return PeriodRollup(period: period, goalCount: periodGoals.count, progress: rolled)
+    }
+
     private static func descendants(of id: UUID, in goals: [Goal], visiting: Set<UUID>) -> [Goal] {
         children(of: id, in: goals).flatMap { child in
             guard !visiting.contains(child.id) else { return [Goal]() }
