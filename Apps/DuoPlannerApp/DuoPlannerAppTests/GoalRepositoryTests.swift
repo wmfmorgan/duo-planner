@@ -73,7 +73,8 @@ final class GoalRepositoryTests: XCTestCase {
             domain: .career
         )
         try await repo.save(child)
-        let storedChild = try XCTUnwrap(try await repo.goal(id: child.id))
+        let fetchedChild = try await repo.goal(id: child.id)
+        let storedChild = try XCTUnwrap(fetchedChild)
         XCTAssertNil(storedChild.domain)
         let records = try container.mainContext.fetch(FetchDescriptor<DuoPlannerSchemaV2.GoalRecord>())
         XCTAssertNil(records.first { $0.id == child.id }?.domainRaw)
@@ -92,7 +93,8 @@ final class GoalRepositoryTests: XCTestCase {
         context.insert(record)
         try context.save()
 
-        let loaded = try XCTUnwrap(try await repo.goal(id: record.id))
+        let fetched = try await repo.goal(id: record.id)
+        let loaded = try XCTUnwrap(fetched)
         XCTAssertEqual(loaded.status, .done)
         try await repo.save(loaded)
         XCTAssertEqual(record.statusRaw, "done")
