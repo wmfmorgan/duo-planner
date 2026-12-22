@@ -17,6 +17,9 @@
 		A10000000000000000000018 /* SwiftDataGoalRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000029 /* SwiftDataGoalRepository.swift */; };
 		A10000000000000000000019 /* GoalRepositoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000002A /* GoalRepositoryTests.swift */; };
 		A1000000000000000000001A /* DuoPlannerCore in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000042 /* DuoPlannerCore */; };
+		A1000000000000000000001B /* DisplayPosture.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000002B /* DisplayPosture.swift */; };
+		A1000000000000000000001C /* TwoPageSpreadShell.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000002C /* TwoPageSpreadShell.swift */; };
+		A1000000000000000000001D /* DisplayPostureTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000002D /* DisplayPostureTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -41,6 +44,9 @@
 		A10000000000000000000028 /* DuoPlannerAppTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = DuoPlannerAppTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		A10000000000000000000029 /* SwiftDataGoalRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwiftDataGoalRepository.swift; sourceTree = "<group>"; };
 		A1000000000000000000002A /* GoalRepositoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoalRepositoryTests.swift; sourceTree = "<group>"; };
+		A1000000000000000000002B /* DisplayPosture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DisplayPosture.swift; sourceTree = "<group>"; };
+		A1000000000000000000002C /* TwoPageSpreadShell.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TwoPageSpreadShell.swift; sourceTree = "<group>"; };
+		A1000000000000000000002D /* DisplayPostureTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DisplayPostureTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -77,6 +83,8 @@
 			children = (
 				A10000000000000000000021 /* DuoPlannerApp.swift */,
 				A10000000000000000000022 /* RootShellView.swift */,
+				A1000000000000000000002B /* DisplayPosture.swift */,
+				A1000000000000000000002C /* TwoPageSpreadShell.swift */,
 				A10000000000000000000065 /* Persistence */,
 				A10000000000000000000025 /* Assets.xcassets */,
 				A10000000000000000000026 /* DuoPlannerApp.entitlements */,
@@ -89,6 +97,7 @@
 			children = (
 				A10000000000000000000027 /* SchemaSmokeTests.swift */,
 				A1000000000000000000002A /* GoalRepositoryTests.swift */,
+				A1000000000000000000002D /* DisplayPostureTests.swift */,
 			);
 			path = DuoPlannerAppTests;
 			sourceTree = "<group>";
@@ -222,6 +231,8 @@
 			files = (
 				A10000000000000000000011 /* DuoPlannerApp.swift in Sources */,
 				A10000000000000000000012 /* RootShellView.swift in Sources */,
+				A1000000000000000000001B /* DisplayPosture.swift in Sources */,
+				A1000000000000000000001C /* TwoPageSpreadShell.swift in Sources */,
 				A10000000000000000000013 /* GoalRecord.swift in Sources */,
 				A10000000000000000000014 /* DuoPlannerSchemaV1.swift in Sources */,
 				A10000000000000000000018 /* SwiftDataGoalRepository.swift in Sources */,
@@ -234,6 +245,7 @@
 			files = (
 				A10000000000000000000017 /* SchemaSmokeTests.swift in Sources */,
 				A10000000000000000000019 /* GoalRepositoryTests.swift in Sources */,
+				A1000000000000000000001D /* DisplayPostureTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
