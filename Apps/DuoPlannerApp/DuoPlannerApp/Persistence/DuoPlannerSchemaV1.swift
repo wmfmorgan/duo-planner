@@ -6,6 +6,8 @@ enum DuoPlannerSchemaV1: VersionedSchema {
 }
 
 enum DuoPlannerMigrationPlan: SchemaMigrationPlan {
-    static var schemas: [any VersionedSchema.Type] { [DuoPlannerSchemaV1.self] }
-    static var stages: [MigrationStage] { [] }
+    static var schemas: [any VersionedSchema.Type] { [DuoPlannerSchemaV1.self, DuoPlannerSchemaV2.self] }
+    static var stages: [MigrationStage] {
+        [.lightweight(fromVersion: DuoPlannerSchemaV1.self, toVersion: DuoPlannerSchemaV2.self)]
+    }
 }

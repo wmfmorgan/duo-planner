@@ -99,7 +99,6 @@ private func makeRepository() throws -> (SwiftDataGoalRepository, ModelContainer
     let config = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
     let container = try ModelContainer(
         for: schema,
-        migrationPlan: DuoPlannerMigrationPlan.self,
         configurations: config
     )
     return (SwiftDataGoalRepository(context: container.mainContext), container)
