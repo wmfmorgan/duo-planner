@@ -30,26 +30,28 @@ jobs:
           pick_simulator_dest() {
             local udid
             udid="$(
-              xcrun simctl list devices available -j 2>/dev/null | python3 -c '
-import json, sys
-try:
-    data = json.load(sys.stdin)
-except json.JSONDecodeError:
-    sys.exit(0)
-by_runtime = sorted(
-    ((k, v) for k, v in data.get("devices", {}).items() if "iOS" in k),
-    key=lambda kv: kv[0],
-    reverse=True,
-)
-for _runtime, devices in by_runtime:
-    iphones = [
-        d for d in devices
-        if d.get("isAvailable") and "iPhone" in d.get("name", "")
-    ]
-    if iphones:
-        print(iphones[0]["udid"])
-        break
-' || true
+              xcrun simctl list devices available -j 2>/dev/null | {
+                printf '%s\n' \
+                  'import json, re, sys' \
+                  'try:' \
+                  '    data = json.load(sys.stdin)' \
+                  'except json.JSONDecodeError:' \
+                  '    sys.exit(0)' \
+                  'by_runtime = sorted(' \
+                  '    ((k, v) for k, v in data.get("devices", {}).items() if "iOS" in k),' \
+                  '    key=lambda kv: [int(n) for n in re.findall(r"\d+", kv[0])],' \
+                  '    reverse=True,' \
+                  ')' \
+                  'for _runtime, devices in by_runtime:' \
+                  '    iphones = [' \
+                  '        d for d in devices' \
+                  '        if d.get("isAvailable") and "iPhone" in d.get("name", "")' \
+                  '    ]' \
+                  '    if iphones:' \
+                  '        print(iphones[0]["udid"])' \
+                  '        break' \
+                  | python3 - || true
+              }
             )"
             if [ -n "$udid" ]; then
               echo "id=$udid"
@@ -70,8 +72,10 @@ for _runtime, devices in by_runtime:
             if [ -n "$DEST" ]; then
               break
             fi
-            echo "iPhone Simulator not ready (attempt $attempt/5), retrying in 3s..."
-            sleep 3
+            if [ "$attempt" -lt 5 ]; then
+              echo "iPhone Simulator not ready (attempt $attempt/5), retrying in 3s..."
+              sleep 3
+            fi
           done
           if [ -z "$DEST" ]; then
             echo "No iPhone Simulator destination found after retries"
