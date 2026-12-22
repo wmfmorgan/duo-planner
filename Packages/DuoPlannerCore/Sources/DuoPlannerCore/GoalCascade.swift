@@ -19,12 +19,17 @@ public enum GoalCascade: Sendable {
             if !seen.insert(id).inserted { throw GoalCascadeError.cycle }
             cursor = goals.first(where: { $0.id == id })?.parentID
         }
-        guard parent.level < goal.level else { throw GoalCascadeError.invalidLevel }
-        guard parent.periodKey.contains(goal.periodKey) else { throw GoalCascadeError.periodNotContained }
+        let dayToDay = parent.level == .day && goal.level == .day
+        guard dayToDay || parent.level < goal.level else { throw GoalCascadeError.invalidLevel }
+        if dayToDay {
+            guard parent.periodKey == goal.periodKey else { throw GoalCascadeError.periodNotContained }
+        } else {
+            guard parent.periodKey.contains(goal.periodKey) else { throw GoalCascadeError.periodNotContained }
+        }
     }
 
     public static func progress(for goalID: UUID, in goals: [Goal]) -> Double {
-        progress(for: goalID, in: goals, visiting: [])
+        ProgressRollupCalculator.progress(for: goalID, in: goals)
     }
 
     public static func children(of id: UUID, in goals: [Goal]) -> [Goal] {
@@ -58,10 +63,32 @@ public enum GoalCascade: Sendable {
         return [goal] + ancestors(of: id, in: goals)
     }
 
+    public static func resolvedDomain(of id: UUID, in goals: [Goal]) -> LifeDomain? {
+        ancestorChain(of: id, in: goals).last?.domain
+    }
+
+    public static func applyingChildDefaults(_ child: Goal, from parent: Goal) -> Goal {
+        var next = child
+        if next.goalDescription == nil { next.goalDescription = parent.goalDescription }
+        if next.motivation == nil { next.motivation = parent.motivation }
+        if next.tags.isEmpty { next.tags = parent.tags }
+        next.domain = nil
+        return next
+    }
+
+    public static func subtree(of id: UUID, in goals: [Goal]) -> [Goal] {
+        guard let goal = goals.first(where: { $0.id == id }) else { return [] }
+        return [goal] + descendants(of: id, in: goals)
+    }
+
+    public static func descendantCount(of id: UUID, in goals: [Goal]) -> Int {
+        descendants(of: id, in: goals).count
+    }
+
     /// Parent-level active goals whose period contains `period`.
     nonisolated public static func pinnedGoals(for period: PeriodKey, in goals: [Goal]) -> [Goal] {
         goals.filter { goal in
-            goal.status != .archived && goal.periodKey != period && goal.periodKey.contains(period)
+            goal.status != .cancelled && goal.periodKey != period && goal.periodKey.contains(period)
         }.sorted { lhs, rhs in
             if lhs.level != rhs.level { return lhs.level < rhs.level }
             return ordered(lhs, rhs)
@@ -71,7 +98,7 @@ public enum GoalCascade: Sendable {
     /// Goals that can parent `goal` under cascade rules, including skipped levels.
     nonisolated public static func parentCandidates(for goal: Goal, in goals: [Goal]) -> [Goal] {
         goals.filter { candidate in
-            guard candidate.id != goal.id, candidate.status != .archived else { return false }
+            guard candidate.id != goal.id, candidate.status != .cancelled else { return false }
             var linked = goal
             linked.parentID = candidate.id
             return (try? validate(linked, in: goals)) != nil
@@ -79,7 +106,7 @@ public enum GoalCascade: Sendable {
     }
 
     nonisolated public static func rollup(for period: PeriodKey, in goals: [Goal]) -> PeriodRollup {
-        let periodGoals = goals.filter { $0.periodKey == period && $0.status != .archived }
+        let periodGoals = goals.filter { $0.periodKey == period && $0.status != .cancelled }
         let rolled = periodGoals.isEmpty ? 0 :
             periodGoals.map { progress(for: $0.id, in: goals) }.reduce(0, +) / Double(periodGoals.count)
         return PeriodRollup(period: period, goalCount: periodGoals.count, progress: rolled)
@@ -92,15 +119,5 @@ public enum GoalCascade: Sendable {
             next.insert(child.id)
             return [child] + descendants(of: child.id, in: goals, visiting: next)
         }
-    }
-
-    private static func progress(for goalID: UUID, in goals: [Goal], visiting: Set<UUID>) -> Double {
-        guard let goal = goals.first(where: { $0.id == goalID }), !visiting.contains(goalID) else { return 0 }
-        let activeChildren = children(of: goalID, in: goals).filter { $0.status != .archived }
-        if activeChildren.isEmpty { return goal.status == .completed ? 1 : 0 }
-        var next = visiting
-        next.insert(goalID)
-        let total = activeChildren.reduce(0.0) { $0 + progress(for: $1.id, in: goals, visiting: next) }
-        return total / Double(activeChildren.count)
     }
 }
