@@ -6,9 +6,16 @@ public enum WorkspaceMode: Equatable, Sendable {
     case goalTree(focusedGoalID: UUID?)
 }
 
-public enum PlannerDestination: Equatable, Hashable, Sendable {
-    case spread(PeriodKey)
-    case goalTree(focusedGoalID: UUID?)
+public struct PlannerDestination: Equatable, Hashable, Sendable {
+    public var spread: PeriodKey
+    public var selectedGoalID: UUID?
+    public var scrollAnchor: String?
+
+    public init(spread: PeriodKey, selectedGoalID: UUID? = nil, scrollAnchor: String? = nil) {
+        self.spread = spread
+        self.selectedGoalID = selectedGoalID
+        self.scrollAnchor = scrollAnchor
+    }
 }
 
 @MainActor
@@ -19,7 +26,7 @@ public final class PlannerRouter {
     public var selectedGoalID: UUID?
     public var navStack: [PlannerDestination]
     public var activeEditorID: UUID?
-    public var scrollAnchors: [String: String]
+    public var scrollAnchors: [PeriodKey: String]
 
     public init(
         activeSpread: PeriodKey = .life,
@@ -27,7 +34,7 @@ public final class PlannerRouter {
         selectedGoalID: UUID? = nil,
         navStack: [PlannerDestination] = [],
         activeEditorID: UUID? = nil,
-        scrollAnchors: [String: String] = [:]
+        scrollAnchors: [PeriodKey: String] = [:]
     ) {
         self.activeSpread = activeSpread
         self.mode = mode
@@ -35,5 +42,49 @@ public final class PlannerRouter {
         self.navStack = navStack
         self.activeEditorID = activeEditorID
         self.scrollAnchors = scrollAnchors
+    }
+
+    public var currentScrollAnchor: String? { scrollAnchors[activeSpread] }
+
+    public func jump(to period: PeriodKey) {
+        activeSpread = period
+    }
+
+    public func setScrollAnchor(_ anchor: String?) {
+        if let anchor { scrollAnchors[activeSpread] = anchor }
+        else { scrollAnchors.removeValue(forKey: activeSpread) }
+    }
+
+    public func openGoal(_ goal: Goal) { openGoal(id: goal.id) }
+
+    public func openGoal(id: UUID) {
+        navStack.append(
+            PlannerDestination(
+                spread: activeSpread,
+                selectedGoalID: selectedGoalID,
+                scrollAnchor: scrollAnchors[activeSpread]
+            )
+        )
+        selectedGoalID = id
+        mode = .goalTree(focusedGoalID: id)
+    }
+
+    public func showOnSpread(_ goal: Goal) {
+        showOnSpread(goalID: goal.id, periodKey: goal.periodKey)
+    }
+
+    public func showOnSpread(goalID: UUID, periodKey: PeriodKey) {
+        activeSpread = periodKey
+        selectedGoalID = goalID
+        mode = .spread
+    }
+
+    public func back() {
+        guard let context = navStack.popLast() else { return }
+        activeSpread = context.spread
+        selectedGoalID = context.selectedGoalID
+        if let anchor = context.scrollAnchor { scrollAnchors[context.spread] = anchor }
+        else { scrollAnchors.removeValue(forKey: context.spread) }
+        mode = .spread
     }
 }
