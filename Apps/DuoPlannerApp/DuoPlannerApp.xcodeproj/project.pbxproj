@@ -14,6 +14,9 @@
 		A10000000000000000000015 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000025 /* Assets.xcassets */; };
 		A10000000000000000000016 /* DuoPlannerCore in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000041 /* DuoPlannerCore */; };
 		A10000000000000000000017 /* SchemaSmokeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000027 /* SchemaSmokeTests.swift */; };
+		A10000000000000000000018 /* SwiftDataGoalRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000029 /* SwiftDataGoalRepository.swift */; };
+		A10000000000000000000019 /* GoalRepositoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000002A /* GoalRepositoryTests.swift */; };
+		A1000000000000000000001A /* DuoPlannerCore in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000042 /* DuoPlannerCore */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -36,6 +39,8 @@
 		A10000000000000000000026 /* DuoPlannerApp.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = DuoPlannerApp.entitlements; sourceTree = "<group>"; };
 		A10000000000000000000027 /* SchemaSmokeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SchemaSmokeTests.swift; sourceTree = "<group>"; };
 		A10000000000000000000028 /* DuoPlannerAppTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = DuoPlannerAppTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		A10000000000000000000029 /* SwiftDataGoalRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwiftDataGoalRepository.swift; sourceTree = "<group>"; };
+		A1000000000000000000002A /* GoalRepositoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoalRepositoryTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -51,6 +56,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A1000000000000000000001A /* DuoPlannerCore in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -82,6 +88,7 @@
 			isa = PBXGroup;
 			children = (
 				A10000000000000000000027 /* SchemaSmokeTests.swift */,
+				A1000000000000000000002A /* GoalRepositoryTests.swift */,
 			);
 			path = DuoPlannerAppTests;
 			sourceTree = "<group>";
@@ -100,6 +107,7 @@
 			children = (
 				A10000000000000000000023 /* GoalRecord.swift */,
 				A10000000000000000000024 /* DuoPlannerSchemaV1.swift */,
+				A10000000000000000000029 /* SwiftDataGoalRepository.swift */,
 			);
 			path = Persistence;
 			sourceTree = "<group>";
@@ -141,6 +149,9 @@
 				A10000000000000000000032 /* PBXTargetDependency */,
 			);
 			name = DuoPlannerAppTests;
+			packageProductDependencies = (
+				A10000000000000000000042 /* DuoPlannerCore */,
+			);
 			productName = DuoPlannerAppTests;
 			productReference = A10000000000000000000028 /* DuoPlannerAppTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
@@ -213,6 +224,7 @@
 				A10000000000000000000012 /* RootShellView.swift in Sources */,
 				A10000000000000000000013 /* GoalRecord.swift in Sources */,
 				A10000000000000000000014 /* DuoPlannerSchemaV1.swift in Sources */,
+				A10000000000000000000018 /* SwiftDataGoalRepository.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -221,6 +233,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				A10000000000000000000017 /* SchemaSmokeTests.swift in Sources */,
+				A10000000000000000000019 /* GoalRepositoryTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -406,6 +419,11 @@
 
 /* Begin XCSwiftPackageProductDependency section */
 		A10000000000000000000041 /* DuoPlannerCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = DuoPlannerCore;
+			package = A10000000000000000000040 /* XCLocalSwiftPackageReference "../../Packages/DuoPlannerCore" */;
+		};
+		A10000000000000000000042 /* DuoPlannerCore */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = DuoPlannerCore;
 			package = A10000000000000000000040 /* XCLocalSwiftPackageReference "../../Packages/DuoPlannerCore" */;

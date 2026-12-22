@@ -12,6 +12,15 @@ final class SchemaSmokeTests: XCTestCase {
             configurations: config
         )
         XCTAssertEqual(DuoPlannerMigrationPlan.stages.count, 0)
+        XCTAssertEqual(DuoPlannerSchemaV1.versionIdentifier, Schema.Version(1, 0, 0))
+        XCTAssertEqual(DuoPlannerMigrationPlan.schemas.count, 1)
         XCTAssertNotNil(container)
+
+        let context = ModelContext(container)
+        let record = GoalRecord()
+        record.title = "Schema smoke"
+        context.insert(record)
+        try context.save()
+        XCTAssertEqual(try context.fetch(FetchDescriptor<GoalRecord>()).count, 1)
     }
 }
