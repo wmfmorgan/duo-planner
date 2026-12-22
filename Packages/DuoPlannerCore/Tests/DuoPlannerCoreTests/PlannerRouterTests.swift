@@ -1,6 +1,7 @@
 import Testing
 @testable import DuoPlannerCore
 
+@MainActor
 @Test func plannerRouterInitialState() {
     let router = PlannerRouter()
     #expect(router.activeSpread == .life)

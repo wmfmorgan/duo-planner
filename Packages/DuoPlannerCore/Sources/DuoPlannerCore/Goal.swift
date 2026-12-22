@@ -17,13 +17,15 @@ public struct Goal: Identifiable, Hashable, Sendable {
     public init(
         id: UUID = UUID(),
         title: String,
-        level: TimeframeLevel,
+        level: TimeframeLevel? = nil,
         periodKey: PeriodKey,
         parentID: UUID? = nil,
         status: GoalStatus = .active,
         sortOrder: Int = 0,
         updatedAt: Date = Date()
     ) {
+        let level = level ?? periodKey.level
+        precondition(level == periodKey.level)
         self.id = id
         self.title = title
         self.level = level

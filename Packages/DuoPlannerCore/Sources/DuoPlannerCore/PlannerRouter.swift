@@ -11,6 +11,7 @@ public enum PlannerDestination: Equatable, Hashable, Sendable {
     case goalTree(focusedGoalID: UUID?)
 }
 
+@MainActor
 @Observable
 public final class PlannerRouter {
     public var activeSpread: PeriodKey
