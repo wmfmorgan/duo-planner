@@ -10,10 +10,7 @@ struct DuoPlannerApp: App {
     init() {
         do {
             let schema = Schema(versionedSchema: DuoPlannerSchemaV1.self)
-            container = try ModelContainer(
-                for: schema,
-                migrationPlan: DuoPlannerMigrationPlan.self
-            )
+            container = try ModelContainer(for: schema)
         } catch {
             fatalError("ModelContainer failed: \(error)")
         }

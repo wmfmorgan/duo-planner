@@ -8,12 +8,11 @@ final class SchemaSmokeTests: XCTestCase {
         let config = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
         let container = try ModelContainer(
             for: schema,
-            migrationPlan: DuoPlannerMigrationPlan.self,
             configurations: config
         )
-        XCTAssertEqual(DuoPlannerMigrationPlan.stages.count, 0)
+        XCTAssertEqual(DuoPlannerMigrationPlan.stages.count, 1)
         XCTAssertEqual(DuoPlannerSchemaV1.versionIdentifier, Schema.Version(1, 0, 0))
-        XCTAssertEqual(DuoPlannerMigrationPlan.schemas.count, 1)
+        XCTAssertEqual(DuoPlannerMigrationPlan.schemas.count, 2)
         XCTAssertNotNil(container)
 
         let context = ModelContext(container)
