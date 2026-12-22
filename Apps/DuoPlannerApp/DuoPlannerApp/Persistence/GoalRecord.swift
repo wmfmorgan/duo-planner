@@ -11,7 +11,7 @@ final class GoalRecord {
     var sortOrder: Int = 0
     var updatedAt: Date = Date()
     var parent: GoalRecord?
-    @Relationship(deleteRule: .nullify, inverse: \GoalRecord.children)
+    @Relationship(deleteRule: .nullify, inverse: \GoalRecord.parent)
     var children: [GoalRecord]? = []
 
     init() {}
