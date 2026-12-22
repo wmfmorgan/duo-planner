@@ -21,11 +21,18 @@ public enum GoalCascade: Sendable {
         }
         let dayToDay = parent.level == .day && goal.level == .day
         guard dayToDay || parent.level < goal.level else { throw GoalCascadeError.invalidLevel }
-        if dayToDay {
-            guard parent.periodKey == goal.periodKey else { throw GoalCascadeError.periodNotContained }
-        } else {
-            guard parent.periodKey.contains(goal.periodKey) else { throw GoalCascadeError.periodNotContained }
-        }
+        guard periodFits(parent: parent, goal: goal) else { throw GoalCascadeError.periodNotContained }
+    }
+
+    private static func periodFits(parent: Goal, goal: Goal) -> Bool {
+        if fits(parent: parent, period: goal.periodKey, childLevel: goal.level) { return true }
+        guard goal.level == .day, let origin = goal.rolledOverFromPeriodKey else { return false }
+        return fits(parent: parent, period: origin, childLevel: .day)
+    }
+
+    private static func fits(parent: Goal, period: PeriodKey, childLevel: TimeframeLevel) -> Bool {
+        if parent.level == .day && childLevel == .day { return parent.periodKey == period }
+        return parent.periodKey.contains(period)
     }
 
     public static func progress(for goalID: UUID, in goals: [Goal]) -> Double {

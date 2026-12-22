@@ -35,6 +35,9 @@ final class SwiftDataRolloverStore: RolloverStore {
     }
 
     private func mappedGoals() throws -> [Goal] {
-        try records().compactMap { $0.asGoal() }.sorted(by: GoalCascade.ordered)
+        try records().map { record in
+            guard let goal = record.asGoal() else { throw GoalRecordMappingError.invalidRecord }
+            return goal
+        }.sorted(by: GoalCascade.ordered)
     }
 }

@@ -15,8 +15,12 @@ public struct DefaultRolloverService: RolloverService {
     }
 
     public func apply(_ choice: RolloverChoice, to goalID: UUID, today: PeriodKey) async throws {
+        guard let goal = try await store.goal(id: goalID) else { return }
+        if choice == .cancel {
+            try await store.applyPeriodMoves([RolloverPlanner.apply(.cancel, to: goal, today: today)])
+            return
+        }
         let goals = try await store.allGoals()
-        guard let goal = try await store.goal(id: goalID) ?? goals.first(where: { $0.id == goalID }) else { return }
         try await store.applyPeriodMoves(RolloverPlanner.moves(for: choice, goal: goal, today: today, in: goals))
     }
 }

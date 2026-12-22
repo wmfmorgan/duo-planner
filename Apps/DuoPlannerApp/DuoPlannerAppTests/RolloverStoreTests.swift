@@ -77,6 +77,42 @@ final class RolloverStoreTests: XCTestCase {
         XCTAssertEqual(storedChild?.rolledOverFromPeriodKey, yesterday)
     }
 
+    func testRolloverAcrossParentBoundaryStillSaves() async throws {
+        let (goals, _, service, container) = try makeStack()
+        defer { _ = container }
+
+        let monday = try XCTUnwrap(PeriodKey(rawValue: "2026-04-06"))
+        let sunday = try XCTUnwrap(PeriodKey(rawValue: "2026-04-05"))
+        let week = Goal(title: "Week", periodKey: try XCTUnwrap(PeriodKey(rawValue: "2026-W14")))
+        let sundayGoal = Goal(title: "Sunday", periodKey: sunday, parentID: week.id, status: .doing)
+        try await goals.save(week)
+        try await goals.save(sundayGoal)
+        _ = try await service.runRollover(today: monday)
+        let rolledSunday = try XCTUnwrap(try await goals.goal(id: sundayGoal.id))
+        XCTAssertEqual(rolledSunday.periodKey, monday)
+        XCTAssertEqual(rolledSunday.rolledOverFromPeriodKey, sunday)
+        try await goals.save(rolledSunday)
+        try await goals.save(week)
+
+        let friday = try XCTUnwrap(PeriodKey(rawValue: "2026-04-03"))
+        let saturday = try XCTUnwrap(PeriodKey(rawValue: "2026-04-04"))
+        let doneParent = Goal(title: "Done parent", periodKey: friday, status: .done)
+        let doingChild = Goal(
+            title: "Doing child",
+            periodKey: friday,
+            parentID: doneParent.id,
+            status: .doing
+        )
+        try await goals.save(doneParent)
+        try await goals.save(doingChild)
+        _ = try await service.runRollover(today: saturday)
+        let rolledChild = try XCTUnwrap(try await goals.goal(id: doingChild.id))
+        XCTAssertEqual(rolledChild.periodKey, saturday)
+        XCTAssertEqual(rolledChild.parentID, doneParent.id)
+        try await goals.save(rolledChild)
+        try await goals.save(doneParent)
+    }
+
     private func makeStack() throws -> (
         SwiftDataGoalRepository, SwiftDataRolloverStore, DefaultRolloverService, ModelContainer
     ) {
