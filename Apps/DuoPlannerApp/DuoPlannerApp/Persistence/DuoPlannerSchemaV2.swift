@@ -29,7 +29,7 @@ enum DuoPlannerSchemaV2: VersionedSchema {
         var tags: [String] = []
         var rolledOverFromPeriodKey: String?
         @Relationship(deleteRule: .nullify, inverse: \TaskRecord.goal)
-        var tasks: [TaskRecord]?
+        var tasks: [TaskRecord]? = []
 
         init() {}
     }
@@ -44,7 +44,6 @@ enum DuoPlannerSchemaV2: VersionedSchema {
         var tags: [String] = []
         var sortOrder: Int = 0
         var updatedAt: Date = Date()
-        @Relationship(inverse: \GoalRecord.tasks)
         var goal: GoalRecord?
 
         init() {}
