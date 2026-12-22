@@ -4,6 +4,8 @@ import DuoPlannerCore
 struct RootShellView: View {
     var router: PlannerRouter
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.modelContext) private var modelContext
+    @State private var session: SpreadSession?
     #if DEBUG
     @State private var postureOverride: DisplayPostureOverride = .automatic
     #endif
@@ -19,6 +21,15 @@ struct RootShellView: View {
         }
         .padding(8)
         .accessibilityIdentifier("root-shell")
+        .task(id: router.activeSpread) {
+            if session == nil {
+                session = SpreadSession(
+                    repository: SwiftDataGoalRepository(context: modelContext),
+                    calendar: EventKitCalendarProvider()
+                )
+            }
+            await session?.load(period: router.activeSpread)
+        }
     }
 
     private func derivedPosture(size: CGSize) -> DisplayPosture {
@@ -65,12 +76,30 @@ struct RootShellView: View {
         switch router.mode {
         case .spread:
             TwoPageSpreadShell {
-                spreadPane(title: "Left")
+                leftPane
             } right: {
-                spreadPane(title: "Right")
+                rightPane
             }
         case .goalTree(let focused):
             goalTreePane(focusedGoalID: focused)
+        }
+    }
+
+    @ViewBuilder
+    private var leftPane: some View {
+        if let session, router.activeSpread.level == .day || router.activeSpread.level == .week {
+            DayWeekLeftPane(period: router.activeSpread, session: session, router: router)
+        } else {
+            spreadPane(title: "Left")
+        }
+    }
+
+    @ViewBuilder
+    private var rightPane: some View {
+        if let session, router.activeSpread.level == .day || router.activeSpread.level == .week {
+            SpreadGoalsPane(period: router.activeSpread, session: session, router: router)
+        } else {
+            spreadPane(title: "Right")
         }
     }
 

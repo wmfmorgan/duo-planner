@@ -26,7 +26,7 @@ public protocol CalendarEventProvider: Sendable {
     func events(from start: Date, to end: Date) async throws -> [CalendarEventItem]
 }
 
-public struct StubCalendarEventProvider: CalendarEventProvider {
+public actor StubCalendarEventProvider: CalendarEventProvider {
     public var status: CalendarAuthStatus
     public var storedEvents: [CalendarEventItem]
 
@@ -38,10 +38,11 @@ public struct StubCalendarEventProvider: CalendarEventProvider {
     public var authStatus: CalendarAuthStatus { get async { status } }
 
     public func requestAccess() async -> CalendarAuthStatus {
-        status == .notDetermined ? .authorized : status
+        if status == .notDetermined { status = .authorized }
+        return status
     }
 
     public func events(from start: Date, to end: Date) async throws -> [CalendarEventItem] {
-        storedEvents.filter { $0.start < end && $0.end > start }
+        CalendarEventItem.displaySorted(storedEvents.filter { $0.start < end && $0.end > start })
     }
 }
