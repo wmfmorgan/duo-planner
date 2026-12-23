@@ -167,6 +167,132 @@ struct TabShellTests {
         }
         #expect(sideBarObserved)
     }
+
+    @Test func hostedRegularSpreadFillsContentWidthAndAvoidsVerticalTabBar() async throws {
+        let shell = try HostedShell(
+            size: CGSize(width: 951, height: 669),
+            horizontalSizeClass: .regular
+        )
+        defer { shell.close() }
+        #expect(await shell.waitForSelectedTab(.today))
+        #expect(await shell.waitForSpread())
+
+        let first = try #require(shell.frame(identifier: "spread-first"))
+        let gutter = try #require(shell.frame(identifier: "spread-gutter"))
+        let second = try #require(shell.frame(identifier: "spread-second"))
+        let content = try #require(shell.tabContentSafeRect())
+        #expect(abs((first.width + gutter.width + second.width) - content.width) <= 1)
+        if let bar = shell.tabBarFrame(), bar.height > bar.width {
+            #expect(!first.intersects(bar))
+            #expect(!gutter.intersects(bar))
+            #expect(!second.intersects(bar))
+        }
+        savePNG(try shell.windowSnapshot(), named: "duo-spread-flat.png")
+    }
+
+    @Test func hostedSimulatedFoldsWriteSpreadPicturesAndKeepPanePositions() async throws {
+        let vertical = try HostedShell(
+            size: CGSize(width: 951, height: 669),
+            horizontalSizeClass: .regular,
+            postureOverride: .verticalDivision
+        )
+        defer { vertical.close() }
+        #expect(await vertical.waitForSelectedTab(.today))
+        #expect(await vertical.waitForSpread())
+        let vFirst = try #require(vertical.frame(identifier: "spread-first"))
+        let vGutter = try #require(vertical.frame(identifier: "spread-gutter"))
+        let vSecond = try #require(vertical.frame(identifier: "spread-second"))
+        #expect(vFirst.maxX <= vGutter.minX + 1)
+        #expect(vGutter.maxX <= vSecond.minX + 1)
+        #expect(vFirst.width != vSecond.width)
+        savePNG(try vertical.windowSnapshot(), named: "duo-spread-vertical-fold.png")
+
+        let horizontal = try HostedShell(
+            size: CGSize(width: 669, height: 951),
+            horizontalSizeClass: .regular,
+            postureOverride: .horizontalDivision
+        )
+        defer { horizontal.close() }
+        #expect(await horizontal.waitForSelectedTab(.today))
+        #expect(await horizontal.waitForSpread())
+        let hFirst = try #require(horizontal.frame(identifier: "spread-first"))
+        let hGutter = try #require(horizontal.frame(identifier: "spread-gutter"))
+        let hSecond = try #require(horizontal.frame(identifier: "spread-second"))
+        #expect(hFirst.maxY <= hGutter.minY + 1)
+        #expect(hGutter.maxY <= hSecond.minY + 1)
+        #expect(hFirst.height != hSecond.height)
+        savePNG(try horizontal.windowSnapshot(), named: "duo-spread-horizontal-fold.png")
+    }
+
+    @Test func hostedRightToLeftPutsLeftPaneOnTheRightWithGutterBetween() async throws {
+        let host = try HostedSpread(
+            size: CGSize(width: 951, height: 669),
+            layoutDirection: .rightToLeft,
+            posture: .unfolded(
+                DisplayPosture.spreadLayout(
+                    contentBounds: CGRect(x: 0, y: 0, width: 951, height: 669),
+                    division: nil
+                )
+            )
+        )
+        defer { host.close() }
+        #expect(await host.waitForSpread())
+        let first = try #require(host.frame(identifier: "spread-first"))
+        let gutter = try #require(host.frame(identifier: "spread-gutter"))
+        let second = try #require(host.frame(identifier: "spread-second"))
+        #expect(first.minX > second.maxX - 1)
+        #expect(gutter.minX >= second.maxX - 1)
+        #expect(gutter.maxX <= first.minX + 1)
+    }
+
+    @Test func paneProbeIdentitySurvivesFlatVerticalAndHorizontalLayouts() async throws {
+        let tracker = PaneProbeTracker()
+        let host = try HostedSpread(
+            size: CGSize(width: 951, height: 669),
+            layoutDirection: .leftToRight,
+            posture: .unfolded(
+                DisplayPosture.spreadLayout(
+                    contentBounds: CGRect(x: 0, y: 0, width: 951, height: 669),
+                    division: nil
+                )
+            ),
+            tracker: tracker
+        )
+        defer { host.close() }
+        #expect(await host.waitUntilCount(2))
+        let firstToken = try #require(tracker.firstToken)
+        let secondToken = try #require(tracker.secondToken)
+
+        let flatFirst = try #require(host.frame(identifier: "spread-first"))
+        host.posture = .unfolded(
+            DisplayPosture.spreadLayout(
+                contentBounds: CGRect(x: 0, y: 0, width: 951, height: 669),
+                division: CGRect(x: 360, y: 0, width: 20, height: 669)
+            )
+        )
+        #expect(await waitUntil(timeout: .seconds(5)) {
+            host.frame(identifier: "spread-first")?.width != flatFirst.width
+        })
+        #expect(tracker.firstAppearCount == 1)
+        #expect(tracker.secondAppearCount == 1)
+        #expect(tracker.firstToken == firstToken)
+        #expect(tracker.secondToken == secondToken)
+
+        host.posture = .unfolded(
+            DisplayPosture.spreadLayout(
+                contentBounds: CGRect(x: 0, y: 0, width: 669, height: 951),
+                division: CGRect(x: 0, y: 360, width: 669, height: 20)
+            )
+        )
+        host.resize(CGSize(width: 669, height: 951))
+        #expect(await waitUntil(timeout: .seconds(5)) {
+            (host.frame(identifier: "spread-gutter")?.width ?? 0) > 100
+        })
+        #expect(tracker.firstAppearCount == 1)
+        #expect(tracker.secondAppearCount == 1)
+        #expect(tracker.firstToken == firstToken)
+        #expect(tracker.secondToken == secondToken)
+    }
 }
 
 @MainActor
@@ -176,7 +302,11 @@ private final class HostedShell {
     let window: UIWindow
     private let container: ModelContainer
 
-    init() throws {
+    init(
+        size: CGSize? = nil,
+        horizontalSizeClass: UIUserInterfaceSizeClass? = nil,
+        postureOverride: DisplayPostureOverride = .automatic
+    ) throws {
         let day = try #require(PeriodKey(rawValue: "2026-04-15"))
         router = PlannerRouter(activeSpread: day)
         let schema = Schema(versionedSchema: DuoPlannerSchemaV2.self)
@@ -184,8 +314,14 @@ private final class HostedShell {
         container = try ModelContainer(for: schema, migrationPlan: DuoPlannerMigrationPlan.self, configurations: config)
         scene = try activeScene()
         window = UIWindow(windowScene: scene)
-        window.rootViewController = UIHostingController(rootView: RootShellView(router: router).modelContainer(container))
-        window.frame = scene.coordinateSpace.bounds
+        window.rootViewController = UIHostingController(
+            rootView: RootShellView(router: router, postureOverride: postureOverride).modelContainer(container)
+        )
+        window.frame = size.map { CGRect(origin: .zero, size: $0) } ?? scene.coordinateSpace.bounds
+        if let horizontalSizeClass {
+            window.traitOverrides.horizontalSizeClass = horizontalSizeClass
+            window.rootViewController?.traitOverrides.horizontalSizeClass = horizontalSizeClass
+        }
         window.makeKeyAndVisible()
         window.layoutIfNeeded()
     }
@@ -223,12 +359,167 @@ private final class HostedShell {
         return bar.convert(bar.bounds, to: window)
     }
 
+    func waitForSpread() async -> Bool {
+        await waitUntil(timeout: .seconds(5)) {
+            self.frame(identifier: "spread-first") != nil
+                && self.frame(identifier: "spread-gutter") != nil
+                && self.frame(identifier: "spread-second") != nil
+        }
+    }
+
+    func frame(identifier: String) -> CGRect? {
+        accessibilityFrame(identifier: identifier, in: window)
+    }
+
+    func tabContentSafeRect() -> CGRect? {
+        guard let contentView = tabBarController?.selectedViewController?.view else { return nil }
+        let insets = contentView.safeAreaInsets
+        return contentView.convert(contentView.bounds.inset(by: insets), to: window)
+    }
+
     func windowSnapshot() throws -> UIImage {
         let renderer = UIGraphicsImageRenderer(bounds: window.bounds)
         return renderer.image { _ in
             window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
         }
     }
+}
+
+@MainActor
+private final class PaneProbeTracker {
+    var firstAppearCount = 0
+    var secondAppearCount = 0
+    var firstToken: UUID?
+    var secondToken: UUID?
+}
+
+private struct PaneProbe: View {
+    var slot: String
+    var tracker: PaneProbeTracker
+    @State private var token = UUID()
+
+    var body: some View {
+        Text(slot)
+            .accessibilityIdentifier(slot == "left" ? "spread-first" : "spread-second")
+            .onAppear {
+                if slot == "left" {
+                    tracker.firstAppearCount += 1
+                    tracker.firstToken = token
+                } else {
+                    tracker.secondAppearCount += 1
+                    tracker.secondToken = token
+                }
+            }
+    }
+}
+
+@MainActor
+@Observable
+private final class SpreadHostModel {
+    var posture: DisplayPosture
+    var layoutDirection: LayoutDirection
+
+    init(posture: DisplayPosture, layoutDirection: LayoutDirection) {
+        self.posture = posture
+        self.layoutDirection = layoutDirection
+    }
+}
+
+private struct SpreadHostRoot: View {
+    @Bindable var model: SpreadHostModel
+    var tracker: PaneProbeTracker
+
+    var body: some View {
+        TwoPageSpreadShell {
+            PaneProbe(slot: "left", tracker: tracker)
+        } right: {
+            PaneProbe(slot: "right", tracker: tracker)
+        }
+        .environment(\.displayPosture, model.posture)
+        .environment(\.layoutDirection, model.layoutDirection)
+    }
+}
+
+@MainActor
+private final class HostedSpread {
+    let window: UIWindow
+    private let host: UIHostingController<SpreadHostRoot>
+    private let tracker: PaneProbeTracker
+    private let model: SpreadHostModel
+    var posture: DisplayPosture {
+        get { model.posture }
+        set { model.posture = newValue }
+    }
+
+    init(
+        size: CGSize,
+        layoutDirection: LayoutDirection,
+        posture: DisplayPosture,
+        tracker: PaneProbeTracker = PaneProbeTracker()
+    ) throws {
+        self.tracker = tracker
+        model = SpreadHostModel(posture: posture, layoutDirection: layoutDirection)
+        let scene = try activeScene()
+        window = UIWindow(windowScene: scene)
+        host = UIHostingController(rootView: SpreadHostRoot(model: model, tracker: tracker))
+        window.rootViewController = host
+        window.frame = CGRect(origin: .zero, size: size)
+        window.traitOverrides.horizontalSizeClass = .regular
+        host.traitOverrides.horizontalSizeClass = .regular
+        window.makeKeyAndVisible()
+        window.layoutIfNeeded()
+    }
+
+    func resize(_ size: CGSize) {
+        window.frame = CGRect(origin: .zero, size: size)
+        window.layoutIfNeeded()
+        host.view.layoutIfNeeded()
+    }
+
+    func close() {
+        window.isHidden = true
+        window.rootViewController = nil
+    }
+
+    func waitForSpread() async -> Bool {
+        await waitUntil(timeout: .seconds(5)) {
+            self.frame(identifier: "spread-first") != nil
+                && self.frame(identifier: "spread-gutter") != nil
+                && self.frame(identifier: "spread-second") != nil
+        }
+    }
+
+    func waitUntilCount(_ count: Int) async -> Bool {
+        await waitUntil(timeout: .seconds(5)) {
+            self.tracker.firstAppearCount + self.tracker.secondAppearCount >= count
+        }
+    }
+
+    func frame(identifier: String) -> CGRect? {
+        accessibilityFrame(identifier: identifier, in: window)
+    }
+}
+
+private func accessibilityFrame(identifier: String, in root: UIView) -> CGRect? {
+    if root.accessibilityIdentifier == identifier {
+        return root.convert(root.bounds, to: root.window)
+    }
+    for subview in root.subviews {
+        if let frame = accessibilityFrame(identifier: identifier, in: subview) {
+            return frame
+        }
+    }
+    if let elements = root.accessibilityElements {
+        for element in elements {
+            if let view = element as? UIView, view.accessibilityIdentifier == identifier {
+                return view.convert(view.bounds, to: root.window)
+            }
+            if let object = element as? NSObject, object.accessibilityIdentifier == identifier {
+                return object.accessibilityFrame
+            }
+        }
+    }
+    return nil
 }
 
 @MainActor
