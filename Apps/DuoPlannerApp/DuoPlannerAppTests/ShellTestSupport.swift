@@ -92,34 +92,37 @@ final class DecodedWindowBitmap {
 
     init(image: UIImage, contextLabel: String) throws {
         let cgImage = try #require(image.cgImage, "\(contextLabel): UIImage has no cgImage")
-        scale = image.scale
-        width = cgImage.width
-        height = cgImage.height
-        try #require(width > 0 && height > 0, "\(contextLabel): image has zero size")
+        let imageScale = image.scale
+        let imgW = cgImage.width
+        let imgH = cgImage.height
+        try #require(imgW > 0 && imgH > 0, "\(contextLabel): image has zero size")
 
         let colorSpace = try #require(
             CGColorSpace(name: CGColorSpace.sRGB),
             "\(contextLabel): sRGB color space unavailable"
         )
         let bitmapInfo = CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue
-        let context = try #require(
+        let decodedContext = try #require(
             CGContext(
                 data: nil,
-                width: width,
-                height: height,
+                width: imgW,
+                height: imgH,
                 bitsPerComponent: 8,
-                bytesPerRow: width * 4,
+                bytesPerRow: imgW * 4,
                 space: colorSpace,
                 bitmapInfo: bitmapInfo
             ),
             "\(contextLabel): could not create 8-bit sRGB CGContext"
         )
-        context.draw(cgImage, in: CGRect(x: 0, y: 0, width: width, height: height))
-        self.context = context
-        bytesPerRow = context.bytesPerRow
+        decodedContext.draw(cgImage, in: CGRect(x: 0, y: 0, width: imgW, height: imgH))
+        context = decodedContext
+        scale = imageScale
+        width = imgW
+        height = imgH
+        bytesPerRow = decodedContext.bytesPerRow
     }
 
-    func withPixelBuffer<R>(_ body: (UnsafePointer<UInt8>, Int) throws -> R) rethrows -> R {
+    func withPixelBuffer<R>(_ body: (UnsafePointer<UInt8>, Int) throws -> R) throws -> R {
         try withExtendedLifetime(context) {
             let data = try #require(context.data, "DecodedWindowBitmap: bitmap has no data")
             return try body(data.assumingMemoryBound(to: UInt8.self), bytesPerRow)

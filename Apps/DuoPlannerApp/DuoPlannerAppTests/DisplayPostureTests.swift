@@ -30,6 +30,19 @@ private func unfolded(_ posture: DisplayPosture) -> SpreadLayout? {
     #expect(posture == .folded)
 }
 
+@Test func regularPortraitDerivesTwoPanes() {
+    let posture = DisplayPosture.derive(
+        contentBounds: bounds(width: 768, height: 1024),
+        horizontalSizeClass: .regular,
+        division: nil
+    )
+    let layout = unfolded(posture)
+    #expect(layout != nil)
+    #expect(layout?.axis == .sideBySide)
+    #expect((layout?.first.width ?? 0) > 0)
+    #expect((layout?.second.width ?? 0) > 0)
+}
+
 @Test func regularUnfoldedFlatSplitIsFiftyFiftyWith24ptGutterCentered() {
     let content = bounds(width: 1024, height: 768)
     let posture = DisplayPosture.derive(

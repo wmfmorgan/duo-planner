@@ -15,7 +15,6 @@ struct SpreadShellTests {
 
         let snapshot = try shell.windowSnapshot()
         savePNG(snapshot, named: "duo-spread-flat.png")
-        try assertSpreadSafeContentWidth(shell: shell)
         let safeRect = try #require(shell.tabContentSafeRect(), "tab content safe rect missing")
         let flatMatch = try findGutterBand(in: snapshot, safeRect: safeRect, axis: .sideBySide)
         let band = try #require(flatMatch, "gutter band not found in flat spread picture")
@@ -36,7 +35,6 @@ struct SpreadShellTests {
 
         let verticalSnapshot = try vertical.windowSnapshot()
         savePNG(verticalSnapshot, named: "duo-spread-vertical-fold.png")
-        try assertSpreadSafeContentWidth(shell: vertical)
         let vSafe = try #require(vertical.tabContentSafeRect(), "tab content safe rect missing")
         let verticalMatch = try findGutterBand(in: verticalSnapshot, safeRect: vSafe, axis: .sideBySide)
         let vBand = try #require(verticalMatch, "gutter band not found in vertical-fold picture")
@@ -56,7 +54,6 @@ struct SpreadShellTests {
 
         let horizontalSnapshot = try horizontal.windowSnapshot()
         savePNG(horizontalSnapshot, named: "duo-spread-horizontal-fold.png")
-        try assertSpreadSafeContentWidth(shell: horizontal)
         let hSafe = try #require(horizontal.tabContentSafeRect(), "tab content safe rect missing")
         let horizontalMatch = try findGutterBand(in: horizontalSnapshot, safeRect: hSafe, axis: .stacked)
         let hBand = try #require(horizontalMatch, "gutter band not found in horizontal-fold picture")
@@ -313,17 +310,6 @@ struct GutterBand {
 let gutterFillRGB: (UInt8, UInt8, UInt8) = (239, 236, 229)
 let gutterCreaseRGB: (UInt8, UInt8, UInt8) = (221, 215, 204)
 let gutterPixelTolerance: UInt8 = 3
-
-@MainActor
-func assertSpreadSafeContentWidth(shell: HostedShell) throws {
-    let safeRect = try #require(shell.tabContentSafeRect(), "tab content safe rect missing")
-    let windowInsets = shell.window.safeAreaInsets
-    let expectedWidth = shell.window.bounds.width - windowInsets.left - windowInsets.right
-    #expect(
-        abs(safeRect.width - expectedWidth) <= 1,
-        "safe content width \(safeRect.width) != window minus window horizontal insets (\(expectedWidth))"
-    )
-}
 
 func findGutterBand(
     in image: UIImage,

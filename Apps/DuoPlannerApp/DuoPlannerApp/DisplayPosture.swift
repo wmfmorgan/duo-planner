@@ -84,93 +84,47 @@ enum DisplayPosture: Equatable, Sendable {
         return flatLayout(contentBounds: contentBounds)
     }
 
-    private static func normalizedBounds(_ contentBounds: CGRect) -> CGRect {
-        CGRect(
+    private static func layoutFromSplit(
+        bounds: CGRect,
+        axis: SplitAxis,
+        start: CGFloat,
+        gap: CGFloat
+    ) -> SpreadLayout {
+        let edge: CGRectEdge = axis == .sideBySide ? .minXEdge : .minYEdge
+        let (first, remainder) = bounds.divided(atDistance: start, from: edge)
+        let (gutter, second) = remainder.divided(atDistance: gap, from: edge)
+        return SpreadLayout(axis: axis, first: first, gutter: gutter, second: second)
+    }
+
+    private static func flatLayout(contentBounds: CGRect) -> SpreadLayout {
+        let bounds = CGRect(
             x: contentBounds.minX,
             y: contentBounds.minY,
             width: max(contentBounds.width, 0),
             height: max(contentBounds.height, 0)
         )
-    }
-
-    private static func buildSpreadLayout(
-        in bounds: CGRect,
-        axis: SplitAxis,
-        gutterOrigin: CGFloat,
-        gutterThickness: CGFloat,
-        requirePositivePanes: Bool
-    ) -> SpreadLayout? {
-        let thickness = max(gutterThickness, 0)
-        switch axis {
-        case .sideBySide:
-            let gutter = CGRect(
-                x: gutterOrigin,
-                y: bounds.minY,
-                width: thickness,
-                height: bounds.height
-            ).intersection(bounds)
-            let lead = gutter.minX - bounds.minX
-            guard gutter.width > 0 || !requirePositivePanes else { return nil }
-            let (first, remainder) = bounds.divided(atDistance: lead, from: .minXEdge)
-            let (gutterRect, second) = remainder.divided(atDistance: gutter.width, from: .minXEdge)
-            if requirePositivePanes {
-                guard first.width > 0, second.width > 0, gutterRect.width > 0 else { return nil }
-            }
-            return SpreadLayout(axis: .sideBySide, first: first, gutter: gutterRect, second: second)
-        case .stacked:
-            let gutter = CGRect(
-                x: bounds.minX,
-                y: gutterOrigin,
-                width: bounds.width,
-                height: thickness
-            ).intersection(bounds)
-            let lead = gutter.minY - bounds.minY
-            guard gutter.height > 0 || !requirePositivePanes else { return nil }
-            let (first, remainder) = bounds.divided(atDistance: lead, from: .minYEdge)
-            let (gutterRect, second) = remainder.divided(atDistance: gutter.height, from: .minYEdge)
-            if requirePositivePanes {
-                guard first.height > 0, second.height > 0, gutterRect.height > 0 else { return nil }
-            }
-            return SpreadLayout(axis: .stacked, first: first, gutter: gutterRect, second: second)
-        }
-    }
-
-    private static func flatLayout(contentBounds: CGRect) -> SpreadLayout {
-        let bounds = normalizedBounds(contentBounds)
         let gap = min(gutterMinimum, bounds.width)
-        let usable = max(bounds.width - gap, 0)
-        let firstWidth = usable / 2
-        let gutterOrigin = bounds.minX + firstWidth
-        return buildSpreadLayout(
-            in: bounds,
-            axis: .sideBySide,
-            gutterOrigin: gutterOrigin,
-            gutterThickness: gap,
-            requirePositivePanes: false
-        )!
+        let start = (bounds.width - gap) / 2
+        return layoutFromSplit(bounds: bounds, axis: .sideBySide, start: start, gap: gap)
     }
 
     private static func dividedLayout(contentBounds: CGRect, division: CGRect) -> SpreadLayout? {
         guard contentBounds.intersects(division) else { return nil }
-        let bounds = normalizedBounds(contentBounds)
-        if division.height > division.width {
-            let gap = max(gutterMinimum, division.width)
-            return buildSpreadLayout(
-                in: bounds,
-                axis: .sideBySide,
-                gutterOrigin: division.midX - gap / 2,
-                gutterThickness: gap,
-                requirePositivePanes: true
-            )
-        }
-        let gap = max(gutterMinimum, division.height)
-        return buildSpreadLayout(
-            in: bounds,
-            axis: .stacked,
-            gutterOrigin: division.midY - gap / 2,
-            gutterThickness: gap,
-            requirePositivePanes: true
+        let bounds = CGRect(
+            x: contentBounds.minX,
+            y: contentBounds.minY,
+            width: max(contentBounds.width, 0),
+            height: max(contentBounds.height, 0)
         )
+        let sideBySide = division.height > division.width
+        let axis: SplitAxis = sideBySide ? .sideBySide : .stacked
+        let gap = sideBySide ? max(gutterMinimum, division.width) : max(gutterMinimum, division.height)
+        let length = sideBySide ? bounds.width : bounds.height
+        let start = sideBySide
+            ? division.midX - gap / 2 - bounds.minX
+            : division.midY - gap / 2 - bounds.minY
+        guard start > 0, start + gap < length else { return nil }
+        return layoutFromSplit(bounds: bounds, axis: axis, start: start, gap: gap)
     }
 }
 
