@@ -11,6 +11,7 @@ struct RootShellView: View {
     #endif
 
     var body: some View {
+        // Reading session here makes Today draw at launch; todayDrawsContentAfterLaunch covers it.
         let currentSession = session
         TabView(selection: $router.selectedTab) {
             Tab(PlannerTab.today.title, systemImage: PlannerTab.today.symbolName, value: PlannerTab.today) {
