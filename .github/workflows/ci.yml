@@ -21,6 +21,9 @@ jobs:
 
   app-macos:
     runs-on: xcode-27
+    permissions:
+      contents: read
+      actions: write
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
     steps:
@@ -90,11 +93,110 @@ jobs:
             xcrun simctl list devices available || true
             exit 1
           fi
+          SIM_UDID="${DEST#*id=}"
+          echo "SIM_UDID=$SIM_UDID" >> "$GITHUB_ENV"
+          DERIVED_DATA="$RUNNER_TEMP/DerivedData"
+          echo "DERIVED_DATA_PATH=$DERIVED_DATA" >> "$GITHUB_ENV"
           echo "Using destination $DEST ($SIMULATOR_NAME)"
           xcodebuild \
             -project "$PROJECT" \
             -scheme "$SCHEME" \
             -destination "$DEST" \
             -sdk iphonesimulator \
+            -derivedDataPath "$DERIVED_DATA" \
             CODE_SIGNING_ALLOWED=NO \
             build test
+      - name: Launch on iPhone Duo and capture screenshot (best effort)
+        id: duo_capture
+        continue-on-error: true
+        if: success()
+        run: |
+          set +e
+          warn() { echo "::warning::$1"; }
+          CAPTURE_DIR="$RUNNER_TEMP/duo-screenshots"
+          mkdir -p "$CAPTURE_DIR"
+          BUNDLE_ID="com.wmfmorgan.DuoPlannerApp"
+          DEVICE="${SIM_UDID:-booted}"
+
+          echo "=== simctl io enumerate (display sizes / scale) ==="
+          enumerate="$(xcrun simctl io "$DEVICE" enumerate 2>&1)"
+          enum_status=$?
+          if [ "$enum_status" -ne 0 ]; then
+            warn "simctl io enumerate failed (exit $enum_status): $enumerate"
+          else
+            printf '%s\n' "$enumerate"
+            python3 -c "$(printf '%s\n' \
+              'import re, sys' \
+              'text = sys.stdin.read()' \
+              'blocks = re.split(r"(?=Screen ID:)", text)' \
+              'found = False' \
+              'for block in blocks:' \
+              '    if "Screen Type: Integrated" not in block:' \
+              '        continue' \
+              '    found = True' \
+              '    sid = re.search(r"Screen ID: (\\S+)", block)' \
+              '    size = re.search(r"Screen Size: (\\{[^}]+\\})", block)' \
+              '    scale = re.search(r"Screen Scale: (\\S+)", block)' \
+              '    name = sid.group(1) if sid else "?"' \
+              '    print(f"Integrated display {name}: size={size.group(1) if size else \"unknown\"} scale={scale.group(1) if scale else \"unknown\"}")' \
+              'if not found:' \
+              '    print("WARNING: no Integrated screens parsed from enumerate output")' \
+            )" <<<"$enumerate"
+          fi
+
+          APP_PATH="$(find "${DERIVED_DATA_PATH:-$RUNNER_TEMP/DerivedData}" -type d -name 'DuoPlannerApp.app' ! -path '*Test*' 2>/dev/null | head -1)"
+          if [ -z "$APP_PATH" ]; then
+            warn "DuoPlannerApp.app not found under DerivedData; skipping launch/screenshot"
+            exit 0
+          fi
+          echo "Found app: $APP_PATH"
+
+          xcrun simctl boot "$DEVICE" >/dev/null 2>&1
+          xcrun simctl bootstatus "$DEVICE" -b >/dev/null 2>&1
+          if ! xcrun simctl install "$DEVICE" "$APP_PATH" 2>&1; then
+            warn "simctl install failed; skipping screenshot"
+            exit 0
+          fi
+          if ! xcrun simctl launch "$DEVICE" "$BUNDLE_ID" 2>&1; then
+            warn "simctl launch failed; skipping screenshot"
+            exit 0
+          fi
+          sleep 5
+
+          integrated_ids="$(printf '%s\n' "$enumerate" | awk '/Screen ID:/{id=$3} /Screen Type: Integrated/{print id}')"
+          captured=0
+          if [ -n "$integrated_ids" ]; then
+            for disp in $integrated_ids; do
+              outfile="$CAPTURE_DIR/display-${disp}.png"
+              if xcrun simctl io "$DEVICE" screenshot --type=png --display="$disp" "$outfile" 2>/dev/null; then
+                w="$(sips -g pixelWidth "$outfile" 2>/dev/null | awk '/pixelWidth:/{print $2}')"
+                h="$(sips -g pixelHeight "$outfile" 2>/dev/null | awk '/pixelHeight:/{print $2}')"
+                echo "Captured --display=$disp -> ${w}x${h}px ($outfile)"
+                captured=1
+              else
+                warn "screenshot --display=$disp failed"
+              fi
+            done
+          fi
+          if [ "$captured" -eq 0 ]; then
+            warn "Per-display capture unavailable; trying single implicit simctl screenshot (may be wrong panel on Duo)"
+            outfile="$CAPTURE_DIR/implicit-display.png"
+            if xcrun simctl io "$DEVICE" screenshot --type=png "$outfile" 2>/dev/null; then
+              w="$(sips -g pixelWidth "$outfile" 2>/dev/null | awk '/pixelWidth:/{print $2}')"
+              h="$(sips -g pixelHeight "$outfile" 2>/dev/null | awk '/pixelHeight:/{print $2}')"
+              echo "Captured implicit display only -> ${w}x${h}px ($outfile)"
+            else
+              warn "implicit simctl screenshot failed"
+            fi
+          fi
+          echo "CAPTURE_DIR=$CAPTURE_DIR" >> "$GITHUB_ENV"
+          exit 0
+      - name: Upload iPhone Duo screenshot artifact
+        continue-on-error: true
+        if: steps.duo_capture.outcome == 'success' || steps.duo_capture.outcome == 'failure'
+        uses: actions/upload-artifact@v4
+        with:
+          name: iphone-duo-app-screenshot
+          path: ${{ runner.temp }}/duo-screenshots/
+          retention-days: 3
+          if-no-files-found: warn
