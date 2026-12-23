@@ -59,8 +59,8 @@ public final class PlannerRouter {
     public var selectedGoalID: UUID?
     public var selectedTaskID: UUID?
     public var navStack: [PlannerDestination]
-    public var paths: [PlannerTab: [PlannerRoute]]
-    public var presentedSheet: PresentedSheet?
+    public private(set) var paths: [PlannerTab: [PlannerRoute]]
+    public private(set) var presentedSheet: PresentedSheet?
     public var activeEditorID: UUID?
     public var scrollAnchors: [PeriodKey: String]
 

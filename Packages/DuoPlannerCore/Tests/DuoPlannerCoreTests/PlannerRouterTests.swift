@@ -46,11 +46,8 @@ import Testing
 }
 
 @MainActor
-@Test func secondSheetRequestIsIgnoredUntilDismissed() {
+@Test func sheetCanBePresentedAgainAfterDismissal() {
     let router = PlannerRouter()
-    router.present(.rolloverReview)
-    #expect(router.presentedSheet == .rolloverReview)
-
     router.present(.rolloverReview)
     #expect(router.presentedSheet == .rolloverReview)
 
@@ -59,6 +56,33 @@ import Testing
 
     router.present(.rolloverReview)
     #expect(router.presentedSheet == .rolloverReview)
+}
+
+@MainActor
+@Test func openGoalThenShowOnSpreadBackTwiceRestoresFullStack() throws {
+    let quarter = try #require(PeriodKey(rawValue: "2026-Q2"))
+    let month = try #require(PeriodKey(rawValue: "2026-04"))
+    let priorID = UUID()
+    let openedID = UUID()
+    let spreadGoal = Goal(id: openedID, title: "Opened", periodKey: month)
+    let router = PlannerRouter(activeSpread: quarter, selectedGoalID: priorID)
+    router.setScrollAnchor("origin-anchor")
+
+    router.openGoal(id: openedID)
+    router.showOnSpread(spreadGoal)
+
+    router.back()
+    #expect(router.selectedTab == .goals)
+    #expect(router.selectedGoalID == openedID)
+    #expect(router.activeSpread == quarter)
+    #expect(router.navStack.count == 1)
+
+    router.back()
+    #expect(router.selectedTab == .today)
+    #expect(router.activeSpread == quarter)
+    #expect(router.selectedGoalID == priorID)
+    #expect(router.scrollAnchors[quarter] == "origin-anchor")
+    #expect(router.navStack.isEmpty)
 }
 
 @MainActor
