@@ -79,7 +79,7 @@ struct TabShellTests {
         while ContinuousClock.now <= deadline {
             let image = try shell.windowSnapshot()
             savePNG(image, named: "duo-today-portrait.png")
-            let contrasting = contrastingPixelCount(in: image, sampleRectInWindow: sampleRect)
+            let contrasting = try contrastingPixelCount(in: image, sampleRectInWindow: sampleRect)
             if contrasting >= 100 {
                 foundContrast = true
                 break
@@ -135,13 +135,13 @@ struct TabShellTests {
                     windowBounds: shell.window.bounds,
                     barOnLeft: edge == "left"
                 )
-                let insetCount = contrastingPixelCount(
+                let insetCount = try contrastingPixelCount(
                     in: snapshot,
                     sampleRectInWindow: strips.inset,
                     channelThreshold: tabBarPixelChannelThreshold,
                     sampleStep: 1
                 )
-                let contentCount = contrastingPixelCount(
+                let contentCount = try contrastingPixelCount(
                     in: snapshot,
                     sampleRectInWindow: strips.content,
                     channelThreshold: tabBarPixelChannelThreshold,
@@ -224,7 +224,10 @@ private final class HostedShell {
     }
 
     func windowSnapshot() throws -> UIImage {
-        let renderer = UIGraphicsImageRenderer(bounds: window.bounds)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = window.screen?.scale ?? window.windowScene?.screen.scale ?? 1
+        format.preferredRange = .standard
+        let renderer = UIGraphicsImageRenderer(bounds: window.bounds, format: format)
         return renderer.image { _ in
             window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
         }
@@ -337,50 +340,84 @@ private func contrastingPixelCount(
     sampleRectInWindow: CGRect,
     channelThreshold: UInt8 = 60,
     sampleStep: Int? = nil
-) -> Int {
-    guard let cgImage = image.cgImage else { return 0 }
+) throws -> Int {
+    let cgImage = try #require(image.cgImage, "contrastingPixelCount: UIImage has no cgImage")
+    try #require(cgImage.bitsPerComponent == 8, "contrastingPixelCount: expected 8 bitsPerComponent, got \(cgImage.bitsPerComponent)")
+    try #require(cgImage.bitsPerPixel == 32, "contrastingPixelCount: expected 32 bitsPerPixel, got \(cgImage.bitsPerPixel)")
+
     let scale = image.scale
     let imgW = cgImage.width
     let imgH = cgImage.height
-    guard imgW > 0, imgH > 0 else { return 0 }
+    try #require(imgW > 0 && imgH > 0, "contrastingPixelCount: image has zero size")
 
-    guard let data = cgImage.dataProvider?.data,
-          let ptr = CFDataGetBytePtr(data) else { return 0 }
+    let data = try #require(cgImage.dataProvider?.data, "contrastingPixelCount: CGImage has no data provider")
+    let ptr = try #require(CFDataGetBytePtr(data), "contrastingPixelCount: could not read CGImage bytes")
     let bytesPerPixel = cgImage.bitsPerPixel / 8
-    guard bytesPerPixel >= 3 else { return 0 }
     let bytesPerRow = cgImage.bytesPerRow
+    let rgb = try rgbByteOffsets(for: cgImage)
 
     let x0 = max(0, Int(floor(sampleRectInWindow.minX * scale)))
     let y0 = max(0, Int(floor(sampleRectInWindow.minY * scale)))
     let x1 = min(imgW, Int(ceil(sampleRectInWindow.maxX * scale)))
     let y1 = min(imgH, Int(ceil(sampleRectInWindow.maxY * scale)))
-    guard x1 > x0, y1 > y0 else { return 0 }
+    try #require(x1 > x0 && y1 > y0, "contrastingPixelCount: sample rect empty after clamping to \(imgW)x\(imgH)")
 
     var histogram: [UInt32: Int] = [:]
-    var samples: [(Int, UInt8, UInt8, UInt8)] = []
+    var samples: [(UInt8, UInt8, UInt8)] = []
     let step = max(1, sampleStep ?? Int(scale.rounded()))
     for y in stride(from: y0, to: y1, by: step) {
         for x in stride(from: x0, to: x1, by: step) {
             let offset = y * bytesPerRow + x * bytesPerPixel
-            let b = ptr[offset]
-            let g = ptr[offset + 1]
-            let r = ptr[offset + 2]
+            let r = ptr[offset + rgb.r]
+            let g = ptr[offset + rgb.g]
+            let b = ptr[offset + rgb.b]
             let key = UInt32(r) << 16 | UInt32(g) << 8 | UInt32(b)
             histogram[key, default: 0] += 1
-            samples.append((offset, r, g, b))
+            samples.append((r, g, b))
         }
     }
-    guard let dominantKey = histogram.max(by: { $0.value < $1.value })?.key else { return 0 }
+    let dominantKey = try #require(
+        histogram.max(by: { $0.value < $1.value })?.key,
+        "contrastingPixelCount: no pixels sampled"
+    )
     let dr = UInt8((dominantKey >> 16) & 0xFF)
     let dg = UInt8((dominantKey >> 8) & 0xFF)
     let db = UInt8(dominantKey & 0xFF)
 
     var count = 0
-    for (_, r, g, b) in samples {
+    for (r, g, b) in samples {
         let diff = max(abs(Int(r) - Int(dr)), abs(Int(g) - Int(dg)), abs(Int(b) - Int(db)))
         if diff > Int(channelThreshold) { count += 1 }
     }
     return count
+}
+
+private func rgbByteOffsets(for cgImage: CGImage) throws -> (r: Int, g: Int, b: Int) {
+    let alpha = cgImage.alphaInfo
+    let byteOrder = cgImage.bitmapInfo.rawValue & CGBitmapInfo.byteOrderMask.rawValue
+    let little = CGBitmapInfo.byteOrder32Little.rawValue
+    let big = CGBitmapInfo.byteOrder32Big.rawValue
+
+    switch (byteOrder, alpha) {
+    case (little, .premultipliedFirst), (little, .first), (little, .noneSkipFirst):
+        return (r: 2, g: 1, b: 0)
+    case (little, .premultipliedLast), (little, .last), (little, .noneSkipLast):
+        return (r: 0, g: 1, b: 2)
+    case (big, .premultipliedFirst), (big, .first), (big, .noneSkipFirst):
+        return (r: 1, g: 2, b: 3)
+    case (big, .premultipliedLast), (big, .last), (big, .noneSkipLast):
+        return (r: 3, g: 2, b: 1)
+    case (0, .premultipliedFirst), (0, .first), (0, .noneSkipFirst):
+        return (r: 2, g: 1, b: 0)
+    case (0, .premultipliedLast), (0, .last), (0, .noneSkipLast):
+        return (r: 0, g: 1, b: 2)
+    default:
+        try #require(
+            false,
+            "contrastingPixelCount: unsupported 32-bit layout alphaInfo=\(alpha.rawValue) bitmapInfo=\(cgImage.bitmapInfo.rawValue)"
+        )
+        return (r: 0, g: 1, b: 2)
+    }
 }
 
 private extension CGRect {
