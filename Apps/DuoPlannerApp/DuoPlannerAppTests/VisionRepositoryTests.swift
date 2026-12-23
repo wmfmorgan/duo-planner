@@ -57,6 +57,37 @@ final class VisionRepositoryTests: XCTestCase {
         XCTAssertEqual(records.filter { $0.kindRaw == VisionKind.fiveYear.rawValue }.count, 1)
     }
 
+    func testSaveRemovesDuplicateRowsForSameKindOnly() async throws {
+        let (repo, container) = try makeRepository()
+        defer { _ = container }
+        let context = container.mainContext
+        let older = DuoPlannerSchemaV2.VisionEntryRecord()
+        older.kindRaw = VisionKind.idealSelf.rawValue
+        older.success = "Old"
+        older.updatedAt = Date(timeIntervalSince1970: 100)
+        let newer = DuoPlannerSchemaV2.VisionEntryRecord()
+        newer.kindRaw = VisionKind.idealSelf.rawValue
+        newer.success = "Mid"
+        newer.updatedAt = Date(timeIntervalSince1970: 200)
+        let otherKind = DuoPlannerSchemaV2.VisionEntryRecord()
+        otherKind.kindRaw = VisionKind.oneYear.rawValue
+        otherKind.vision = "Year untouched"
+        otherKind.updatedAt = Date(timeIntervalSince1970: 50)
+        context.insert(older)
+        context.insert(newer)
+        context.insert(otherKind)
+        try context.save()
+
+        try await repo.save(VisionEntry(kind: .idealSelf, success: "Fresh"))
+
+        let records = try context.fetch(FetchDescriptor<DuoPlannerSchemaV2.VisionEntryRecord>())
+        let idealRows = records.filter { $0.kindRaw == VisionKind.idealSelf.rawValue }
+        XCTAssertEqual(idealRows.count, 1)
+        XCTAssertEqual(idealRows[0].success, "Fresh")
+        XCTAssertEqual(records.filter { $0.kindRaw == VisionKind.oneYear.rawValue }.count, 1)
+        XCTAssertEqual(records.first { $0.kindRaw == VisionKind.oneYear.rawValue }?.vision, "Year untouched")
+    }
+
     func testDistinctKindsDoNotClobberEachOther() async throws {
         let (repo, container) = try makeRepository()
         defer { _ = container }

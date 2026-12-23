@@ -21,11 +21,16 @@ final class SwiftDataVisionRepository: VisionRepository {
     }
 
     func save(_ entry: VisionEntry) async throws {
-        let existing = try latestRecord(for: entry.kind)
+        let kindRecords = try records().filter { $0.kindRaw == entry.kind.rawValue }
+        let existing = kindRecords.max { $0.updatedAt < $1.updatedAt }
         let stored = existing ?? insertRecord()
         let keptID = stored.id
         stored.apply(entry)
         if existing != nil { stored.id = keptID }
+        let kept = stored.persistentModelID
+        for record in kindRecords where record.persistentModelID != kept {
+            context.delete(record)
+        }
         try context.save()
     }
 

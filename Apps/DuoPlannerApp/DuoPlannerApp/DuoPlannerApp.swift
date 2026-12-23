@@ -12,7 +12,7 @@ struct DuoPlannerApp: App {
             let schema = Schema(versionedSchema: DuoPlannerSchemaV2.self)
             container = try ModelContainer(for: schema, migrationPlan: DuoPlannerMigrationPlan.self)
         } catch {
-            fatalError("ModelContainer failed: \(error)")
+            fatalError("ModelContainer failed")
         }
     }
 
