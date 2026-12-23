@@ -44,6 +44,7 @@ import DuoPlannerCore
 @Test func flowCPostureTransitionsLeaveSharedRouterIntact() throws {
     let week = try #require(PeriodKey(rawValue: "2026-W16"))
     let goalID = UUID()
+    let taskID = UUID()
     let editorID = UUID()
     let router = PlannerRouter(
         activeSpread: week,
@@ -51,6 +52,10 @@ import DuoPlannerCore
         activeEditorID: editorID
     )
     router.setScrollAnchor("week-anchor")
+    router.selectedTaskID = taskID
+    router.setPath([.goalInspector(goalID)], for: .goals)
+    router.setPath([.taskInspector(taskID)], for: .tasks)
+    router.present(.rolloverReview)
     router.openGoal(id: goalID)
 
     let folded = DisplayPosture.derive(
@@ -59,8 +64,12 @@ import DuoPlannerCore
     )
     #expect(folded == .folded)
     #expect(router.activeSpread == week)
-    #expect(router.mode == .goalTree(focusedGoalID: goalID))
+    #expect(router.selectedTab == .goals)
     #expect(router.selectedGoalID == goalID)
+    #expect(router.selectedTaskID == taskID)
+    #expect(router.path(for: .goals) == [.goalInspector(goalID)])
+    #expect(router.path(for: .tasks) == [.taskInspector(taskID)])
+    #expect(router.presentedSheet == .rolloverReview)
     #expect(router.activeEditorID == editorID)
     #expect(router.scrollAnchors[week] == "week-anchor")
 
@@ -73,8 +82,12 @@ import DuoPlannerCore
         return
     }
     #expect(router.activeSpread == week)
-    #expect(router.mode == .goalTree(focusedGoalID: goalID))
+    #expect(router.selectedTab == .goals)
     #expect(router.selectedGoalID == goalID)
+    #expect(router.selectedTaskID == taskID)
+    #expect(router.path(for: .goals) == [.goalInspector(goalID)])
+    #expect(router.path(for: .tasks) == [.taskInspector(taskID)])
+    #expect(router.presentedSheet == .rolloverReview)
     #expect(router.activeEditorID == editorID)
     #expect(router.scrollAnchors[week] == "week-anchor")
 
@@ -84,9 +97,13 @@ import DuoPlannerCore
     )
     #expect(foldedAgain == .folded)
     router.back()
-    #expect(router.mode == .spread)
+    #expect(router.selectedTab == .today)
     #expect(router.activeSpread == week)
     #expect(router.selectedGoalID == goalID)
+    #expect(router.selectedTaskID == taskID)
+    #expect(router.path(for: .goals) == [.goalInspector(goalID)])
+    #expect(router.path(for: .tasks) == [.taskInspector(taskID)])
+    #expect(router.presentedSheet == .rolloverReview)
     #expect(router.activeEditorID == editorID)
     #expect(router.scrollAnchors[week] == "week-anchor")
     #expect(router.navStack.isEmpty)

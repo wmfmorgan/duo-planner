@@ -73,15 +73,14 @@ struct RootShellView: View {
 
     @ViewBuilder
     private var workspace: some View {
-        switch router.mode {
-        case .spread:
+        if router.selectedTab == .goals {
+            goalTreePane(focusedGoalID: router.selectedGoalID)
+        } else {
             TwoPageSpreadShell {
                 leftPane
             } right: {
                 rightPane
             }
-        case .goalTree(let focused):
-            goalTreePane(focusedGoalID: focused)
         }
     }
 

@@ -6,11 +6,59 @@ import Testing
 @Test func plannerRouterInitialState() {
     let router = PlannerRouter()
     #expect(router.activeSpread == .life)
-    #expect(router.mode == .spread)
+    #expect(router.selectedTab == .today)
     #expect(router.selectedGoalID == nil)
+    #expect(router.selectedTaskID == nil)
     #expect(router.navStack.isEmpty)
     #expect(router.activeEditorID == nil)
     #expect(router.scrollAnchors.isEmpty)
+    #expect(router.presentedSheet == nil)
+    for tab in PlannerTab.allCases {
+        #expect(router.path(for: tab).isEmpty)
+    }
+}
+
+@Test func plannerTabOrderTitlesAndSymbolsAreLocked() {
+    #expect(PlannerTab.allCases == [.today, .goals, .tasks, .vision])
+    #expect(PlannerTab.allCases.map(\.title) == ["Today", "Goals", "Tasks", "Vision"])
+    #expect(PlannerTab.today.symbolName == "calendar.day.timeline.left")
+    #expect(PlannerTab.goals.symbolName == "list.bullet.indent")
+    #expect(PlannerTab.tasks.symbolName == "checkmark.square")
+    #expect(PlannerTab.vision.symbolName == "sparkles")
+}
+
+@MainActor
+@Test func tabPathsStayIndependent() {
+    let router = PlannerRouter()
+    let goalID = UUID()
+    let taskID = UUID()
+    router.setPath([.goalInspector(goalID)], for: .goals)
+    router.setPath([.taskInspector(taskID)], for: .tasks)
+
+    #expect(router.path(for: .goals) == [.goalInspector(goalID)])
+    #expect(router.path(for: .tasks) == [.taskInspector(taskID)])
+    #expect(router.path(for: .today).isEmpty)
+    #expect(router.path(for: .vision).isEmpty)
+
+    router.setPath([], for: .goals)
+    #expect(router.path(for: .goals).isEmpty)
+    #expect(router.path(for: .tasks) == [.taskInspector(taskID)])
+}
+
+@MainActor
+@Test func secondSheetRequestIsIgnoredUntilDismissed() {
+    let router = PlannerRouter()
+    router.present(.rolloverReview)
+    #expect(router.presentedSheet == .rolloverReview)
+
+    router.present(.rolloverReview)
+    #expect(router.presentedSheet == .rolloverReview)
+
+    router.dismissSheet()
+    #expect(router.presentedSheet == nil)
+
+    router.present(.rolloverReview)
+    #expect(router.presentedSheet == .rolloverReview)
 }
 
 @MainActor
@@ -27,37 +75,74 @@ import Testing
 
     #expect(router.activeSpread == month)
     #expect(router.navStack == stack)
-    #expect(router.mode == .goalTree(focusedGoalID: goalID))
+    #expect(router.selectedTab == .goals)
 }
 
 @MainActor
-@Test func flowBOpenShowOnSpreadAndBackRestoresContext() throws {
+@Test func openGoalThenBackRestoresTabSpreadGoalAndAnchor() throws {
     let quarter = try #require(PeriodKey(rawValue: "2026-Q2"))
-    let month = try #require(PeriodKey(rawValue: "2026-04"))
     let priorID = UUID()
-    let goal = Goal(title: "April ship", periodKey: month)
-    let router = PlannerRouter(activeSpread: quarter, selectedGoalID: priorID)
+    let openedID = UUID()
+    let router = PlannerRouter(activeSpread: quarter, selectedTab: .tasks, selectedGoalID: priorID)
     router.setScrollAnchor("spread-anchor")
+    router.setPath([.taskInspector(UUID())], for: .tasks)
 
-    router.openGoal(goal)
-    #expect(router.mode == .goalTree(focusedGoalID: goal.id))
+    router.openGoal(id: openedID)
+    #expect(router.selectedTab == .goals)
+    #expect(router.selectedGoalID == openedID)
     #expect(router.navStack.count == 1)
+    #expect(router.navStack[0].tab == .tasks)
     #expect(router.navStack[0].spread == quarter)
     #expect(router.navStack[0].selectedGoalID == priorID)
     #expect(router.navStack[0].scrollAnchor == "spread-anchor")
-
-    router.showOnSpread(goal)
-    #expect(router.mode == .spread)
-    #expect(router.activeSpread == month)
-    #expect(router.selectedGoalID == goal.id)
-    #expect(router.navStack.count == 1)
+    #expect(router.path(for: .tasks).count == 1)
+    #expect(router.path(for: .goals).isEmpty)
 
     router.back()
-    #expect(router.mode == .spread)
+    #expect(router.selectedTab == .tasks)
     #expect(router.activeSpread == quarter)
     #expect(router.selectedGoalID == priorID)
     #expect(router.scrollAnchors[quarter] == "spread-anchor")
     #expect(router.navStack.isEmpty)
+    #expect(router.path(for: .tasks).count == 1)
+}
+
+@MainActor
+@Test func showOnSpreadThenBackRestoresTabSpreadGoalAndAnchor() throws {
+    let quarter = try #require(PeriodKey(rawValue: "2026-Q2"))
+    let month = try #require(PeriodKey(rawValue: "2026-04"))
+    let week = try #require(PeriodKey(rawValue: "2026-W16"))
+    let priorID = UUID()
+    let goal = Goal(title: "April ship", periodKey: month)
+    let weekGoal = Goal(title: "Week ship", periodKey: week)
+    let router = PlannerRouter(activeSpread: quarter, selectedTab: .goals, selectedGoalID: priorID)
+    router.setScrollAnchor("tree-anchor")
+    router.setPath([.goalInspector(priorID)], for: .goals)
+
+    router.showOnSpread(goal)
+    #expect(router.selectedTab == .today)
+    #expect(router.activeSpread == month)
+    #expect(router.selectedGoalID == goal.id)
+    #expect(router.navStack.count == 1)
+    #expect(router.navStack[0].tab == .goals)
+    #expect(router.navStack[0].spread == quarter)
+    #expect(router.navStack[0].selectedGoalID == priorID)
+    #expect(router.navStack[0].scrollAnchor == "tree-anchor")
+    #expect(router.path(for: .goals) == [.goalInspector(priorID)])
+
+    router.back()
+    #expect(router.selectedTab == .goals)
+    #expect(router.activeSpread == quarter)
+    #expect(router.selectedGoalID == priorID)
+    #expect(router.scrollAnchors[quarter] == "tree-anchor")
+    #expect(router.navStack.isEmpty)
+
+    router.showOnSpread(weekGoal)
+    #expect(router.selectedTab == .today)
+    #expect(router.activeSpread == week)
+    router.back()
+    #expect(router.selectedTab == .goals)
+    #expect(router.activeSpread == quarter)
 }
 
 @MainActor
@@ -68,8 +153,8 @@ import Testing
     router.setScrollAnchor("keep")
     router.back()
     #expect(router.activeSpread == month)
+    #expect(router.selectedTab == .today)
     #expect(router.selectedGoalID == goalID)
-    #expect(router.mode == .spread)
     #expect(router.scrollAnchors[month] == "keep")
     #expect(router.navStack.isEmpty)
 }
