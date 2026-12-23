@@ -27,6 +27,7 @@ struct RootShellView: View {
                 postured(.vision) { TabPlaceholderView(tab: .vision) }
             }
         }
+        .background(TabPlaceholderView.canvas)
         #if DEBUG
         .overlay(alignment: .topTrailing) { postureControls }
         #endif

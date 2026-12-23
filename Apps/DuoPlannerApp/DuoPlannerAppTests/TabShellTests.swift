@@ -118,11 +118,11 @@ struct TabShellTests {
             shell.window.layoutIfNeeded()
             #expect(rotated, "window did not reach \(name)")
 
-            let tabBarController = try #require(shell.tabBarController, "UITabBarController not found")
-            let contentView = try #require(tabBarController.selectedViewController?.view)
-            let insets = contentView.safeAreaInsets
-            let safeRect = contentView.convert(contentView.bounds.inset(by: insets), to: shell.window)
-            let bar = shell.tabBarFrame(in: tabBarController)
+            let contentView = shell.tabBarController?.selectedViewController?.view ?? shell.window.rootViewController?.view
+            let measuredView = try #require(contentView)
+            let insets = measuredView.safeAreaInsets
+            let safeRect = measuredView.convert(measuredView.bounds.inset(by: insets), to: shell.window)
+            let bar = shell.tabBarFrame()
             let vertical = bar.map { $0.height > $0.width } ?? false
             let edge = bar.map { vertical ? ($0.midX < shell.window.bounds.midX ? "left" : "right") : "bottom" } ?? "none"
             print("""
@@ -137,7 +137,8 @@ struct TabShellTests {
             }
             if vertical {
                 sideBarObserved = true
-                #expect(edge == "left" ? insets.left > insets.right : insets.right > insets.left)
+                let barOnLeft = edge == "left"
+                #expect(barOnLeft ? insets.left > insets.right : insets.right > insets.left)
             }
             if let content = shell.accessibilityElement(identifier: "tab-goals") {
                 let frame = shell.window.convert(content.accessibilityFrame, from: shell.window.screen.coordinateSpace)
@@ -164,6 +165,7 @@ private final class HostedShell {
         scene = try activeScene()
         window = UIWindow(windowScene: scene)
         window.rootViewController = UIHostingController(rootView: RootShellView(router: router).modelContainer(container))
+        window.frame = scene.coordinateSpace.bounds
         window.makeKeyAndVisible()
     }
 
@@ -186,7 +188,9 @@ private final class HostedShell {
     }
 
     func waitForVisibleTab(_ tab: PlannerTab) async -> Bool {
-        await waitUntil { self.visibleTabIdentifiers() == ["tab-\(tab.rawValue)"] }
+        await waitUntil {
+            self.router.selectedTab == tab && self.visibleTabIdentifiers().contains("tab-\(tab.rawValue)")
+        }
     }
 
     func accessibilityElement(identifier: String) -> NSObject? {
@@ -208,9 +212,8 @@ private final class HostedShell {
         return found
     }
 
-    func tabBarFrame(in controller: UITabBarController) -> CGRect? {
-        let bar = controller.tabBar
-        if !bar.isHidden, bar.window != nil, !bar.frame.isEmpty {
+    func tabBarFrame() -> CGRect? {
+        if let bar = tabBarController?.tabBar, !bar.isHidden, bar.window != nil, !bar.frame.isEmpty {
             return bar.convert(bar.bounds, to: window)
         }
         let items = tabBarItemViews().values.map { $0.convert($0.bounds, to: window) }

@@ -31,7 +31,7 @@ struct TabPlaceholderView: View {
         }
     }
 
-    private static let canvas = Color(red: 0xF7 / 255, green: 0xF5 / 255, blue: 0xF0 / 255)
+    static let canvas = Color(red: 0xF7 / 255, green: 0xF5 / 255, blue: 0xF0 / 255)
     private static let titleInk = Color(red: 0x1C / 255, green: 0x19 / 255, blue: 0x17 / 255)
     private static let secondaryInk = Color(red: 0x57 / 255, green: 0x53 / 255, blue: 0x4E / 255)
 }
