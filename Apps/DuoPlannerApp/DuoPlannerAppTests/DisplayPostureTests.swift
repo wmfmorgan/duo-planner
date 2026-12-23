@@ -91,7 +91,7 @@ private func unfolded(_ posture: DisplayPosture) -> SpreadLayout? {
     #expect(layout.gutter.width == 40)
     #expect(layout.gutter.midX == division.midX)
     #expect(layout.first.width == 280)
-    #expect(layout.second.width == 900 - 320)
+    #expect(layout.second.width == 580)
 }
 
 @Test func horizontalDivisionStacksPanesWithGutterAtLeast24pt() {

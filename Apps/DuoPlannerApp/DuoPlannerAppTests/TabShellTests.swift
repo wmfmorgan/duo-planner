@@ -97,18 +97,14 @@ struct TabShellTests {
         #expect(await shell.waitForSelectedTab(.goals))
 
         var sideBarObserved = false
-        let poses: [(String, UIInterfaceOrientationMask)] = [("landscape", .landscape), ("portrait", .portrait)]
-        for (name, mask) in poses {
-            shell.window.rootViewController?.setNeedsUpdateOfSupportedInterfaceOrientations()
-            shell.scene.requestGeometryUpdate(.iOS(interfaceOrientations: mask)) { error in
+        let poses: [(String, UIInterfaceOrientationMask, Bool)] = [
+            ("landscape", .landscape, true),
+            ("portrait", .portrait, false),
+        ]
+        for (name, mask, landscape) in poses {
+            let rotated = try await rotateScene(shell, to: mask, landscape: landscape) { error in
                 logLines.append("[safe-area] requestGeometryUpdate(\(name)) error: \(error)")
             }
-            let rotated = await waitUntil(timeout: .seconds(8)) {
-                let size = shell.window.bounds.size
-                return name == "landscape" ? size.width > size.height : size.height > size.width
-            }
-            try await Task.sleep(for: .milliseconds(500))
-            shell.window.layoutIfNeeded()
             if !rotated {
                 logLines.append("[safe-area] window did not reach \(name); size=\(shell.window.bounds.size)")
             }
@@ -169,58 +165,70 @@ struct TabShellTests {
     }
 
     @Test func hostedRegularSpreadFillsContentWidthAndAvoidsVerticalTabBar() async throws {
-        let shell = try HostedShell(
-            size: CGSize(width: 951, height: 669),
-            horizontalSizeClass: .regular
-        )
+        let shell = try HostedShell(size: nil, horizontalSizeClass: .regular)
         defer { shell.close() }
         #expect(await shell.waitForSelectedTab(.today))
-        _ = await shell.waitForSpread()
+        #expect(try await rotateScene(shell, to: .landscape, landscape: true))
 
-        if let first = shell.frame(identifier: "spread-first"),
-           let second = shell.frame(identifier: "spread-second"),
-           let content = shell.tabContentSafeRect() {
-            let gutterWidth = gutterLength(first: first, second: second, axis: .sideBySide)
-            #expect(abs((first.width + gutterWidth + second.width) - content.width) <= 1)
-            #expect(abs(gutterWidth - 24) <= 1)
-            if let bar = shell.tabBarFrame(), bar.height > bar.width {
-                #expect(!first.intersects(bar))
-                #expect(!second.intersects(bar))
-            }
-        }
-        savePNG(try shell.windowSnapshot(), named: "duo-spread-flat.png")
+        let snapshot = try shell.windowSnapshot()
+        savePNG(snapshot, named: "duo-spread-flat.png")
+        try assertSpreadSafeContentWidth(shell: shell)
+        let safeRect = try #require(shell.tabContentSafeRect(), "tab content safe rect missing")
+        let band = try #require(
+            findGutterBand(in: snapshot, safeRect: safeRect, axis: .sideBySide),
+            "gutter band not found in flat spread picture"
+        )
+        #expect(abs(band.width - 24) <= 1)
+        #expect(abs(band.center - safeRect.midX) <= 1)
+        try assertGutterBandAvoidsVerticalTabBarInset(band: band, safeRect: safeRect, shell: shell)
     }
 
     @Test func hostedSimulatedFoldsWriteSpreadPicturesAndKeepPanePositions() async throws {
         let vertical = try HostedShell(
-            size: CGSize(width: 951, height: 669),
+            size: nil,
             horizontalSizeClass: .regular,
             postureOverride: .verticalDivision
         )
         defer { vertical.close() }
         #expect(await vertical.waitForSelectedTab(.today))
-        _ = await vertical.waitForSpread()
-        if let vFirst = vertical.frame(identifier: "spread-first"),
-           let vSecond = vertical.frame(identifier: "spread-second") {
-            #expect(vFirst.maxX <= vSecond.minX + 1)
-            #expect(vFirst.width != vSecond.width)
-        }
-        savePNG(try vertical.windowSnapshot(), named: "duo-spread-vertical-fold.png")
+        #expect(try await rotateScene(vertical, to: .landscape, landscape: true))
+
+        let verticalSnapshot = try vertical.windowSnapshot()
+        savePNG(verticalSnapshot, named: "duo-spread-vertical-fold.png")
+        try assertSpreadSafeContentWidth(shell: vertical)
+        let vSafe = try #require(vertical.tabContentSafeRect(), "tab content safe rect missing")
+        let vBand = try #require(
+            findGutterBand(in: verticalSnapshot, safeRect: vSafe, axis: .sideBySide),
+            "gutter band not found in vertical-fold picture"
+        )
+        #expect(vBand.width >= 23)
+        #expect(abs(vBand.center - (vSafe.minX + vSafe.width * 0.4)) <= 1)
+        let vLeft = vBand.start - vSafe.minX
+        let vRight = vSafe.maxX - vBand.end
+        #expect(abs(vLeft - vRight) > 1)
 
         let horizontal = try HostedShell(
-            size: CGSize(width: 669, height: 951),
+            size: nil,
             horizontalSizeClass: .regular,
             postureOverride: .horizontalDivision
         )
         defer { horizontal.close() }
         #expect(await horizontal.waitForSelectedTab(.today))
-        _ = await horizontal.waitForSpread()
-        if let hFirst = horizontal.frame(identifier: "spread-first"),
-           let hSecond = horizontal.frame(identifier: "spread-second") {
-            #expect(hFirst.maxY <= hSecond.minY + 1)
-            #expect(hFirst.height != hSecond.height)
-        }
-        savePNG(try horizontal.windowSnapshot(), named: "duo-spread-horizontal-fold.png")
+        #expect(try await rotateScene(horizontal, to: .portrait, landscape: false))
+
+        let horizontalSnapshot = try horizontal.windowSnapshot()
+        savePNG(horizontalSnapshot, named: "duo-spread-horizontal-fold.png")
+        try assertSpreadSafeContentWidth(shell: horizontal)
+        let hSafe = try #require(horizontal.tabContentSafeRect(), "tab content safe rect missing")
+        let hBand = try #require(
+            findGutterBand(in: horizontalSnapshot, safeRect: hSafe, axis: .stacked),
+            "gutter band not found in horizontal-fold picture"
+        )
+        #expect(hBand.width >= 23)
+        #expect(abs(hBand.center - (hSafe.minY + hSafe.height * 0.4)) <= 1)
+        let hTop = hBand.start - hSafe.minY
+        let hBottom = hSafe.maxY - hBand.end
+        #expect(abs(hTop - hBottom) > 1)
     }
 
     @Test func hostedRightToLeftPutsLeftPaneOnTheRightWithGutterBetween() async throws {
@@ -380,18 +388,6 @@ private final class HostedShell {
         return bar.convert(bar.bounds, to: window)
     }
 
-    func waitForSpread() async -> Bool {
-        await waitUntil(timeout: .seconds(5)) {
-            self.frame(identifier: "spread-first") != nil
-                && self.frame(identifier: "spread-second") != nil
-        }
-    }
-
-    func frame(identifier: String) -> CGRect? {
-        uiViewFrame(identifier: identifier, in: window)
-            ?? accessibilityFrame(identifier: identifier, in: window)
-    }
-
     func tabContentSafeRect() -> CGRect? {
         guard let contentView = tabBarController?.selectedViewController?.view else { return nil }
         let insets = contentView.safeAreaInsets
@@ -549,46 +545,160 @@ private func uiViewFrame(identifier: String, in root: UIView) -> CGRect? {
     return nil
 }
 
+private struct GutterBand {
+    var start: CGFloat
+    var end: CGFloat
+    var width: CGFloat { end - start }
+    var center: CGFloat { (start + end) / 2 }
+}
+
+private let gutterFillRGB: (UInt8, UInt8, UInt8) = (239, 236, 229)
+private let gutterPixelTolerance: UInt8 = 3
+
 @MainActor
-private func accessibilityFrame(identifier: String, in root: UIView) -> CGRect? {
-    if root.accessibilityIdentifier == identifier {
-        return root.convert(root.bounds, to: root.window)
+private func rotateScene(
+    _ shell: HostedShell,
+    to mask: UIInterfaceOrientationMask,
+    landscape: Bool,
+    onGeometryError: ((Error) -> Void)? = nil
+) async throws -> Bool {
+    shell.window.rootViewController?.setNeedsUpdateOfSupportedInterfaceOrientations()
+    shell.scene.requestGeometryUpdate(.iOS(interfaceOrientations: mask)) { error in
+        if let error { onGeometryError?(error) }
     }
-    for subview in root.subviews {
-        if let frame = accessibilityFrame(identifier: identifier, in: subview) {
-            return frame
-        }
+    let rotated = await waitUntil(timeout: .seconds(8)) {
+        let size = shell.window.bounds.size
+        return landscape ? size.width > size.height : size.height > size.width
     }
-    return accessibilityElementFrame(identifier: identifier, container: root, window: root.window)
+    try await Task.sleep(for: .milliseconds(500))
+    shell.window.layoutIfNeeded()
+    return rotated
 }
 
 @MainActor
-private func accessibilityElementFrame(
-    identifier: String,
-    container: NSObject,
-    window: UIWindow?
-) -> CGRect? {
-    guard let elements = container.accessibilityElements else { return nil }
-    for element in elements {
-        if let view = element as? UIView, view.accessibilityIdentifier == identifier {
-            return view.convert(view.bounds, to: window)
+private func assertSpreadSafeContentWidth(shell: HostedShell) throws {
+    let contentView = try #require(shell.tabBarController?.selectedViewController?.view, "tab content view missing")
+    let insets = contentView.safeAreaInsets
+    let safeRect = try #require(shell.tabContentSafeRect(), "tab content safe rect missing")
+    let expectedWidth = shell.window.bounds.width - insets.left - insets.right
+    #expect(abs(safeRect.width - expectedWidth) <= 1, "safe content width \(safeRect.width) != window minus horizontal insets (\(expectedWidth))")
+}
+
+@MainActor
+private func assertGutterBandAvoidsVerticalTabBarInset(
+    band: GutterBand,
+    safeRect: CGRect,
+    shell: HostedShell
+) throws {
+    guard let bar = shell.tabBarFrame(), bar.height > bar.width else { return }
+    let edge = bar.midX < shell.window.bounds.midX ? "left" : "right"
+    let strips = verticalTabBarPixelStrips(
+        safeRect: safeRect,
+        windowBounds: shell.window.bounds,
+        barOnLeft: edge == "left"
+    )
+    let gutterRect = CGRect(
+        x: band.start,
+        y: safeRect.minY,
+        width: band.width,
+        height: safeRect.height
+    )
+    #expect(
+        !gutterRect.intersects(strips.inset),
+        "gutter band overlaps vertical tab bar inset strip"
+    )
+}
+
+@MainActor
+private func findGutterBand(
+    in image: UIImage,
+    safeRect: CGRect,
+    axis: SplitAxis
+) throws -> GutterBand? {
+    let cgImage = try #require(image.cgImage, "findGutterBand: UIImage has no cgImage")
+    let scale = image.scale
+    let imgW = cgImage.width
+    let imgH = cgImage.height
+    try #require(imgW > 0 && imgH > 0, "findGutterBand: image has zero size")
+
+    let colorSpace = try #require(CGColorSpace(name: CGColorSpace.sRGB), "findGutterBand: sRGB unavailable")
+    let bitmapInfo = CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue
+    let context = try #require(
+        CGContext(
+            data: nil,
+            width: imgW,
+            height: imgH,
+            bitsPerComponent: 8,
+            bytesPerRow: imgW * 4,
+            space: colorSpace,
+            bitmapInfo: bitmapInfo
+        ),
+        "findGutterBand: could not create CGContext"
+    )
+    context.draw(cgImage, in: CGRect(x: 0, y: 0, width: imgW, height: imgH))
+    let normalized = try #require(context.data, "findGutterBand: bitmap has no data")
+    let ptr = normalized.assumingMemoryBound(to: UInt8.self)
+    let bytesPerRow = context.bytesPerRow
+
+    func pixelMatches(x: Int, y: Int) -> Bool {
+        guard x >= 0, y >= 0, x < imgW, y < imgH else { return false }
+        let offset = y * bytesPerRow + x * 4
+        let r = ptr[offset]
+        let g = ptr[offset + 1]
+        let b = ptr[offset + 2]
+        return abs(Int(r) - Int(gutterFillRGB.0)) <= Int(gutterPixelTolerance)
+            && abs(Int(g) - Int(gutterFillRGB.1)) <= Int(gutterPixelTolerance)
+            && abs(Int(b) - Int(gutterFillRGB.2)) <= Int(gutterPixelTolerance)
+    }
+
+    var runs: [(CGFloat, CGFloat)] = []
+    switch axis {
+    case .sideBySide:
+        let yPx = min(imgH - 1, max(0, Int((safeRect.midY * scale).rounded())))
+        let xStart = min(imgW, max(0, Int(ceil(safeRect.minX * scale))))
+        let xEnd = min(imgW, max(xStart, Int(floor(safeRect.maxX * scale))))
+        var inRun = false
+        var runStart = xStart
+        for xPx in xStart..<xEnd {
+            if pixelMatches(x: xPx, y: yPx) {
+                if !inRun {
+                    runStart = xPx
+                    inRun = true
+                }
+            } else if inRun {
+                runs.append((CGFloat(runStart) / scale, CGFloat(xPx) / scale))
+                inRun = false
+            }
         }
-        if (element as? any UIAccessibilityIdentification)?.accessibilityIdentifier == identifier {
-            guard let object = element as? NSObject else { continue }
-            let screenFrame = object.accessibilityFrame
-            guard let window else { return screenFrame }
-            return window.convert(screenFrame, from: window.screen.coordinateSpace)
+        if inRun {
+            runs.append((CGFloat(runStart) / scale, CGFloat(xEnd) / scale))
         }
-        if let nested = element as? NSObject,
-           let frame = accessibilityElementFrame(
-            identifier: identifier,
-            container: nested,
-            window: window
-           ) {
-            return frame
+    case .stacked:
+        let xPx = min(imgW - 1, max(0, Int((safeRect.midX * scale).rounded())))
+        let yStart = min(imgH, max(0, Int(ceil(safeRect.minY * scale))))
+        let yEnd = min(imgH, max(yStart, Int(floor(safeRect.maxY * scale))))
+        var inRun = false
+        var runStart = yStart
+        for yPx in yStart..<yEnd {
+            if pixelMatches(x: xPx, y: yPx) {
+                if !inRun {
+                    runStart = yPx
+                    inRun = true
+                }
+            } else if inRun {
+                runs.append((CGFloat(runStart) / scale, CGFloat(yPx) / scale))
+                inRun = false
+            }
+        }
+        if inRun {
+            runs.append((CGFloat(runStart) / scale, CGFloat(yEnd) / scale))
         }
     }
-    return nil
+
+    guard let best = runs.max(by: { ($0.1 - $0.0) < ($1.1 - $1.0) }) else { return nil }
+    let width = best.1 - best.0
+    guard width >= 22 else { return nil }
+    return GutterBand(start: best.0, end: best.1)
 }
 
 private func gutterLength(first: CGRect, second: CGRect, axis: SplitAxis) -> CGFloat {

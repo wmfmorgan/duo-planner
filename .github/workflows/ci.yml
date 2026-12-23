@@ -91,7 +91,14 @@ jobs:
           set +e
           OUT_DIR="$RUNNER_TEMP/duo-screenshots"
           mkdir -p "$OUT_DIR"
-          TEST_PNGS=(duo-today-portrait.png duo-shell-landscape.png duo-shell-portrait.png)
+          TEST_PNGS=(
+            duo-today-portrait.png
+            duo-shell-landscape.png
+            duo-shell-portrait.png
+            duo-spread-flat.png
+            duo-spread-vertical-fold.png
+            duo-spread-horizontal-fold.png
+          )
           if [ -n "${SIM_UDID:-}" ]; then
             SIM_DATA="$HOME/Library/Developer/CoreSimulator/Devices/$SIM_UDID/data"
             for png in "${TEST_PNGS[@]}"; do
