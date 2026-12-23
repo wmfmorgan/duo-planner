@@ -126,7 +126,7 @@ jobs:
           fi
           sleep 5
           log "BEGIN simctl io enumerate"
-          enumerate="$(lim 180 xcrun simctl io "$SIM_UDID" enumerate 2>&1)"
+          enumerate="$(lim 180 xcrun simctl io "$SIM_UDID" enumerate)"
           enum_rc=$?
           log "END simctl io enumerate (exit=$enum_rc)"
           echo "=== simctl io enumerate ==="
