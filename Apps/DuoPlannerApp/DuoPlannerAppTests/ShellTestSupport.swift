@@ -130,6 +130,59 @@ final class DecodedWindowBitmap {
     }
 }
 
+func decodedWindowBitmapsMatch(_ lhs: DecodedWindowBitmap, _ rhs: DecodedWindowBitmap) throws -> Bool {
+    guard lhs.width == rhs.width, lhs.height == rhs.height else { return false }
+    let rowBytes = lhs.width * 4
+    return try lhs.withPixelBuffer { left, leftStride in
+        try rhs.withPixelBuffer { right, rightStride in
+            for row in 0..<lhs.height {
+                let leftRow = left.advanced(by: row * leftStride)
+                let rightRow = right.advanced(by: row * rightStride)
+                if memcmp(leftRow, rightRow, rowBytes) != 0 {
+                    return false
+                }
+            }
+            return true
+        }
+    }
+}
+
+@MainActor
+func waitForStableWindowSnapshot(
+    _ shell: HostedShell,
+    minimumWait: Duration = .milliseconds(500),
+    pollInterval: Duration = .milliseconds(150),
+    stableFramesRequired: Int = 3,
+    timeout: Duration = .seconds(10)
+) async throws -> Bool {
+    try await Task.sleep(for: minimumWait)
+    let deadline = ContinuousClock.now + timeout
+    var prior: DecodedWindowBitmap?
+    var identicalInARow = 0
+
+    while ContinuousClock.now <= deadline {
+        shell.window.layoutIfNeeded()
+        let image = try shell.windowSnapshot()
+        let current = try DecodedWindowBitmap(image: image, contextLabel: "stable window snapshot")
+        if let prior {
+            let matches = try decodedWindowBitmapsMatch(prior, current)
+            if matches {
+                identicalInARow += 1
+            } else {
+                identicalInARow = 1
+            }
+        } else {
+            identicalInARow = 1
+        }
+        if identicalInARow >= stableFramesRequired {
+            return true
+        }
+        prior = current
+        try await Task.sleep(for: pollInterval)
+    }
+    return false
+}
+
 @MainActor
 func rotateScene(
     _ shell: HostedShell,
@@ -145,9 +198,10 @@ func rotateScene(
         let size = shell.window.bounds.size
         return landscape ? size.width > size.height : size.height > size.width
     }
-    try await Task.sleep(for: .milliseconds(500))
-    shell.window.layoutIfNeeded()
-    return rotated
+    guard rotated else { return false }
+    // Window bounds can change before the rotation animation finishes.
+    let settled = try await waitForStableWindowSnapshot(shell)
+    return settled
 }
 
 @MainActor
