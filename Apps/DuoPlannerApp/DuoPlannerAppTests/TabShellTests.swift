@@ -64,6 +64,31 @@ struct TabShellTests {
         #expect(accessibility.scroll.contentSize.height > large.scroll.contentSize.height)
     }
 
+    @Test func todayDrawsContentAfterLaunch() async throws {
+        SafeAreaLog.clear()
+        let shell = try HostedShell()
+        defer { shell.close() }
+        #expect(await shell.waitForSelectedTab(.today))
+
+        let tabBarController = try #require(shell.tabBarController)
+        let contentView = try #require(tabBarController.selectedViewController?.view)
+        let sampleRect = try sampleContentRect(contentView: contentView, shell: shell)
+
+        var foundContrast = false
+        let deadline = ContinuousClock.now + .seconds(5)
+        while ContinuousClock.now <= deadline {
+            let image = try shell.windowSnapshot()
+            savePNG(image, named: "duo-today-portrait.png")
+            let contrasting = contrastingPixelCount(in: image, sampleRectInWindow: sampleRect)
+            if contrasting >= 100 {
+                foundContrast = true
+                break
+            }
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        #expect(foundContrast, "Today content area lacked text-level contrast pixels (need >= 100 at 1x)")
+    }
+
     @Test func verticalTabBarIsIncludedInShellSafeAreaInsets() async throws {
         SafeAreaLog.clear()
         let shell = try HostedShell()
@@ -99,6 +124,8 @@ struct TabShellTests {
             SafeAreaLog.append(
                 "[safe-area] pose=\(name) orientation=\(orientationName(shell.scene.effectiveGeometry.interfaceOrientation)) window=\(shell.window.bounds.size) barEdge=\(edge) barFrame=\(bar) insets(top=\(insets.top) left=\(insets.left) bottom=\(insets.bottom) right=\(insets.right)) windowInsets=\(shell.window.safeAreaInsets)"
             )
+            savePNG(try shell.windowSnapshot(), named: name == "portrait" ? "duo-shell-portrait.png" : "duo-shell-landscape.png")
+            logVisibleTabBarDescendants(tabBarController.tabBar, pose: name, window: shell.window)
 
             #expect(!safeRect.insetBy(dx: 0.5, dy: 0.5).intersects(bar), "\(name): tab bar overlaps the shell safe area")
             if vertical {
@@ -163,6 +190,13 @@ private final class HostedShell {
         }
         return bar.convert(bar.bounds, to: window)
     }
+
+    func windowSnapshot() throws -> UIImage {
+        let renderer = UIGraphicsImageRenderer(bounds: window.bounds)
+        return renderer.image { _ in
+            window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+        }
+    }
 }
 
 @MainActor
@@ -209,9 +243,117 @@ private func waitUntil(timeout: Duration = .seconds(5), _ condition: () -> Bool)
     return true
 }
 
+@MainActor
+private func sampleContentRect(contentView: UIView, shell: HostedShell) throws -> CGRect {
+    let insets = contentView.safeAreaInsets
+    let safeInContent = contentView.bounds.inset(by: insets)
+    var safeRect = contentView.convert(safeInContent, to: shell.window)
+    if let bar = shell.tabBarFrame() {
+        safeRect = safeRect.subtracting(bar)
+    }
+    #expect(!safeRect.isEmpty, "sample rect empty")
+    return safeRect
+}
+
+@MainActor
+private func savePNG(_ image: UIImage, named filename: String) {
+    let url = SafeAreaLog.directory.appendingPathComponent(filename)
+    guard let data = image.pngData() else { return }
+    try? data.write(to: url)
+}
+
+@MainActor
+private func logVisibleTabBarDescendants(_ tabBar: UITabBar, pose: String, window: UIWindow) {
+    var pending = [UIView]()
+    pending.append(tabBar)
+    var index = 0
+    while index < pending.count {
+        let view = pending[index]
+        index += 1
+        pending += view.subviews
+        guard !view.isHidden, view.alpha > 0, !view.bounds.isEmpty else { continue }
+        let frame = view.convert(view.bounds, to: window)
+        guard !frame.isEmpty else { continue }
+        let kind = String(reflecting: type(of: view))
+        SafeAreaLog.append("[tab-bar-subview] pose=\(pose) class=\(kind) frame=\(frame)")
+    }
+}
+
+private func contrastingPixelCount(
+    in image: UIImage,
+    sampleRectInWindow: CGRect,
+    channelThreshold: UInt8 = 60
+) -> Int {
+    guard let cgImage = image.cgImage else { return 0 }
+    let scale = image.scale
+    let imgW = cgImage.width
+    let imgH = cgImage.height
+    guard imgW > 0, imgH > 0 else { return 0 }
+
+    guard let data = cgImage.dataProvider?.data,
+          let ptr = CFDataGetBytePtr(data) else { return 0 }
+    let bytesPerPixel = cgImage.bitsPerPixel / 8
+    guard bytesPerPixel >= 3 else { return 0 }
+    let bytesPerRow = cgImage.bytesPerRow
+
+    let x0 = max(0, Int(floor(sampleRectInWindow.minX * scale)))
+    let y0 = max(0, Int(floor(sampleRectInWindow.minY * scale)))
+    let x1 = min(imgW, Int(ceil(sampleRectInWindow.maxX * scale)))
+    let y1 = min(imgH, Int(ceil(sampleRectInWindow.maxY * scale)))
+    guard x1 > x0, y1 > y0 else { return 0 }
+
+    var histogram: [UInt32: Int] = [:]
+    var samples: [(Int, UInt8, UInt8, UInt8)] = []
+    let step = max(1, Int(scale.rounded()))
+    for y in stride(from: y0, to: y1, by: step) {
+        for x in stride(from: x0, to: x1, by: step) {
+            let offset = y * bytesPerRow + x * bytesPerPixel
+            let b = ptr[offset]
+            let g = ptr[offset + 1]
+            let r = ptr[offset + 2]
+            let key = UInt32(r) << 16 | UInt32(g) << 8 | UInt32(b)
+            histogram[key, default: 0] += 1
+            samples.append((offset, r, g, b))
+        }
+    }
+    guard let dominantKey = histogram.max(by: { $0.value < $1.value })?.key else { return 0 }
+    let dr = UInt8((dominantKey >> 16) & 0xFF)
+    let dg = UInt8((dominantKey >> 8) & 0xFF)
+    let db = UInt8(dominantKey & 0xFF)
+
+    var count = 0
+    for (_, r, g, b) in samples {
+        let diff = max(abs(Int(r) - Int(dr)), abs(Int(g) - Int(dg)), abs(Int(b) - Int(db)))
+        if diff > Int(channelThreshold) { count += 1 }
+    }
+    return count
+}
+
+private extension CGRect {
+    func subtracting(_ other: CGRect) -> CGRect {
+        guard intersects(other) else { return self }
+        if other.contains(self) { return .null }
+        if minX < other.minX {
+            return CGRect(x: minX, y: minY, width: other.minX - minX, height: height)
+        }
+        if maxX > other.maxX {
+            return CGRect(x: other.maxX, y: minY, width: maxX - other.maxX, height: height)
+        }
+        if minY < other.minY {
+            return CGRect(x: minX, y: minY, width: width, height: other.minY - minY)
+        }
+        if maxY > other.maxY {
+            return CGRect(x: minX, y: other.maxY, width: width, height: maxY - other.maxY)
+        }
+        return self
+    }
+}
+
 private enum SafeAreaLog {
+    static var directory: URL { FileManager.default.temporaryDirectory }
+
     static var url: URL {
-        FileManager.default.temporaryDirectory.appendingPathComponent("duo-safe-area-measurements.txt")
+        directory.appendingPathComponent("duo-safe-area-measurements.txt")
     }
 
     static func clear() {
