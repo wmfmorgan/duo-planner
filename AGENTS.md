@@ -36,7 +36,7 @@ Authoritative references for v2.0 implementation:
 
 - [SAD Rev 2.1](https://app.notion.com/p/43ec4bcef238818caa3dd4c1d0db5f85) (locked system design)
 - [PRD v2.0](https://app.notion.com/p/43ec4bcef23881c9897be27af4bd6dd8) (locked product requirements)
-- Visual lock: [`docs/ux/duo-planner-v2.md`](docs/ux/duo-planner-v2.md) — Stitch Project ID `595991512701489180`, screens **D1–D12**
+- Visual lock: [`docs/ux/duo-planner-v2.md`](docs/ux/duo-planner-v2.md) — Stitch Project ID `595991512701489180`, screens **D1–D13**
 
 **Shell & layout**
 
