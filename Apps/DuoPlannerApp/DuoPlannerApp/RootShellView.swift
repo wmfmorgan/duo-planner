@@ -7,7 +7,16 @@ struct RootShellView: View {
     @Environment(\.modelContext) private var modelContext
     @State private var session: SpreadSession?
     #if DEBUG
-    @State private var postureOverride: DisplayPostureOverride = .automatic
+    @State private var postureOverride: DisplayPostureOverride
+
+    init(router: PlannerRouter, postureOverride: DisplayPostureOverride = .automatic) {
+        self.router = router
+        _postureOverride = State(initialValue: postureOverride)
+    }
+    #else
+    init(router: PlannerRouter) {
+        self.router = router
+    }
     #endif
 
     var body: some View {
@@ -50,27 +59,36 @@ struct RootShellView: View {
     private func postured<Content: View>(_ tab: PlannerTab, @ViewBuilder content: () -> Content) -> some View {
         let content = content()
         return GeometryReader { proxy in
-            content.environment(\.displayPosture, derivedPosture(size: proxy.size))
+            content.environment(\.displayPosture, derivedPosture(proxy: proxy))
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("tab-\(tab.rawValue)")
     }
 
-    private func derivedPosture(size: CGSize) -> DisplayPosture {
+    private func derivedPosture(proxy: GeometryProxy) -> DisplayPosture {
+        let bounds = CGRect(origin: .zero, size: proxy.size)
+        let division = activeDivision(in: proxy)
         #if DEBUG
-        DisplayPosture.derive(
-            size: size,
+        return DisplayPosture.derive(
+            contentBounds: bounds,
             horizontalSizeClass: horizontalSizeClass,
-            leftRatio: router.activeSpread.level.spreadLeftRatio,
+            division: division,
             override: postureOverride
         )
         #else
-        DisplayPosture.derive(
-            size: size,
+        return DisplayPosture.derive(
+            contentBounds: bounds,
             horizontalSizeClass: horizontalSizeClass,
-            leftRatio: router.activeSpread.level.spreadLeftRatio
+            division: division
         )
         #endif
+    }
+
+    private func activeDivision(in proxy: GeometryProxy) -> CGRect? {
+        if #available(iOS 27.1, *) {
+            return proxy.reservedRegions(kind: .division).first?.frame
+        }
+        return nil
     }
 
     #if DEBUG
@@ -80,6 +98,8 @@ struct RootShellView: View {
             Menu {
                 Button("Fold") { postureOverride = .folded }
                 Button("Unfold") { postureOverride = .unfolded }
+                Button("Vertical") { postureOverride = .verticalDivision }
+                Button("Horizontal") { postureOverride = .horizontalDivision }
                 Button("Auto") { postureOverride = .automatic }
             } label: {
                 Image(systemName: "rectangle.split.2x1")

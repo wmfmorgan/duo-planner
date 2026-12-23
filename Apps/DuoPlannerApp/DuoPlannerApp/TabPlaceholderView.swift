@@ -6,6 +6,10 @@ struct TabPlaceholderView: View {
     @Environment(\.displayPosture) private var posture
 
     var body: some View {
+        let layout: SpreadLayout? = {
+            if case .unfolded(let layout) = posture { return layout }
+            return nil
+        }()
         ScrollView {
             VStack(alignment: .leading, spacing: 8) {
                 Text(tab.title)
@@ -19,6 +23,12 @@ struct TabPlaceholderView: View {
             .padding(.horizontal, posture == .folded ? 20 : 24)
             .padding(.vertical, 20)
         }
+        .frame(
+            width: layout?.axis == .sideBySide ? layout?.first.width : nil,
+            height: layout?.axis == .stacked ? layout?.first.height : nil,
+            alignment: .topLeading
+        )
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Self.canvas.ignoresSafeArea())
     }
 
