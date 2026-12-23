@@ -118,16 +118,20 @@ private func goal(
 
     var dayWithParent = day
     dayWithParent.parentID = otherYear.id
-    #expect(GoalCascade.parentCandidates(for: dayWithParent, in: catalog).map(\.title).contains("Other"))
+    let mismatchedParentCount = GoalCascade.parentCandidates(for: dayWithParent, in: catalog)
+        .filter { $0.id == otherYear.id }
+        .count
+    #expect(mismatchedParentCount == 1)
 
     var cancelledParent = quarter
     cancelledParent.status = .cancelled
     var childOfCancelled = day
     childOfCancelled.parentID = quarter.id
     let withCancelled = catalog.map { $0.id == cancelledParent.id ? cancelledParent : $0 }
-    #expect(
-        GoalCascade.parentCandidates(for: childOfCancelled, in: withCancelled).map(\.title).contains("Quarter")
-    )
+    let cancelledParentCount = GoalCascade.parentCandidates(for: childOfCancelled, in: withCancelled)
+        .filter { $0.id == quarter.id }
+        .count
+    #expect(cancelledParentCount == 1)
     #expect(
         !GoalCascade.parentCandidates(for: childOfCancelled, in: withCancelled).map(\.title).contains("Other")
     )

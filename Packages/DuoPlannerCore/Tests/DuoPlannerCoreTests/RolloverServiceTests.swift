@@ -61,6 +61,10 @@ import Testing
         if let index = goals.firstIndex(where: { $0.id == move.id }) { goals[index] = move }
     }
     let splitChild = try #require(goals.first { $0.id == child.id })
+    #expect(splitChild.periodKey == day3)
+    #expect(throws: GoalCascadeError.periodNotContained) {
+        try GoalCascade.validate(splitChild, in: goals)
+    }
     var doneChild = splitChild
     doneChild.status = .done
     goals = goals.map { $0.id == doneChild.id ? doneChild : $0 }
@@ -86,12 +90,17 @@ import Testing
     let onTodayChild = try #require(goals.first { $0.id == child.id })
     let parentAhead = RolloverPlanner.moved(onTodayParent, to: tomorrow)
     goals = goals.map { $0.id == parentAhead.id ? parentAhead : $0 }
-    try GoalCascade.validateSave(
-        parentAhead.updating(status: .done), replacing: onTodayParent, in: goals
-    )
-    try GoalCascade.validateSave(
-        onTodayChild.updating(status: .done), replacing: onTodayChild, in: goals
-    )
+    #expect(throws: GoalCascadeError.periodNotContained) {
+        try GoalCascade.validate(onTodayChild, in: goals)
+    }
+    var doneParent = parentAhead
+    doneParent.status = .done
+    goals = goals.map { $0.id == doneParent.id ? doneParent : $0 }
+    try GoalCascade.validateSave(doneParent, replacing: parentAhead, in: goals)
+    var doneChild = onTodayChild
+    doneChild.status = .done
+    goals = goals.map { $0.id == doneChild.id ? doneChild : $0 }
+    try GoalCascade.validateSave(doneChild, replacing: onTodayChild, in: goals)
 }
 
 @Test func validateSaveAllowsDoneWhenChildMovesAheadOfParent() throws {
@@ -108,28 +117,44 @@ import Testing
     let onTodayChild = try #require(goals.first { $0.id == child.id })
     let childAhead = RolloverPlanner.moved(onTodayChild, to: tomorrow)
     goals = goals.map { $0.id == childAhead.id ? childAhead : $0 }
-    try GoalCascade.validateSave(
-        onTodayParent.updating(status: .done), replacing: onTodayParent, in: goals
-    )
-    try GoalCascade.validateSave(
-        childAhead.updating(status: .done), replacing: onTodayChild, in: goals
-    )
+    #expect(throws: GoalCascadeError.periodNotContained) {
+        try GoalCascade.validate(childAhead, in: goals)
+    }
+    var doneParent = onTodayParent
+    doneParent.status = .done
+    goals = goals.map { $0.id == doneParent.id ? doneParent : $0 }
+    try GoalCascade.validateSave(doneParent, replacing: onTodayParent, in: goals)
+    var doneChild = childAhead
+    doneChild.status = .done
+    goals = goals.map { $0.id == doneChild.id ? doneChild : $0 }
+    try GoalCascade.validateSave(doneChild, replacing: childAhead, in: goals)
 }
 
 @Test func validateSaveAllowsDoneAfterDayRolledPastWeekParent() throws {
-    let weekKey = try #require(PeriodKey(rawValue: "2026-W16"))
-    let dayInWeek = try #require(PeriodKey(rawValue: "2026-04-13"))
-    let nextDay = try #require(PeriodKey(rawValue: "2026-04-20"))
-    let week = Goal(title: "Week", periodKey: weekKey, status: .doing)
-    var day = Goal(title: "Day", periodKey: dayInWeek, status: .doing)
-    day = RolloverPlanner.moved(day, to: nextDay)
-    day.parentID = week.id
-    var goals = [week, day]
-    let pastWeekDay = try #require(PeriodKey(rawValue: "2026-04-21"))
-    let rolledPast = RolloverPlanner.moved(day, to: pastWeekDay)
+    let dayInW16 = try #require(PeriodKey(rawValue: "2026-04-13"))
+    let dayInW17 = try #require(PeriodKey(rawValue: "2026-04-20"))
+    let dayInW18 = try #require(PeriodKey(rawValue: "2026-04-27"))
+    let weekW17Key = try #require(PeriodKey(rawValue: "2026-W17"))
+    let week = Goal(title: "Week", periodKey: weekW17Key, status: .doing)
+    var day = Goal(title: "Day", periodKey: dayInW16, status: .doing)
+    let moved = RolloverPlanner.moved(day, to: dayInW17)
+    var linked = moved
+    linked.parentID = week.id
+    var goals = [week, linked]
+    try GoalCascade.validateSave(linked, replacing: moved, in: goals)
+    let rolledPast = RolloverPlanner.moved(linked, to: dayInW18)
     goals = goals.map { $0.id == rolledPast.id ? rolledPast : $0 }
-    try GoalCascade.validateSave(week.updating(status: .done), replacing: week, in: goals)
-    try GoalCascade.validateSave(rolledPast.updating(status: .done), replacing: day, in: goals)
+    #expect(throws: GoalCascadeError.periodNotContained) {
+        try GoalCascade.validate(rolledPast, in: goals)
+    }
+    var doneWeek = week
+    doneWeek.status = .done
+    goals = goals.map { $0.id == doneWeek.id ? doneWeek : $0 }
+    try GoalCascade.validateSave(doneWeek, replacing: week, in: goals)
+    var doneDay = rolledPast
+    doneDay.status = .done
+    goals = goals.map { $0.id == doneDay.id ? doneDay : $0 }
+    try GoalCascade.validateSave(doneDay, replacing: rolledPast, in: goals)
 }
 
 @Test func validateSaveStillRejectsInvalidPeriodAndStructureEdits() throws {
@@ -149,12 +174,9 @@ import Testing
         periodKey: try #require(PeriodKey(rawValue: "2026-Q2")),
         parentID: year.id
     )
-    let otherYearID = UUID()
-    let otherYear = Goal(
-        title: "Other", periodKey: try #require(PeriodKey(rawValue: "2025")), id: otherYearID
-    )
+    let otherYear = Goal(title: "Other", periodKey: try #require(PeriodKey(rawValue: "2025")))
     var relinked = quarter
-    relinked.parentID = otherYearID
+    relinked.parentID = otherYear.id
     #expect(throws: GoalCascadeError.periodNotContained) {
         try GoalCascade.validateSave(relinked, replacing: quarter, in: [year, otherYear, relinked])
     }
@@ -165,13 +187,17 @@ import Testing
         try GoalCascade.validateSave(periodEdited, replacing: quarter, in: [year, periodEdited])
     }
 
+    var refitQuarter = quarter
+    refitQuarter.periodKey = try #require(PeriodKey(rawValue: "2026-Q3"))
+    try GoalCascade.validateSave(refitQuarter, replacing: quarter, in: [year, refitQuarter])
+
     let child = Goal(
         title: "Day",
         periodKey: try #require(PeriodKey(rawValue: "2026-04-03")),
         parentID: year.id
     )
     var shrunkParent = year
-    shrunkParent.periodKey = try #require(PeriodKey(rawValue: "2026-01"))
+    shrunkParent.periodKey = try #require(PeriodKey(rawValue: "2025"))
     let shrunkGoals = [shrunkParent, child]
     #expect(throws: GoalCascadeError.periodNotContained) {
         try GoalCascade.validateSave(shrunkParent, replacing: year, in: shrunkGoals)

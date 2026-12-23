@@ -172,14 +172,18 @@ final class GoalRepositoryTests: XCTestCase {
         var doneParent = storedParent
         doneParent.status = .done
         try await repo.save(doneParent)
-        let persistedParent = try XCTUnwrap(try await repo.goal(id: parent.id))
-        let persistedChild = try XCTUnwrap(try await rolloverStore.goal(id: child.id))
+        let persistedParentOptional = try await repo.goal(id: parent.id)
+        let persistedParent = try XCTUnwrap(persistedParentOptional)
+        let persistedChildOptional = try await rolloverStore.goal(id: child.id)
+        let persistedChild = try XCTUnwrap(persistedChildOptional)
         moves = RolloverPlanner.moves(
             for: .tomorrow, goal: persistedChild, today: day2, in: [persistedParent, persistedChild]
         )
         try await rolloverStore.applyPeriodMoves(moves)
 
-        let splitChild = try XCTUnwrap(try await rolloverStore.goal(id: child.id))
+        let splitChildOptional = try await rolloverStore.goal(id: child.id)
+        let splitChild = try XCTUnwrap(splitChildOptional)
+        XCTAssertEqual(splitChild.periodKey, day3)
         var doneChild = splitChild
         doneChild.status = .done
         try await repo.save(doneChild)
