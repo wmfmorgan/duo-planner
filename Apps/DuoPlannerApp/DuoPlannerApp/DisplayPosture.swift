@@ -85,26 +85,19 @@ enum DisplayPosture: Equatable, Sendable {
     }
 
     private static func flatLayout(contentBounds: CGRect) -> SpreadLayout {
-        let gap = gutterMinimum
-        let firstWidth = (contentBounds.width - gap) / 2
-        let first = CGRect(
+        let bounds = CGRect(
             x: contentBounds.minX,
             y: contentBounds.minY,
-            width: firstWidth,
-            height: contentBounds.height
+            width: max(contentBounds.width, 0),
+            height: max(contentBounds.height, 0)
         )
-        let gutter = CGRect(
-            x: first.maxX,
-            y: contentBounds.minY,
-            width: gap,
-            height: contentBounds.height
-        )
-        let second = CGRect(
-            x: gutter.maxX,
-            y: contentBounds.minY,
-            width: contentBounds.maxX - gutter.maxX,
-            height: contentBounds.height
-        )
+        let gap = min(gutterMinimum, bounds.width)
+        let usable = max(bounds.width - gap, 0)
+        let firstWidth = usable / 2
+        let secondWidth = max(usable - firstWidth, 0)
+        let first = CGRect(x: bounds.minX, y: bounds.minY, width: firstWidth, height: bounds.height)
+        let gutter = CGRect(x: first.maxX, y: bounds.minY, width: gap, height: bounds.height)
+        let second = CGRect(x: gutter.maxX, y: bounds.minY, width: secondWidth, height: bounds.height)
         return SpreadLayout(axis: .sideBySide, first: first, gutter: gutter, second: second)
     }
 

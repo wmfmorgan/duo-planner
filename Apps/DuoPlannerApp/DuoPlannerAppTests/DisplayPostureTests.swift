@@ -133,14 +133,22 @@ private func unfolded(_ posture: DisplayPosture) -> SpreadLayout? {
     #expect(layout.gutter.midX == content.midX)
 }
 
-@Test func divisionPartlyOutsideContentBoundsClipsGutterAndKeepsPanesNonNegative() {
+@Test func divisionCrossingContentEdgeFallsBackToFlat() {
     let content = bounds(width: 800, height: 600)
     let division = CGRect(x: -10, y: 0, width: 40, height: 600)
-    let layout = DisplayPosture.spreadLayout(contentBounds: content, division: division)
-    #expect(layout.gutter.minX >= content.minX)
-    #expect(layout.gutter.maxX <= content.maxX)
-    #expect(layout.first.width > 0)
-    #expect(layout.second.width > 0)
+    let flat = DisplayPosture.spreadLayout(contentBounds: content, division: nil)
+    #expect(DisplayPosture.spreadLayout(contentBounds: content, division: division) == flat)
+}
+
+@Test func flatLayoutAtZeroBoundsKeepsRectsInsideAndPaneWidthsNonNegative() {
+    let layout = DisplayPosture.spreadLayout(contentBounds: .zero, division: nil)
+    #expect(layout.first.width >= 0)
+    #expect(layout.second.width >= 0)
+    #expect(layout.gutter.width >= 0)
+    #expect(CGRect.zero.contains(layout.first) || layout.first.isEmpty)
+    #expect(layout.gutter.minX >= 0)
+    #expect(layout.gutter.maxX <= 0)
+    #expect(layout.second.maxX <= 0)
 }
 
 @Test func divisionLeavingNoPaneSpaceFallsBackToFlat() {

@@ -15,15 +15,20 @@ struct TwoPageSpreadShell<Left: View, Right: View>: View {
             .tabViewStyle(.page(indexDisplayMode: .automatic))
         case .unfolded(let layout):
             SpreadPaneLayout(layout: layout) {
-                left()
-                    .clipped()
+                pane(left())
                     .accessibilityIdentifier("spread-first")
                 SpreadGutter(axis: layout.axis)
-                right()
-                    .clipped()
+                pane(right())
                     .accessibilityIdentifier("spread-second")
             }
         }
+    }
+
+    private func pane<Content: View>(_ content: Content) -> some View {
+        ZStack(alignment: .topLeading) { content }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .clipped()
+            .accessibilityElement(children: .contain)
     }
 }
 
@@ -67,6 +72,6 @@ private struct SpreadGutter: View {
                 )
         }
         .ignoresSafeArea(edges: axis == .sideBySide ? .vertical : .horizontal)
-        .accessibilityIdentifier("spread-gutter")
+        .accessibilityHidden(true)
     }
 }
