@@ -12,7 +12,7 @@ alwaysApply: true
 - No direct push to `main`.
 - CloudKit-safe SwiftData: no unique attributes; defaulted/optional stored fields; optional relationships with inverses; versioned schemas.
 - v2.0 visual lock: `docs/ux/duo-planner-v2.md` (Stitch `595991512701489180`, D1–D12); see `AGENTS.md` § v2.0 Architecture & Visual Lock for SAD/PRD links.
-- v2.0 shell: 4-tab `TabView` with system tab placement (Duo side tabs / inner portrait & other iPhones bottom tabs); two panes at regular width, one at compact; flat **50/50** shell content width + **24pt** gutter, partly folded gutter on Apple's division frame; zero stacked modals.
+- v2.0 shell: 4-tab `TabView` with system tab placement (Duo side tabs / inner portrait & other iPhones bottom tabs); two panes at regular width, one at compact; flat **50/50** shell content width + **24pt** gutter; partly folded gutter centred on Apple's division frame (**24pt** minimum, panes may be unequal, horizontal fold stacks panes — `docs/ux/duo-planner-v2.md` §3.1); zero stacked modals.
 - v2.0 schema: `DuoPlannerSchemaV2` (2.0.0) + lightweight V1→V2 migration (`GoalRecord`, `TaskRecord` nullable `goalID`, append-only `ReflectionRecord`, Vision); never edit `DuoPlannerSchemaV1` in place.
 - v2.0 domain rules: 4-state `GoalStatus` (To Do / Doing / Done / Cancelled — Cancelled excluded from rollup); 8 root-locked `LifeDomain` values; Day→Day sub-goals OK; subtree cascade delete unlinks tasks to standalone.
 - Plan-only draft PR before every build PR (files, approach, production churn estimate).

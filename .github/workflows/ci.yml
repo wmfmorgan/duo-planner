@@ -91,12 +91,10 @@ jobs:
           set +e
           OUT_DIR="$RUNNER_TEMP/duo-screenshots"
           mkdir -p "$OUT_DIR"
-          SIM_DATA=""
+          TEST_PNGS=(duo-today-portrait.png duo-shell-landscape.png duo-shell-portrait.png)
           if [ -n "${SIM_UDID:-}" ]; then
             SIM_DATA="$HOME/Library/Developer/CoreSimulator/Devices/$SIM_UDID/data"
-          fi
-          if [ -n "$SIM_DATA" ]; then
-            for png in duo-today-portrait.png duo-shell-landscape.png duo-shell-portrait.png; do
+            for png in "${TEST_PNGS[@]}"; do
               FOUND="$(find "$SIM_DATA" -name "$png" 2>/dev/null | head -1)"
               if [ -n "$FOUND" ] && [ -f "$FOUND" ]; then
                 cp "$FOUND" "$OUT_DIR/$png"
@@ -105,21 +103,16 @@ jobs:
                 echo "::warning::Missing $png under simulator data"
               fi
             done
-          else
-            for png in duo-today-portrait.png duo-shell-landscape.png duo-shell-portrait.png; do
-              echo "::warning::Missing $png (SIM_UDID unset)"
-            done
-          fi
-          echo "=== safe-area measurements ==="
-          FILE=""
-          if [ -n "$SIM_DATA" ]; then
+            echo "=== safe-area measurements ==="
             FILE="$(find "$SIM_DATA" -name 'duo-safe-area-measurements.txt' 2>/dev/null | head -1)"
-          fi
-          if [ -n "$FILE" ] && [ -f "$FILE" ]; then
-            echo "Safe-area file: $FILE"
-            cat "$FILE"
+            if [ -n "$FILE" ] && [ -f "$FILE" ]; then
+              echo "Safe-area file: $FILE"
+              cat "$FILE"
+            else
+              echo "Safe-area measurements file missing"
+            fi
           else
-            echo "Safe-area measurements file missing"
+            echo "::warning::SIM_UDID unset; skipping test PNG copy and safe-area measurements"
           fi
           echo "=== xcresult ==="
           bundle="$(ls -td "$DERIVED_DATA_PATH"/Logs/Test/*.xcresult 2>/dev/null | head -1)"
@@ -195,6 +188,7 @@ jobs:
             fi
           fi
       - name: Upload iPhone Duo screenshots
+        if: always()
         continue-on-error: true
         timeout-minutes: 5
         uses: actions/upload-artifact@v4
