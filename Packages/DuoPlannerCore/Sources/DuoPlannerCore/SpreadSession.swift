@@ -19,6 +19,11 @@ extension CalendarEventItem {
 @MainActor
 @Observable
 public final class SpreadSession {
+    public static let loadErrorMessage = "Couldn't load this page."
+    public static let addGoalErrorMessage = "Couldn't add your goal."
+    public static let updateGoalErrorMessage = "Couldn't update your goal."
+    public static let updateGoalLinkErrorMessage = "Couldn't update the goal link."
+
     public var goals: [Goal] = []
     public var events: [CalendarEventItem] = []
     public var progressByGoal: [UUID: Double] = [:]
@@ -68,7 +73,7 @@ public final class SpreadSession {
             lastErrorMessage = nil
         } catch {
             guard loadGeneration == generation, !Task.isCancelled else { return }
-            lastErrorMessage = error.localizedDescription
+            lastErrorMessage = Self.loadErrorMessage
         }
     }
 
@@ -87,7 +92,7 @@ public final class SpreadSession {
             lastErrorMessage = nil
             await load(period: period)
         } catch {
-            lastErrorMessage = error.localizedDescription
+            lastErrorMessage = Self.addGoalErrorMessage
         }
     }
 
@@ -100,7 +105,7 @@ public final class SpreadSession {
             lastErrorMessage = nil
             await load(period: period)
         } catch {
-            lastErrorMessage = error.localizedDescription
+            lastErrorMessage = Self.updateGoalErrorMessage
         }
     }
 
@@ -117,7 +122,7 @@ public final class SpreadSession {
             lastErrorMessage = nil
             await load(period: period)
         } catch {
-            lastErrorMessage = error.localizedDescription
+            lastErrorMessage = Self.updateGoalLinkErrorMessage
         }
     }
 

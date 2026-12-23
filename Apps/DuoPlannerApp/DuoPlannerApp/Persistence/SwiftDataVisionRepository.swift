@@ -21,11 +21,15 @@ final class SwiftDataVisionRepository: VisionRepository {
     }
 
     func save(_ entry: VisionEntry) async throws {
-        let existing = try latestRecord(for: entry.kind)
+        let kindRecords = try records(for: entry.kind)
+        let existing = kindRecords.first
         let stored = existing ?? insertRecord()
         let keptID = stored.id
         stored.apply(entry)
         if existing != nil { stored.id = keptID }
+        for record in kindRecords.dropFirst() {
+            context.delete(record)
+        }
         try context.save()
     }
 
@@ -33,9 +37,13 @@ final class SwiftDataVisionRepository: VisionRepository {
         try context.fetch(FetchDescriptor<V2VisionRecord>())
     }
 
-    private func latestRecord(for kind: VisionKind) throws -> V2VisionRecord? {
+    private func records(for kind: VisionKind) throws -> [V2VisionRecord] {
         try records().filter { $0.kindRaw == kind.rawValue }
-            .max { $0.updatedAt < $1.updatedAt }
+            .sorted { $0.updatedAt > $1.updatedAt }
+    }
+
+    private func latestRecord(for kind: VisionKind) throws -> V2VisionRecord? {
+        try records(for: kind).first
     }
 
     private func insertRecord() -> V2VisionRecord {

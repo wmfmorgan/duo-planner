@@ -153,7 +153,7 @@ private func goal(
     #expect(session.lastErrorMessage == nil)
 
     await session.pin(monthGoal, to: weekGoal.id, period: month)
-    #expect(session.lastErrorMessage != nil)
+    #expect(session.lastErrorMessage == SpreadSession.updateGoalLinkErrorMessage)
     #expect(session.goals.first?.parentID == year.id)
 }
 
@@ -189,7 +189,7 @@ private func goal(
     let session = SpreadSession(repository: repo, calendar: StubCalendarEventProvider(status: .denied))
     await session.load(period: month)
     await session.pin(monthGoal, to: UUID(), period: month)
-    #expect(session.lastErrorMessage != nil)
+    #expect(session.lastErrorMessage == SpreadSession.updateGoalLinkErrorMessage)
     #expect(session.goals.map(\.id) == [monthGoal.id])
     #expect(session.goals.first?.parentID == nil)
 }

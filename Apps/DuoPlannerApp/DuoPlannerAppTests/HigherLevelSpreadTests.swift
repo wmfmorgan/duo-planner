@@ -74,7 +74,7 @@ import DuoPlannerCore
     try await repo.save(otherYear)
     monthGoal = try #require(session.goals.first)
     await session.pin(monthGoal, to: otherYear.id, period: month)
-    #expect(session.lastErrorMessage != nil)
+    #expect(session.lastErrorMessage == SpreadSession.updateGoalLinkErrorMessage)
     #expect(session.goals.first?.parentID == year.id)
 }
 

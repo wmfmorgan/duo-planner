@@ -146,8 +146,47 @@ private func event(
     session.draftTitle = "Keep me"
     await session.addGoal(period: day)
     #expect(session.draftTitle == "Keep me")
-    #expect(session.lastErrorMessage != nil)
+    let message = try #require(session.lastErrorMessage)
+    #expect(message == SpreadSession.addGoalErrorMessage)
     #expect(session.goals.isEmpty)
+}
+
+@MainActor
+@Test func toggleFailureSetsUpdateGoalErrorMessage() async throws {
+    let day = try #require(PeriodKey(rawValue: "2026-04-15"))
+    let session = SpreadSession(
+        repository: FailingSaveRepository(),
+        calendar: StubCalendarEventProvider(status: .denied)
+    )
+    let goal = Goal(title: "Existing", periodKey: day)
+    await session.toggle(goal, period: day)
+    #expect(session.lastErrorMessage == SpreadSession.updateGoalErrorMessage)
+}
+
+@MainActor
+@Test func loadFailureSetsFixedMessageWithoutUnderlyingErrorText() async throws {
+    let session = SpreadSession(
+        repository: FailingAllGoalsRepository(),
+        calendar: StubCalendarEventProvider(status: .denied)
+    )
+    await session.load(period: try #require(PeriodKey(rawValue: "2026-04-15")))
+    let message = try #require(session.lastErrorMessage)
+    #expect(message == SpreadSession.loadErrorMessage)
+}
+
+private actor FailingAllGoalsRepository: GoalRepository {
+    func goals(for periodKey: PeriodKey) async throws -> [Goal] { [] }
+    func allGoals() async throws -> [Goal] { throw LeakyRepositoryError.leak }
+    func goal(id: UUID) async throws -> Goal? { nil }
+    func descendants(of id: UUID) async throws -> [Goal] { [] }
+    func ancestors(of id: UUID) async throws -> [Goal] { [] }
+    func save(_ goal: Goal) async throws {}
+    func delete(id: UUID) async throws {}
+
+    private enum LeakyRepositoryError: LocalizedError {
+        case leak
+        var errorDescription: String? { "LEAKY_SYNC_TOKEN_91" }
+    }
 }
 
 @MainActor
