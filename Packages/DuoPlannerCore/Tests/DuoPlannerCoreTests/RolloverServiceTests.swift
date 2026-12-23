@@ -136,7 +136,7 @@ import Testing
     let dayInW18 = try #require(PeriodKey(rawValue: "2026-04-27"))
     let weekW17Key = try #require(PeriodKey(rawValue: "2026-W17"))
     let week = Goal(title: "Week", periodKey: weekW17Key, status: .doing)
-    var day = Goal(title: "Day", periodKey: dayInW16, status: .doing)
+    let day = Goal(title: "Day", periodKey: dayInW16, status: .doing)
     let moved = RolloverPlanner.moved(day, to: dayInW17)
     var linked = moved
     linked.parentID = week.id
