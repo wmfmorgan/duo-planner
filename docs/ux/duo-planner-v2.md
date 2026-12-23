@@ -6,11 +6,12 @@
 > **Platform:** Native iOS 18.0+ (Swift / SwiftUI, zero third-party packages)
 > **Stitch Project ID:** `595991512701489180` (`iPhone Duo Planner v2.0`)
 > **Stitch Design System:** `assets/7d2e7fe16a1f4953885b292b7d305d6a` (*Editorial Paper Planner*)
-> **Contact Sheet:** `/workspace/duo-planner-v2-stitch/contact-sheet.png` (commit to `docs/ux/contact-sheet-v2.png` in docs PR)
+> **Contact Sheet:** `docs/ux/contact-sheet-v2.png`
 > **Source Docs:**
 > - [PRD v2.0](https://app.notion.com/p/43ec4bcef23881c9897be27af4bd6dd8) (LOCKED, 2026-12-21)
 > - [Decisions](https://app.notion.com/p/43ec4bcef238810caf5bee2e0c66358f) (7 overnight product defaults)
 > - [SAD Rev 1.0](https://app.notion.com/p/43ec4bcef238818caa3dd4c1d0db5f85) (v1 chassis baseline)
+> - [SAD Rev 2.1 §1 Constraints](https://app.notion.com/p/390c4bcef23883bf835d01aadd89e1c2) and [SAD Rev 2.1 §3 Components](https://app.notion.com/p/e15c4bcef238839abe05813046ace47e) (LOCKED; system tab placement and all orientations, Bill 2026-12-23)
 
 ---
 
@@ -20,15 +21,25 @@ Stitch is the visual lock; this specification supplies exact tokens, layout numb
 
 | ID | Screen Title | Posture / Device | Stitch Screen ID | Local PNG |
 |---|---|---|---|---|
-| **D1** | Today — Unfolded Two-Pane Spread | Unfolded Dual-Pane (`TABLET`) | `0691819a879e4d6aab00c71e608b4c96` | `D1_today_unfolded.png` |
-| **D2** | Today — Folded Single-Pane Continuity | Folded Portrait 390×844pt (`MOBILE`) | `9f6b31573e8742b8b953284d8684a86f` | `D2_today_folded.png` |
-| **D3** | Goals Tree & Inspector — Unfolded Two-Pane | Unfolded Dual-Pane (`TABLET`) | `0a6a7cfe3cf74951b59d7426dfa3a5d9` | `D3_goals_unfolded.png` |
-| **D4** | Goals Inspector — Folded Single-Pane Push | Folded Portrait 390×844pt (`MOBILE`) | `dca372aa679248baaa92fe68dc5ad21f` | `D4_goals_folded.png` |
-| **D5** | Tasks & Goal Link Inspector — Unfolded Two-Pane | Unfolded Dual-Pane (`TABLET`) | `02dbd99e04d8419aae83e6c358dffe83` | `D5_tasks_unfolded.png` |
-| **D6** | Vision & Reflections — Unfolded Two-Pane | Unfolded Dual-Pane (`TABLET`) | `7ef5e85d85754734a4d4d475b3792f96` | `D6_vision_reflections_unfolded.png` |
-| **D7** | Rollover Review — Unfolded Native Sheet | Unfolded Dual-Pane (`TABLET`) | `d4b8186ab3ee487b8644d597a167a796` | `D7_rollover_review.png` |
+| **D1** | Today — Two-Pane Spread | Inner display, landscape, flat · two panes · vertical side tabs | `0630ef395b19446293a96dadaf67a5a6` | `D1_today_inner_landscape.png` |
+| **D2** | Today — Single-Pane Continuity | Outer display, portrait · one pane · vertical side tabs | `bb94f035a335419f8801e41b5b87bbf1` | `D2_today_outer_portrait.png` |
+| **D3** | Goals Tree & Inspector — Two-Pane | Inner display, landscape, flat · two panes · vertical side tabs | `0e5d5dc54c0c4700a7dea7c285d2991d` | `D3_goals_inner_landscape.png` |
+| **D4** | Goals Inspector — Single-Pane Push | Outer display, portrait · one pane · vertical side tabs | `ca4fa41a2ed544b98539f78052edffd7` | `D4_goals_outer_portrait.png` |
+| **D5** | Tasks & Goal Link Inspector — Two-Pane | Inner display, landscape, flat · two panes · vertical side tabs | `26d37ffbb27d4d51b21b85501bb0b843` | `D5_tasks_inner_landscape.png` |
+| **D6** | Vision & Reflections — Two-Pane | Inner display, landscape, flat · two panes · vertical side tabs | `297320cc19414faa8ac2f2f207d2296a` | `D6_vision_inner_landscape.png` |
+| **D7** | Rollover Review — Native Sheet | Inner display, landscape, flat · sheet split into two columns | `97c0692078a449048441c915074f5758` | `D7_rollover_inner_landscape.png` |
+| **D8** | Today — Two-Pane Spread, Inner Portrait | Inner display, portrait, flat · two panes · horizontal bottom tabs | `36e86a9d4e984c2da14339fdbb9616c6` | `D8_today_inner_portrait.png` |
+| **D9** | Today — Single-Pane, Outer Landscape | Outer display, landscape · one pane · vertical side tabs | `34df811ddbe94db59409ae21a2916ce8` | `D9_today_outer_landscape.png` |
+| **D10** | Today — Partly Folded, Vertical Fold | Inner display, landscape, partly folded · gutter centred on the fold · vertical side tabs | `f5200324ec624a32a0245c1ebe676c79` | `D10_today_partly_folded_vertical_fold.png` |
+| **D11** | Goals Tree & Inspector — Partly Folded, Horizontal Fold | Inner display, portrait, partly folded · panes stacked above and below the fold · horizontal bottom tabs | `8b456a915ae64bff8751dea52cc971ae` | `D11_goals_partly_folded_horizontal_fold.png` |
+| **D12** | Goals Tree & Inspector — Large iPhone Landscape | Large regular-width iPhone (not Duo), landscape · two panes · horizontal bottom tabs | `9503df86b4434fd981e3eb3987448ad2` | `D12_goals_large_iphone_landscape.png` |
 
-*Note on D3 capture:* Stitch's full-scroll export for D3 renders the bottom tab bar at the initial viewport fold height; in SwiftUI implementation, the native 4-tab `TabView` bar is always pinned to the bottom safe area across all screens.
+*Stitch titles:* some Stitch screen titles still carry the source screen's name (for example a D8 or D11 title that names D1 or D3). The Stitch screen IDs in this table are authoritative.
+
+*Retired screens (v2.0, superseded by the Rev 2.1 redraw):* D1 `0691819a879e4d6aab00c71e608b4c96`, D2 `9f6b31573e8742b8b953284d8684a86f`, D3 `0a6a7cfe3cf74951b59d7426dfa3a5d9`, D4 `dca372aa679248baaa92fe68dc5ad21f`, D5 `02dbd99e04d8419aae83e6c358dffe83`, D6 `7ef5e85d85754734a4d4d475b3792f96`, D7 `d4b8186ab3ee487b8644d597a167a796`. They are RETIRED and must not be built from; the Stitch tools cannot rename or mark a screen, so this list is the record.
+
+*Drawing frames:* The Duo frame proportions used in Stitch are provisional and unconfirmed by Apple; they are drawing proportions only, not layout rules. Layout follows width (size class) and posture, never a device size.
+*Note on tab bars:* The tab bar in every screen is the plain system `TabView` bar, drawn where the system places it (§3.3). It is never a custom bar, and the app does not assume a bottom bar on every screen.
 
 ---
 
@@ -44,7 +55,7 @@ Calm, tactile linen-bound paper planner aesthetic paired with native iOS 18.0+ S
 | `bg.card` | `#FFFFFF` | Elevated cards, inputs, inspector panels | — | — |
 | `bg.secondary` | `#EFECE5` | Soft linen inset containers, cascade strip, hinge gutter | — | — |
 | `border.hairline` | `#E6E1D8` | `1px` card & list divider borders | — | — |
-| `border.hinge` | `#DDD7CC` | `1px` vertical fold crease inside 24pt center gutter | — | — |
+| `border.hinge` | `#DDD7CC` | `1px` fold crease inside the `24pt` gutter (vertical between side-by-side panes, horizontal between stacked panes) | — | — |
 | `ink.primary` | `#1C1917` | Primary titles, body copy, active values | **17.6:1** (AAA) | **16.2:1** (AAA) |
 | `ink.secondary` | `#57534E` | Subtitles, secondary labels, timestamps | **7.7:1** (AAA) | **7.1:1** (AAA) |
 | `ink.tertiary` | `#6B655F` | Metadata, breadcrumbs, captions, Cancelled text | **5.8:1** (AA) | **5.3:1** (AA) |
@@ -98,7 +109,7 @@ Use native Apple `SF Pro Display` / `SF Pro Text` via SwiftUI semantic `Font` st
 
 ### 2.5 Spacing, Radii & Elevation
 
-- **Outer Margins:** `20pt` horizontal on Folded (`390pt`), `24pt` outer horizontal on Unfolded panes.
+- **Outer Margins:** `20pt` horizontal in one-pane (compact width) layouts, `24pt` outer horizontal on two-pane panes.
 - **Card Padding:** `16pt` internal padding; `12pt` vertical gap between sibling cards; `20pt` between sections.
 - **Corner Radii:** Cards & Banners `14pt` continuous (`.rect(cornerRadius: 14, style: .continuous)`); Primary/Secondary Buttons `12pt`; Input Fields `10pt`; Status/Domain Pills `Capsule()`.
 - **Elevation:** Zero drop shadows. Use `#FFFFFF` on `#F7F5F0` with `1px` (`1 / displayScale` or `1pt`) `#E6E1D8` hairline border.
@@ -107,23 +118,33 @@ Use native Apple `SF Pro Display` / `SF Pro Text` via SwiftUI semantic `Font` st
 
 ## 3. Layout Geometry & Fold/Unfold Continuity
 
-### 3.1 Unfolded Two-Pane Spread (`DisplayPosture.unfolded`)
-- Triggered via `horizontalSizeClass == .regular` or unfolded aspect ratio (plus `#if DEBUG` Fold/Unfold simulator toggle per SAD §1).
-- **Split Proportion:** `50% / 50%` equal two-page spread separated by a **`24pt` center hinge safe gutter** (`#EFECE5` fill with centered `1px #DDD7CC` vertical crease).
-- **Hinge Safety Rule:** Zero text, cards, buttons, or popover anchors may cross the center `24pt` gutter. Even full-spread sheets (D7 Rollover Review) split their content cleanly across left and right columns around the center gutter.
+### 3.1 Two-Pane Spread (`DisplayPosture.unfolded`)
+- Triggered when `horizontalSizeClass == .regular` (plus `#if DEBUG` Fold/Unfold simulator toggle per SAD §1). The rule is about width, not the device, and layout is never driven by orientation; all orientations are supported. On iPhone Duo the inner display is regular width in every orientation; large iPhones in landscape are also regular width (D12). The Rev 2.0 aspect-ratio trigger is removed.
+- **Split Proportion, flat display:** `TwoPageSpreadShell` keeps the fixed `50% / 50%` split and the **`24pt` center spine** (`#EFECE5` fill with centered `1px #DDD7CC` crease). The fold's division region is inactive when the device is fully open, so the spine is a design element there.
+  - *Flat display (SAD Rev 2.1 §3):* On a flat display, the 50/50 split is measured across the shell's content width after safe-area insets, including a vertical tab bar, not the full display. The `24pt` spine is centred in that width, so beside a side tab bar it does not line up with the physical fold. That is accepted.
+- **Partly open, vertical division** (iOS 27.1+, `GeometryProxy.reservedRegions(kind: .division)`; D10): On a partly folded vertical fold, the gutter is centred on the division `frame` Apple's API returns, with width `max(24pt, frame width)`. Each pane takes the content space on its own side, so the pane beside the tab bar is narrower. 50/50 does not apply.
+- **Partly open, horizontal division** (D11): On a partly folded horizontal fold, gutter height is `max(24pt, frame height)`, centred on the division frame. The stacked panes may be unequal. The panes stack above and below the division, separated by the same linen gutter with a `1px` crease, running horizontally. In portrait the inner display keeps horizontal bottom tabs.
+- **Geometry (SAD Rev 2.1 §3):** The division frame and the content bounds are read in the shell's own `GeometryProxy` coordinates. No hardcoded bar, display, or fold sizes.
+- **Older iOS** (no reserved-region API): the fixed 50/50 split and `24pt` spine are used, measured as on a flat display (see *Flat display* above).
+- **Hinge Safety Rule:** Zero text, cards, buttons, or popover anchors may cross the gutter or division, including between stacked panes. Even full-spread sheets (D7 Rollover Review) split their content cleanly across left and right columns around the gutter; on iPhone Duo the system also moves sheets, alerts, and context menus to account for the fold.
 - **Per-Tab Spreads:**
   - **Today (D1):** Left = Read-only EventKit Apple Calendar timeline (7 AM–8 PM, scrollable); Right = Rollover banner + Quick-Add + Today's Goals & Tasks.
   - **Goals (D3):** Left = Filterable 6-level Strategic Goal Backlog Tree (with timeframe jump pills `All | Life | Year | Qtr | Month | Week | Day`); Right = Live Goal Inspector with Pinned Ancestor Cascade Strip.
   - **Tasks (D5):** Left = Filterable Tasks list (`All | Today | Standalone | Goal-Linked | Doing | Done`) + Quick-Add; Right = Live Task Detail & Optional Goal Link Inspector.
   - **Vision (D6):** Left = Ideal Self / 10-Yr / 5-Yr / 1-Yr Vision + 8 Fixed Domains grid; Right = Periodic Reflections (`Day | Week | Month | Quarter`) editor + append-only history.
 
-### 3.2 Folded Single-Pane Continuity (`DisplayPosture.folded`, 390×844pt)
+### 3.2 Single-Pane Continuity (`DisplayPosture.folded`, compact horizontal size class)
 - **Zero State or Scroll Loss:** Selection IDs (`selectedGoalID`, `selectedTaskID`, active draft text, scroll offset) live in shared tab-scoped state above the posture switcher. Folding mid-edit keeps the active inspector pushed on top of the `NavigationStack` with the exact unsaved cursor/draft intact; unfolding expands the tree beside it seamlessly.
 - **Today Folded (D2):** Native segmented switcher (`Goals & Tasks | Schedule`) plus a compact `"Next on Apple Calendar (Read-only)"` strip above Quick-Add so the next time block stays visible without leaving the Goals & Tasks list.
 - **Goals Folded (D4):** Tapping a goal pushes the Goal Inspector onto the `NavigationStack` (`‹ Goals`) with the **Pinned Ancestor Cascade Strip** locked directly below the navigation bar.
 
 ### 3.3 Navigation Chrome & Zero Stacked Modals
-- **Persistent 4-Tab Bar:** Native iOS 18.0+ `TabView` pinned to bottom safe area on both postures:
+- **Persistent 4-Tab Bar, system placement:** Native iOS 18.0+ `TabView`. The four tabs follow the system's placement (Bill, 2026-12-23); the app does not pin the tab bar to the bottom and does not override vertical presentation. Each tab keeps an icon and a title so the system can present it vertically.
+  - **iPhone Duo, vertical side tabs:** outer display in any orientation, and inner display in landscape (flat or partly folded). On the outer display the bar follows the camera side, so in landscape it can be left or right; on the inner display in landscape it is on the right edge. The frames draw it on the right. The frames draw icons only, following Apple's figures; the system decides whether labels are shown. From top to bottom on that side the system places the status bar, toolbar/navigation items, then the tab bar items.
+  - **iPhone Duo, horizontal tabs:** inner display in portrait, flat or partly folded (D8, D11). Standard bottom tab bar.
+  - **Other iPhones:** the tab bar stays where the system puts it, the horizontal bottom bar (D12).
+  - Content is laid out in the safe area beside a vertical bar, so the content area is asymmetric; pane controls stay with the pane they affect. The frames keep search, overflow and other header actions in the pane headers, while the system may move toolbar items that have icons into the vertical bar above the tabs; that is expected and must not be overridden.
+  - Tab order and icons:
   1. `Today` (`calendar.day.timeline.left`)
   2. `Goals` (`list.bullet.indent`)
   3. `Tasks` (`checkmark.square`)
@@ -175,10 +196,18 @@ Use native Apple `SF Pro Display` / `SF Pro Text` via SwiftUI semantic `Font` st
   - Goal rows announce: `"<Title>, <Timeframe> goal, <Domain> domain, status <Status>, <Percent>% complete, <Done> of <Active> active steps done"` with custom accessibility actions (`Mark Done`, `Mark Doing`, `Mark Cancelled`, `Inspect Goal`).
   - Pinned Ancestor Cascade Strip uses `.accessibilityElement(children: .contain)` with `"Ancestor path"` label and individual tappable crumbs.
   - EventKit timeline blocks announce `"<Event Title>, <Start> to <End>, read-only Apple Calendar event"`.
-- **Dynamic Type (200%):** At `.accessibility3` and above, horizontal pill rows (`Status` + `Domain`) wrap vertically via `ViewThatFits` / `Layout`; inspector segmented controls switch to vertical stacked pickers so zero text truncates or overlaps at 390pt width.
+- **Dynamic Type (200%):** At `.accessibility3` and above, horizontal pill rows (`Status` + `Domain`) wrap vertically via `ViewThatFits` / `Layout`; inspector segmented controls switch to vertical stacked pickers so zero text truncates or overlaps at compact one-pane widths (`390pt` tested width).
 - **Reduce Motion:** When `accessibilityReduceMotion` is enabled, fold/unfold transitions and progress bar updates use instant crossfade (`.animation(.none)` or subtle opacity) instead of spring slides.
 
 ### 5.2 Delight Pass
-- **Tactile Paper Hinge:** Unfolded spreads feature a subtle `24pt` warm linen spine with a `1px` center crease so the Duo feels like an opened fine-stationery planner rather than two cramped web columns.
+- **Tactile Paper Hinge:** Two-pane spreads feature a subtle `24pt` warm linen spine (gutter) with a `1px` centre crease so the Duo feels like an opened fine-stationery planner rather than two cramped web columns.
 - **Micro-Haptics:** Native `sensoryFeedback(.success)` on marking a goal `Done` or accepting `"All steps complete. Mark parent done?"`; subtle `.selection` haptic when switching statuses or tapping ancestor crumbs.
 - **Non-Punitive Cancellation:** Marking a goal `Cancelled` smoothly animates the parent's recursive rollup bar upward (excluding the cancelled item from the denominator) with calm copy — reinforcing that pruning scope is healthy planning, not failure.
+
+---
+
+## Changelog
+
+- **Rev 2.1 screens (2026-12-23):** Redrawn D1–D7 and added D8–D12 for SAD Rev 2.1: system tab placement (vertical side tabs on the Duo outer display and inner landscape; horizontal bottom tabs on inner portrait and other iPhones), all orientations, width-based posture, outer-display frames in Duo proportions instead of 390×844, partly folded vertical and horizontal folds, and large-iPhone landscape. v2.0 screen IDs listed as retired in §1.
+- **Rev 2.1 screens, review fixes (2026-12-23):** D12 tab icons changed to the shared set; D11 horizontal gutter with `24pt` minimum height, centred on the division frame from Apple's API; D6 sans-serif fallback restored and domain chips laid out two per row; D8 right-pane titles wrap to two lines with chips on their own row and the quick-add placeholder shown in full; side tab icons aligned across screens (D3, D5, D6 with D1; D4 with D2). Screen IDs updated for D3, D4, D5, D6, D8, D11 and D12. §1 retired note and §3.3 vertical-bar notes reworded.
+- **Pane-width rules (2026-12-23):** SAD Rev 2.1 §3 pane-width and gutter rules settled in §3.1 (flat 50/50 across shell content width, partly folded vertical/horizontal division frames, shell-local geometry).
