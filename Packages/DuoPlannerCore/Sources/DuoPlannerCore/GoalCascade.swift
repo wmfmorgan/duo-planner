@@ -10,6 +10,28 @@ public enum GoalCascadeError: Error, Equatable, Sendable {
 
 public enum GoalCascade: Sendable {
     public static func validate(_ goal: Goal, in goals: [Goal]) throws {
+        try validateStructure(goal, in: goals)
+        try validatePeriod(goal, in: goals)
+    }
+
+    public static func validateSave(_ goal: Goal, replacing stored: Goal?, in goals: [Goal]) throws {
+        try validateStructure(goal, in: goals)
+        if stored == nil || goal.parentID != stored?.parentID || goal.periodKey != stored?.periodKey {
+            try validatePeriod(goal, in: goals)
+        }
+        let directChildren = goals.filter { $0.parentID == goal.id }
+        let checkChildPeriods =
+            (stored != nil && goal.periodKey != stored?.periodKey)
+            || (stored == nil && !directChildren.isEmpty)
+        for child in directChildren {
+            try validateStructure(child, in: goals)
+            if checkChildPeriods {
+                try validatePeriod(child, in: goals)
+            }
+        }
+    }
+
+    private static func validateStructure(_ goal: Goal, in goals: [Goal]) throws {
         guard let parentID = goal.parentID else { return }
         if parentID == goal.id { throw GoalCascadeError.selfParent }
         guard let parent = goals.first(where: { $0.id == parentID }) else { throw GoalCascadeError.parentNotFound }
@@ -21,6 +43,11 @@ public enum GoalCascade: Sendable {
         }
         let dayToDay = parent.level == .day && goal.level == .day
         guard dayToDay || parent.level < goal.level else { throw GoalCascadeError.invalidLevel }
+    }
+
+    private static func validatePeriod(_ goal: Goal, in goals: [Goal]) throws {
+        guard let parentID = goal.parentID,
+              let parent = goals.first(where: { $0.id == parentID }) else { return }
         guard periodFits(parent: parent, goal: goal) else { throw GoalCascadeError.periodNotContained }
     }
 
@@ -104,12 +131,18 @@ public enum GoalCascade: Sendable {
 
     /// Goals that can parent `goal` under cascade rules, including skipped levels.
     nonisolated public static func parentCandidates(for goal: Goal, in goals: [Goal]) -> [Goal] {
-        goals.filter { candidate in
+        var candidates = goals.filter { candidate in
             guard candidate.id != goal.id, candidate.status != .cancelled else { return false }
             var linked = goal
             linked.parentID = candidate.id
             return (try? validate(linked, in: goals)) != nil
-        }.sorted(by: ordered)
+        }
+        if let parentID = goal.parentID,
+           let currentParent = goals.first(where: { $0.id == parentID }),
+           !candidates.contains(where: { $0.id == parentID }) {
+            candidates.append(currentParent)
+        }
+        return candidates.sorted(by: ordered)
     }
 
     nonisolated public static func rollup(for period: PeriodKey, in goals: [Goal]) -> PeriodRollup {
