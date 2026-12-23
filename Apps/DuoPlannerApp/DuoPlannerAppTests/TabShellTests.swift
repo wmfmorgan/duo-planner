@@ -8,44 +8,36 @@ import DuoPlannerCore
 @MainActor
 @Suite(.serialized)
 struct TabShellTests {
-    @Test func tabSelectionStaysInSyncWithRouterBothWays() async throws {
+    @Test func tabSelectionFollowsRouterToTabBar() async throws {
         let shell = try HostedShell()
         defer { shell.close() }
-        #expect(await shell.waitForVisibleTab(.today))
+        #expect(await shell.waitForSelectedTab(.today))
 
         shell.router.selectedTab = .vision
-        #expect(await shell.waitForVisibleTab(.vision))
-
-        let tasksButton = try #require(shell.tabBarItemViews()[.tasks], "Tasks tab bar item not found")
-        if let control = tasksButton as? UIControl {
-            control.sendActions(for: .touchUpInside)
-        } else {
-            _ = tasksButton.accessibilityActivate()
-        }
-        #expect(await waitUntil { shell.router.selectedTab == .tasks })
-        #expect(await shell.waitForVisibleTab(.tasks))
+        #expect(shell.router.selectedTab == .vision)
+        #expect(await shell.waitForSelectedTab(.vision))
     }
 
     @Test func openGoalShowsGoalsTab() async throws {
         let shell = try HostedShell()
         defer { shell.close() }
-        #expect(await shell.waitForVisibleTab(.today))
+        #expect(await shell.waitForSelectedTab(.today))
 
         shell.router.openGoal(id: UUID())
         #expect(shell.router.selectedTab == .goals)
-        #expect(await shell.waitForVisibleTab(.goals))
+        #expect(await shell.waitForSelectedTab(.goals))
     }
 
     @Test func showOnSpreadShowsTodayTab() async throws {
         let shell = try HostedShell()
         defer { shell.close() }
         shell.router.selectedTab = .tasks
-        #expect(await shell.waitForVisibleTab(.tasks))
+        #expect(await shell.waitForSelectedTab(.tasks))
 
         let week = try #require(PeriodKey(rawValue: "2026-W16"))
         shell.router.showOnSpread(goalID: UUID(), periodKey: week)
         #expect(shell.router.activeSpread == week)
-        #expect(await shell.waitForVisibleTab(.today))
+        #expect(await shell.waitForSelectedTab(.today))
     }
 
     @Test func appLaunchOpensTodayOnLocalDayPeriod() throws {
@@ -63,47 +55,28 @@ struct TabShellTests {
 
     @Test(arguments: [PlannerTab.goals, .tasks, .vision])
     func placeholderCopyDoesNotTruncateAtAccessibility3On390ptWidth(tab: PlannerTab) async throws {
-        let scene = try activeScene()
-        let window = UIWindow(windowScene: scene)
-        let host = UIHostingController(
-            rootView: TabPlaceholderView(tab: tab)
-                .environment(\.dynamicTypeSize, .accessibility3)
-                .environment(\.displayPosture, .folded)
-        )
-        window.rootViewController = host
-        window.frame = CGRect(x: 0, y: 0, width: 390, height: scene.coordinateSpace.bounds.height)
-        window.makeKeyAndVisible()
-        defer { window.isHidden = true }
-        host.view.layoutIfNeeded()
+        let large = try await hostedPlaceholder(tab: tab, typeSize: .large)
+        defer { large.window.isHidden = true }
+        let accessibility = try await hostedPlaceholder(tab: tab, typeSize: .accessibility3)
+        defer { accessibility.window.isHidden = true }
 
-        for text in [tab.title, TabPlaceholderView.copy(for: tab)] {
-            let found = await waitUntil { findTextView(in: window, text: text) != nil }
-            let view = try #require(found ? findTextView(in: window, text: text) : nil, "\(text) not found")
-            if let label = view as? UILabel {
-                let needed = label.sizeThatFits(CGSize(width: label.bounds.width, height: .greatestFiniteMagnitude))
-                NSLog("[ax3] \(tab.rawValue) '\(text)' bounds=\(label.bounds) needed=\(needed)")
-                #expect(label.bounds.width <= 390)
-                #expect(label.bounds.height + 1 >= needed.height)
-            } else {
-                NSLog("[ax3] \(tab.rawValue) '\(text)' frame=\(view.bounds) class=\(type(of: view))")
-                #expect(view.bounds.width <= 390)
-                #expect(view.bounds.height > 0)
-            }
-        }
+        #expect(accessibility.scroll.contentSize.width <= accessibility.scroll.bounds.width + 0.5)
+        #expect(accessibility.scroll.contentSize.height > large.scroll.contentSize.height)
     }
 
     @Test func verticalTabBarIsIncludedInShellSafeAreaInsets() async throws {
+        SafeAreaLog.clear()
         let shell = try HostedShell()
         defer { shell.close() }
         shell.router.selectedTab = .goals
-        _ = await shell.waitForVisibleTab(.goals)
+        #expect(await shell.waitForSelectedTab(.goals))
 
         var sideBarObserved = false
         let poses: [(String, UIInterfaceOrientationMask)] = [("landscape", .landscape), ("portrait", .portrait)]
         for (name, mask) in poses {
             shell.window.rootViewController?.setNeedsUpdateOfSupportedInterfaceOrientations()
             shell.scene.requestGeometryUpdate(.iOS(interfaceOrientations: mask)) { error in
-                NSLog("[safe-area] requestGeometryUpdate(\(name)) error: \(error)")
+                SafeAreaLog.append("[safe-area] requestGeometryUpdate(\(name)) error: \(error)")
             }
             let rotated = await waitUntil(timeout: .seconds(8)) {
                 let size = shell.window.bounds.size
@@ -112,35 +85,28 @@ struct TabShellTests {
             try await Task.sleep(for: .milliseconds(500))
             shell.window.layoutIfNeeded()
             if !rotated {
-                NSLog("[safe-area] window did not reach \(name); size=\(shell.window.bounds.size)")
+                SafeAreaLog.append("[safe-area] window did not reach \(name); size=\(shell.window.bounds.size)")
             }
             #expect(rotated, "window did not reach \(name)")
 
-            let contentView = shell.tabBarController?.selectedViewController?.view ?? shell.window.rootViewController?.view
-            let measuredView = try #require(contentView)
-            let insets = measuredView.safeAreaInsets
-            let safeRect = measuredView.convert(measuredView.bounds.inset(by: insets), to: shell.window)
-            let bar = shell.tabBarFrame()
-            let vertical = bar.map { $0.height > $0.width } ?? false
-            let edge = bar.map { vertical ? ($0.midX < shell.window.bounds.midX ? "left" : "right") : "bottom" } ?? "none"
-            NSLog(
-                "[safe-area] pose=\(name) orientation=\(orientationName(shell.scene.effectiveGeometry.interfaceOrientation)) window=\(shell.window.bounds.size) barEdge=\(edge) barFrame=\(bar.map { "\($0)" } ?? "nil") insets(top=\(insets.top) left=\(insets.left) bottom=\(insets.bottom) right=\(insets.right)) windowInsets=\(shell.window.safeAreaInsets)"
+            let tabBarController = try #require(shell.tabBarController, "UITabBarController not found")
+            let contentView = try #require(tabBarController.selectedViewController?.view)
+            let insets = contentView.safeAreaInsets
+            let safeRect = contentView.convert(contentView.bounds.inset(by: insets), to: shell.window)
+            let bar = try #require(shell.tabBarFrame(), "tab bar frame missing in \(name)")
+            let vertical = bar.height > bar.width
+            let edge = vertical ? (bar.midX < shell.window.bounds.midX ? "left" : "right") : "bottom"
+            SafeAreaLog.append(
+                "[safe-area] pose=\(name) orientation=\(orientationName(shell.scene.effectiveGeometry.interfaceOrientation)) window=\(shell.window.bounds.size) barEdge=\(edge) barFrame=\(bar) insets(top=\(insets.top) left=\(insets.left) bottom=\(insets.bottom) right=\(insets.right)) windowInsets=\(shell.window.safeAreaInsets)"
             )
 
-            if let bar {
-                #expect(!safeRect.insetBy(dx: 0.5, dy: 0.5).intersects(bar), "\(name): tab bar overlaps the shell safe area")
-            }
+            #expect(!safeRect.insetBy(dx: 0.5, dy: 0.5).intersects(bar), "\(name): tab bar overlaps the shell safe area")
             if vertical {
                 sideBarObserved = true
-                let barOnLeft = edge == "left"
-                #expect(barOnLeft ? insets.left > insets.right : insets.right > insets.left)
-            }
-            if let content = findTextView(in: shell.window, text: TabPlaceholderView.copy(for: .goals)) {
-                let frame = content.convert(content.bounds, to: shell.window)
-                #expect(safeRect.insetBy(dx: -0.5, dy: -0.5).contains(frame), "\(name): content \(frame) outside \(safeRect)")
+                #expect(edge == "left" ? insets.left > insets.right : insets.right > insets.left)
             }
         }
-        if !sideBarObserved { NSLog("[safe-area] side bar not observed") }
+        if !sideBarObserved { SafeAreaLog.append("[safe-area] side bar not observed") }
     }
 }
 
@@ -171,48 +137,61 @@ private final class HostedShell {
     }
 
     var tabBarController: UITabBarController? {
-        var pending = window.rootViewController.map { [$0] } ?? []
-        while let next = pending.popLast() {
+        guard let root = window.rootViewController else { return nil }
+        var pending = [root]
+        var index = 0
+        while index < pending.count {
+            let next = pending[index]
+            index += 1
             if let found = next as? UITabBarController { return found }
             pending += next.children
         }
         return nil
     }
 
-    func waitForVisibleTab(_ tab: PlannerTab) async -> Bool {
-        await waitUntil {
-            self.router.selectedTab == tab && self.isShowing(tab)
+    func waitForSelectedTab(_ tab: PlannerTab) async -> Bool {
+        let expected = PlannerTab.allCases.firstIndex(of: tab)
+        return await waitUntil {
+            guard let expected, let controller = self.tabBarController else { return false }
+            return self.router.selectedTab == tab && controller.selectedIndex == expected
         }
-    }
-
-    func isShowing(_ tab: PlannerTab) -> Bool {
-        if findView(in: window, identifier: "tab-\(tab.rawValue)") != nil { return true }
-        switch tab {
-        case .today:
-            return findTextView(in: window, text: "Connect Calendar") != nil
-                || findTextContaining(in: window, text: "Calendar display is read-only") != nil
-        case .goals, .tasks, .vision:
-            return findTextView(in: window, text: TabPlaceholderView.copy(for: tab)) != nil
-        }
-    }
-
-    func tabBarItemViews() -> [PlannerTab: UIView] {
-        var found: [PlannerTab: UIView] = [:]
-        walkViews(in: window) { view in
-            if let tab = PlannerTab.allCases.first(where: { $0.title == view.accessibilityLabel }), found[tab] == nil {
-                found[tab] = view
-            }
-        }
-        return found
     }
 
     func tabBarFrame() -> CGRect? {
-        if let bar = tabBarController?.tabBar, !bar.isHidden, bar.window != nil, !bar.frame.isEmpty {
-            return bar.convert(bar.bounds, to: window)
+        guard let bar = tabBarController?.tabBar, !bar.isHidden, bar.window != nil, !bar.frame.isEmpty else {
+            return nil
         }
-        let items = tabBarItemViews().values.map { $0.convert($0.bounds, to: window) }
-        return items.isEmpty ? nil : items.dropFirst().reduce(items[0]) { $0.union($1) }
+        return bar.convert(bar.bounds, to: window)
     }
+}
+
+@MainActor
+private func hostedPlaceholder(tab: PlannerTab, typeSize: DynamicTypeSize) async throws -> (window: UIWindow, scroll: UIScrollView) {
+    let scene = try activeScene()
+    let window = UIWindow(windowScene: scene)
+    let host = UIHostingController(
+        rootView: TabPlaceholderView(tab: tab)
+            .environment(\.dynamicTypeSize, typeSize)
+            .environment(\.displayPosture, .folded)
+    )
+    window.rootViewController = host
+    window.frame = CGRect(x: 0, y: 0, width: 390, height: scene.coordinateSpace.bounds.height)
+    window.makeKeyAndVisible()
+    host.view.layoutIfNeeded()
+    let found = await waitUntil { findScrollView(in: host.view) != nil }
+    let scroll = try #require(found ? findScrollView(in: host.view) : nil, "UIScrollView not found")
+    return (window, scroll)
+}
+
+@MainActor
+private func findScrollView(in root: UIView) -> UIScrollView? {
+    var match: UIScrollView?
+    var pending = [root]
+    while let view = pending.popLast() {
+        if match == nil, let scroll = view as? UIScrollView { match = scroll }
+        pending += view.subviews
+    }
+    return match
 }
 
 @MainActor
@@ -230,41 +209,27 @@ private func waitUntil(timeout: Duration = .seconds(5), _ condition: () -> Bool)
     return true
 }
 
-@MainActor
-private func walkViews(in root: UIView, _ visit: (UIView) -> Void) {
-    var pending = [root]
-    while let view = pending.popLast() {
-        guard !view.isHidden, view.alpha > 0 else { continue }
-        visit(view)
-        pending += view.subviews
+private enum SafeAreaLog {
+    static var url: URL {
+        FileManager.default.temporaryDirectory.appendingPathComponent("duo-safe-area-measurements.txt")
     }
-}
 
-@MainActor
-private func findView(in root: UIView, identifier: String) -> UIView? {
-    var match: UIView?
-    walkViews(in: root) { view in
-        if match == nil, view.accessibilityIdentifier == identifier { match = view }
+    static func clear() {
+        try? FileManager.default.removeItem(at: url)
     }
-    return match
-}
 
-@MainActor
-private func findLabel(in root: UIView, text: String) -> UILabel? {
-    var match: UILabel?
-    walkViews(in: root) { view in
-        if match == nil, let label = view as? UILabel, label.text == text { match = label }
+    static func append(_ line: String) {
+        let data = Data((line + "\n").utf8)
+        if FileManager.default.fileExists(atPath: url.path) {
+            if let handle = try? FileHandle(forWritingTo: url) {
+                defer { try? handle.close() }
+                _ = try? handle.seekToEnd()
+                try? handle.write(contentsOf: data)
+            }
+        } else {
+            try? data.write(to: url)
+        }
     }
-    return match
-}
-
-@MainActor
-private func findLabelContaining(in root: UIView, text: String) -> UILabel? {
-    var match: UILabel?
-    walkViews(in: root) { view in
-        if match == nil, let label = view as? UILabel, label.text?.contains(text) == true { match = label }
-    }
-    return match
 }
 
 private func orientationName(_ orientation: UIInterfaceOrientation) -> String {

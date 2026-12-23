@@ -82,6 +82,42 @@ jobs:
             -derivedDataPath "$DERIVED_DATA" \
             CODE_SIGNING_ALLOWED=NO \
             build test
+      - name: Print tab-shell test evidence
+        if: always()
+        continue-on-error: true
+        run: |
+          set +e
+          echo "=== safe-area measurements ==="
+          DATA="$(xcrun simctl get_app_container "$SIM_UDID" com.wmfmorgan.DuoPlannerApp data 2>/dev/null)"
+          FILE=""
+          for candidate in \
+            "$DATA/tmp/duo-safe-area-measurements.txt" \
+            "$DATA/Documents/duo-safe-area-measurements.txt"; do
+            if [ -n "$DATA" ] && [ -f "$candidate" ]; then
+              FILE="$candidate"
+              break
+            fi
+          done
+          if [ -z "$FILE" ] && [ -n "$SIM_UDID" ]; then
+            FILE="$(find "$HOME/Library/Developer/CoreSimulator/Devices/$SIM_UDID/data" -name 'duo-safe-area-measurements.txt' 2>/dev/null | head -1)"
+          fi
+          if [ -n "$FILE" ] && [ -f "$FILE" ]; then
+            echo "Safe-area file: $FILE"
+            cat "$FILE"
+          else
+            echo "Safe-area measurements file missing"
+          fi
+          echo "=== failed tests from newest xcresult ==="
+          RESULT="$(ls -td "$DERIVED_DATA_PATH"/Logs/Test/*.xcresult 2>/dev/null | head -1)"
+          if [ -z "$RESULT" ]; then
+            echo "No xcresult found under $DERIVED_DATA_PATH/Logs/Test"
+            exit 0
+          fi
+          echo "xcresult: $RESULT"
+          xcrun xcresulttool get test-results summary --path "$RESULT" | jq -r '
+            "result=\(.result) passed=\(.passedTests) failed=\(.failedTests) total=\(.totalTestCount)",
+            (.testFailures[]? | "FAILED \(.testName): \(.failureText)")
+          '
       - name: Launch on iPhone Duo and capture screenshot (best effort)
         continue-on-error: true
         timeout-minutes: 5
