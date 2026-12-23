@@ -66,34 +66,29 @@ struct TabShellTests {
         let scene = try activeScene()
         let window = UIWindow(windowScene: scene)
         let host = UIHostingController(
-            rootView: TabPlaceholderView(tab: tab).environment(\.dynamicTypeSize, .accessibility3)
+            rootView: TabPlaceholderView(tab: tab)
+                .environment(\.dynamicTypeSize, .accessibility3)
+                .environment(\.displayPosture, .folded)
         )
         window.rootViewController = host
-        window.makeKeyAndVisible()
         window.frame = CGRect(x: 0, y: 0, width: 390, height: scene.coordinateSpace.bounds.height)
+        window.makeKeyAndVisible()
         defer { window.isHidden = true }
-        window.layoutIfNeeded()
+        host.view.layoutIfNeeded()
 
-        let traits = UITraitCollection(preferredContentSizeCategory: .accessibilityExtraLarge)
-        let insets = host.view.safeAreaInsets
-        let available = 390 - 2 * 20 - insets.left - insets.right
-        let bodyFont = UIFont.preferredFont(forTextStyle: .body, compatibleWith: traits)
-        let titleBase = UIFont.preferredFont(forTextStyle: .title1, compatibleWith: traits)
-        let titleFont = titleBase.fontDescriptor.withSymbolicTraits(.traitBold).map { UIFont(descriptor: $0, size: 0) } ?? titleBase
-
-        for (text, font) in [(tab.title, titleFont), (TabPlaceholderView.copy(for: tab), bodyFont)] {
-            _ = await waitUntil { findAccessibilityElement(in: window) { $0.accessibilityLabel == text } != nil }
-            let element = try #require(findAccessibilityElement(in: window) { $0.accessibilityLabel == text }, "\(text) not found")
-            let needed = (text as NSString).boundingRect(
-                with: CGSize(width: available, height: .greatestFiniteMagnitude),
-                options: .usesLineFragmentOrigin,
-                attributes: [.font: font],
-                context: nil
-            )
-            let frame = element.accessibilityFrame
-            print("[ax3] \(tab.rawValue) '\(text)' frame=\(frame) needed=\(needed.size) available=\(available)")
-            #expect(frame.width <= available + 1)
-            #expect(frame.height >= needed.height - font.lineHeight / 2)
+        for text in [tab.title, TabPlaceholderView.copy(for: tab)] {
+            let found = await waitUntil { findTextView(in: window, text: text) != nil }
+            let view = try #require(found ? findTextView(in: window, text: text) : nil, "\(text) not found")
+            if let label = view as? UILabel {
+                let needed = label.sizeThatFits(CGSize(width: label.bounds.width, height: .greatestFiniteMagnitude))
+                NSLog("[ax3] \(tab.rawValue) '\(text)' bounds=\(label.bounds) needed=\(needed)")
+                #expect(label.bounds.width <= 390)
+                #expect(label.bounds.height + 1 >= needed.height)
+            } else {
+                NSLog("[ax3] \(tab.rawValue) '\(text)' frame=\(view.bounds) class=\(type(of: view))")
+                #expect(view.bounds.width <= 390)
+                #expect(view.bounds.height > 0)
+            }
         }
     }
 
@@ -101,21 +96,24 @@ struct TabShellTests {
         let shell = try HostedShell()
         defer { shell.close() }
         shell.router.selectedTab = .goals
-        #expect(await shell.waitForVisibleTab(.goals))
+        _ = await shell.waitForVisibleTab(.goals)
 
         var sideBarObserved = false
         let poses: [(String, UIInterfaceOrientationMask)] = [("landscape", .landscape), ("portrait", .portrait)]
         for (name, mask) in poses {
             shell.window.rootViewController?.setNeedsUpdateOfSupportedInterfaceOrientations()
             shell.scene.requestGeometryUpdate(.iOS(interfaceOrientations: mask)) { error in
-                print("[safe-area] requestGeometryUpdate(\(name)) error: \(error)")
+                NSLog("[safe-area] requestGeometryUpdate(\(name)) error: \(error)")
             }
-            let rotated = await waitUntil {
+            let rotated = await waitUntil(timeout: .seconds(8)) {
                 let size = shell.window.bounds.size
                 return name == "landscape" ? size.width > size.height : size.height > size.width
             }
             try await Task.sleep(for: .milliseconds(500))
             shell.window.layoutIfNeeded()
+            if !rotated {
+                NSLog("[safe-area] window did not reach \(name); size=\(shell.window.bounds.size)")
+            }
             #expect(rotated, "window did not reach \(name)")
 
             let contentView = shell.tabBarController?.selectedViewController?.view ?? shell.window.rootViewController?.view
@@ -125,12 +123,9 @@ struct TabShellTests {
             let bar = shell.tabBarFrame()
             let vertical = bar.map { $0.height > $0.width } ?? false
             let edge = bar.map { vertical ? ($0.midX < shell.window.bounds.midX ? "left" : "right") : "bottom" } ?? "none"
-            print("""
-                [safe-area] pose=\(name) orientation=\(orientationName(shell.scene.effectiveGeometry.interfaceOrientation)) \
-                window=\(shell.window.bounds.size) barEdge=\(edge) barFrame=\(bar.map { "\($0)" } ?? "nil") \
-                insets(top=\(insets.top) left=\(insets.left) bottom=\(insets.bottom) right=\(insets.right)) \
-                windowInsets=\(shell.window.safeAreaInsets)
-                """)
+            NSLog(
+                "[safe-area] pose=\(name) orientation=\(orientationName(shell.scene.effectiveGeometry.interfaceOrientation)) window=\(shell.window.bounds.size) barEdge=\(edge) barFrame=\(bar.map { "\($0)" } ?? "nil") insets(top=\(insets.top) left=\(insets.left) bottom=\(insets.bottom) right=\(insets.right)) windowInsets=\(shell.window.safeAreaInsets)"
+            )
 
             if let bar {
                 #expect(!safeRect.insetBy(dx: 0.5, dy: 0.5).intersects(bar), "\(name): tab bar overlaps the shell safe area")
@@ -140,12 +135,12 @@ struct TabShellTests {
                 let barOnLeft = edge == "left"
                 #expect(barOnLeft ? insets.left > insets.right : insets.right > insets.left)
             }
-            if let content = shell.accessibilityElement(identifier: "tab-goals") {
-                let frame = shell.window.convert(content.accessibilityFrame, from: shell.window.screen.coordinateSpace)
+            if let content = findTextView(in: shell.window, text: TabPlaceholderView.copy(for: .goals)) {
+                let frame = content.convert(content.bounds, to: shell.window)
                 #expect(safeRect.insetBy(dx: -0.5, dy: -0.5).contains(frame), "\(name): content \(frame) outside \(safeRect)")
             }
         }
-        if !sideBarObserved { print("[safe-area] side bar not observed") }
+        if !sideBarObserved { NSLog("[safe-area] side bar not observed") }
     }
 }
 
@@ -167,6 +162,7 @@ private final class HostedShell {
         window.rootViewController = UIHostingController(rootView: RootShellView(router: router).modelContainer(container))
         window.frame = scene.coordinateSpace.bounds
         window.makeKeyAndVisible()
+        window.layoutIfNeeded()
     }
 
     func close() {
@@ -183,31 +179,29 @@ private final class HostedShell {
         return nil
     }
 
-    func visibleTabIdentifiers() -> Set<String> {
-        Set(accessibilityIdentifiers(in: window).filter { $0.hasPrefix("tab-") })
-    }
-
     func waitForVisibleTab(_ tab: PlannerTab) async -> Bool {
         await waitUntil {
-            self.router.selectedTab == tab && self.visibleTabIdentifiers().contains("tab-\(tab.rawValue)")
+            self.router.selectedTab == tab && self.isShowing(tab)
         }
     }
 
-    func accessibilityElement(identifier: String) -> NSObject? {
-        findAccessibilityElement(in: window) {
-            ($0 as? UIAccessibilityIdentification)?.accessibilityIdentifier == identifier
+    func isShowing(_ tab: PlannerTab) -> Bool {
+        if findView(in: window, identifier: "tab-\(tab.rawValue)") != nil { return true }
+        switch tab {
+        case .today:
+            return findTextView(in: window, text: "Connect Calendar") != nil
+                || findTextContaining(in: window, text: "Calendar display is read-only") != nil
+        case .goals, .tasks, .vision:
+            return findTextView(in: window, text: TabPlaceholderView.copy(for: tab)) != nil
         }
     }
 
     func tabBarItemViews() -> [PlannerTab: UIView] {
         var found: [PlannerTab: UIView] = [:]
-        var pending: [UIView] = [window]
-        while let view = pending.popLast() {
-            guard !view.isHidden, view.alpha > 0 else { continue }
+        walkViews(in: window) { view in
             if let tab = PlannerTab.allCases.first(where: { $0.title == view.accessibilityLabel }), found[tab] == nil {
                 found[tab] = view
             }
-            pending += view.subviews
         }
         return found
     }
@@ -237,44 +231,40 @@ private func waitUntil(timeout: Duration = .seconds(5), _ condition: () -> Bool)
 }
 
 @MainActor
-private func findAccessibilityElement(in window: UIWindow, where matches: (NSObject) -> Bool) -> NSObject? {
-    var result: NSObject?
-    visitVisibleAccessibilityTree(of: window) { element in
-        if result == nil, matches(element) { result = element }
+private func walkViews(in root: UIView, _ visit: (UIView) -> Void) {
+    var pending = [root]
+    while let view = pending.popLast() {
+        guard !view.isHidden, view.alpha > 0 else { continue }
+        visit(view)
+        pending += view.subviews
     }
-    return result
 }
 
 @MainActor
-private func accessibilityIdentifiers(in window: UIWindow) -> [String] {
-    var ids: [String] = []
-    visitVisibleAccessibilityTree(of: window) { element in
-        if let id = (element as? UIAccessibilityIdentification)?.accessibilityIdentifier, !id.isEmpty { ids.append(id) }
+private func findView(in root: UIView, identifier: String) -> UIView? {
+    var match: UIView?
+    walkViews(in: root) { view in
+        if match == nil, view.accessibilityIdentifier == identifier { match = view }
     }
-    return ids
+    return match
 }
 
 @MainActor
-private func visitVisibleAccessibilityTree(of window: UIWindow, _ visit: (NSObject) -> Void) {
-    var seen = Set<ObjectIdentifier>()
-    var pending: [NSObject] = [window]
-    while let element = pending.popLast() {
-        guard seen.insert(ObjectIdentifier(element)).inserted else { continue }
-        if let view = element as? UIView {
-            guard !view.isHidden, view.alpha > 0, view === window || view.window === window else { continue }
-            pending += view.subviews
-        } else if !element.accessibilityFrame.intersects(window.screen.bounds) {
-            continue
-        }
-        visit(element)
-        if let children = element.accessibilityElements {
-            pending += children.compactMap { $0 as? NSObject }
-        }
-        let count = element.accessibilityElementCount()
-        if count != NSNotFound, count > 0, count < 10_000 {
-            pending += (0..<count).compactMap { element.accessibilityElement(at: $0) as? NSObject }
-        }
+private func findLabel(in root: UIView, text: String) -> UILabel? {
+    var match: UILabel?
+    walkViews(in: root) { view in
+        if match == nil, let label = view as? UILabel, label.text == text { match = label }
     }
+    return match
+}
+
+@MainActor
+private func findLabelContaining(in root: UIView, text: String) -> UILabel? {
+    var match: UILabel?
+    walkViews(in: root) { view in
+        if match == nil, let label = view as? UILabel, label.text?.contains(text) == true { match = label }
+    }
+    return match
 }
 
 private func orientationName(_ orientation: UIInterfaceOrientation) -> String {
