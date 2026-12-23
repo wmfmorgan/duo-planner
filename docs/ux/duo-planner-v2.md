@@ -1,6 +1,6 @@
 # iPhone Duo Planner v2.0 — UX Design Specification
 
-> **Status:** VISUAL LOCK (Overnight autonomous lock under Bill Morgan's 2026-12-21 10:45 PM CT directive; ready for Gilfoyle SAD V2 & Big Head Impl Spec; reviewable by Bill in the morning)
+> **Status:** VISUAL LOCK (locked overnight under Bill Morgan's 2026-12-21 directive). Current as of 2026-12-23 and aligned with [SAD Rev 2.1](https://app.notion.com/p/43ec4bcef238818caa3dd4c1d0db5f85) (locked 2026-12-23).
 > **Owner:** Mugatu · UXD
 > **Project:** iPhone Duo Planner (`wmfmorgan/duo-planner`, isolated from Mortang)
 > **Platform:** Native iOS 18.0+ (Swift / SwiftUI, zero third-party packages)
@@ -10,7 +10,7 @@
 > **Source Docs:**
 > - [PRD v2.0](https://app.notion.com/p/43ec4bcef23881c9897be27af4bd6dd8) (LOCKED, 2026-12-21)
 > - [Decisions](https://app.notion.com/p/43ec4bcef238810caf5bee2e0c66358f) (7 overnight product defaults)
-> - [SAD Rev 1.0](https://app.notion.com/p/43ec4bcef238818caa3dd4c1d0db5f85) (v1 chassis baseline)
+> - [SAD Rev 2.1](https://app.notion.com/p/43ec4bcef238818caa3dd4c1d0db5f85) (locked 2026-12-23)
 > - [SAD Rev 2.1 §1 Constraints](https://app.notion.com/p/390c4bcef23883bf835d01aadd89e1c2) and [SAD Rev 2.1 §3 Components](https://app.notion.com/p/e15c4bcef238839abe05813046ace47e) (LOCKED; system tab placement and all orientations, Bill 2026-12-23)
 
 ---
@@ -55,7 +55,7 @@ Calm, tactile linen-bound paper planner aesthetic paired with native iOS 18.0+ S
 | `bg.card` | `#FFFFFF` | Elevated cards, inputs, inspector panels | — | — |
 | `bg.secondary` | `#EFECE5` | Soft linen inset containers, cascade strip, hinge gutter | — | — |
 | `border.hairline` | `#E6E1D8` | `1px` card & list divider borders | — | — |
-| `border.hinge` | `#DDD7CC` | `1px` fold crease inside the `24pt` gutter (vertical between side-by-side panes, horizontal between stacked panes) | — | — |
+| `border.hinge` | `#DDD7CC` | `1px` fold crease inside the gutter (`24pt` minimum width or height per §3.1; vertical between side-by-side panes, horizontal between stacked panes) | — | — |
 | `ink.primary` | `#1C1917` | Primary titles, body copy, active values | **17.6:1** (AAA) | **16.2:1** (AAA) |
 | `ink.secondary` | `#57534E` | Subtitles, secondary labels, timestamps | **7.7:1** (AAA) | **7.1:1** (AAA) |
 | `ink.tertiary` | `#6B655F` | Metadata, breadcrumbs, captions, Cancelled text | **5.8:1** (AA) | **5.3:1** (AA) |
@@ -200,7 +200,7 @@ Use native Apple `SF Pro Display` / `SF Pro Text` via SwiftUI semantic `Font` st
 - **Reduce Motion:** When `accessibilityReduceMotion` is enabled, fold/unfold transitions and progress bar updates use instant crossfade (`.animation(.none)` or subtle opacity) instead of spring slides.
 
 ### 5.2 Delight Pass
-- **Tactile Paper Hinge:** Two-pane spreads feature a subtle `24pt` warm linen spine (gutter) with a `1px` centre crease so the Duo feels like an opened fine-stationery planner rather than two cramped web columns.
+- **Tactile Paper Hinge:** Two-pane spreads use a warm linen gutter (`bg.secondary`, at least `24pt` per §3.1 — fixed `24pt` centre spine when flat; centred on Apple's division frame when partly folded) with a `1px` centre crease (`border.hinge`) so the Duo feels like an opened fine-stationery planner rather than two cramped web columns.
 - **Micro-Haptics:** Native `sensoryFeedback(.success)` on marking a goal `Done` or accepting `"All steps complete. Mark parent done?"`; subtle `.selection` haptic when switching statuses or tapping ancestor crumbs.
 - **Non-Punitive Cancellation:** Marking a goal `Cancelled` smoothly animates the parent's recursive rollup bar upward (excluding the cancelled item from the denominator) with calm copy — reinforcing that pruning scope is healthy planning, not failure.
 
