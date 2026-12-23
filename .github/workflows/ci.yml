@@ -82,6 +82,18 @@ jobs:
             -derivedDataPath "$DERIVED_DATA" \
             CODE_SIGNING_ALLOWED=NO \
             build test
+      - name: Report DuoPlannerApp xcresult test counts
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 3
+        run: |
+          set +e
+          b="$(ls -td "$DERIVED_DATA_PATH"/Logs/Test/*.xcresult 2>/dev/null | head -1)"
+          if [ -z "$b" ] || [ ! -d "$b" ]; then echo "::warning::No xcresult at $DERIVED_DATA_PATH/Logs/Test"; exit 0; fi
+          s="$(xcrun xcresulttool get test-results summary --path "$b")" || { echo "::warning::xcresulttool summary failed: $b"; exit 0; }
+          echo "xcresult: total=$(echo "$s" | jq -r '.totalTestCount // .total // 0') passed=$(echo "$s" | jq -r '.passedTests // .passed // 0') failed=$(echo "$s" | jq -r '.failedTests // .failed // 0') skipped=$(echo "$s" | jq -r '.skippedTests // .skipped // 0')"
+          t="$(xcrun xcresulttool get test-results tests --path "$b")" || { echo "::warning::xcresulttool tests failed: $b"; exit 0; }
+          echo "$t" | jq -r '.. | objects | select(.nodeType == "Test Case") | "\(.name)\t\(.result)"' | while IFS=$'\t' read -r n r; do echo "$n  $r"; done
       - name: Launch on iPhone Duo and capture screenshot (best effort)
         continue-on-error: true
         timeout-minutes: 12
