@@ -14,9 +14,11 @@ struct TodaySpreadView<Left: View, Right: View>: View {
                 .accessibilityIdentifier("today-header")
         }, left: {
             left()
+                .accessibilityIdentifier("today-first-pane-content")
                 .modifier(TodayPaneMargins(pane: .first, header: false))
         }, right: {
             right()
+                .accessibilityIdentifier("today-second-pane-content")
                 .modifier(TodayPaneMargins(pane: .second, header: false))
         })
         .frame(maxWidth: .infinity, maxHeight: .infinity)
