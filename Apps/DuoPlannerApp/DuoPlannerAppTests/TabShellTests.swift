@@ -553,6 +553,7 @@ private struct GutterBand {
 }
 
 private let gutterFillRGB: (UInt8, UInt8, UInt8) = (239, 236, 229)
+private let gutterCreaseRGB: (UInt8, UInt8, UInt8) = (221, 215, 204)
 private let gutterPixelTolerance: UInt8 = 3
 
 @MainActor
@@ -564,7 +565,7 @@ private func rotateScene(
 ) async throws -> Bool {
     shell.window.rootViewController?.setNeedsUpdateOfSupportedInterfaceOrientations()
     shell.scene.requestGeometryUpdate(.iOS(interfaceOrientations: mask)) { error in
-        if let error { onGeometryError?(error) }
+        onGeometryError?(error)
     }
     let rotated = await waitUntil(timeout: .seconds(8)) {
         let size = shell.window.bounds.size
@@ -577,11 +578,13 @@ private func rotateScene(
 
 @MainActor
 private func assertSpreadSafeContentWidth(shell: HostedShell) throws {
-    let contentView = try #require(shell.tabBarController?.selectedViewController?.view, "tab content view missing")
-    let insets = contentView.safeAreaInsets
     let safeRect = try #require(shell.tabContentSafeRect(), "tab content safe rect missing")
-    let expectedWidth = shell.window.bounds.width - insets.left - insets.right
-    #expect(abs(safeRect.width - expectedWidth) <= 1, "safe content width \(safeRect.width) != window minus horizontal insets (\(expectedWidth))")
+    let windowInsets = shell.window.safeAreaInsets
+    let expectedWidth = shell.window.bounds.width - windowInsets.left - windowInsets.right
+    #expect(
+        abs(safeRect.width - expectedWidth) <= 1,
+        "safe content width \(safeRect.width) != window minus window horizontal insets (\(expectedWidth))"
+    )
 }
 
 @MainActor
@@ -640,65 +643,76 @@ private func findGutterBand(
     let ptr = normalized.assumingMemoryBound(to: UInt8.self)
     let bytesPerRow = context.bytesPerRow
 
-    func pixelMatches(x: Int, y: Int) -> Bool {
-        guard x >= 0, y >= 0, x < imgW, y < imgH else { return false }
+    func rgb(at x: Int, y: Int) -> (UInt8, UInt8, UInt8)? {
+        guard x >= 0, y >= 0, x < imgW, y < imgH else { return nil }
         let offset = y * bytesPerRow + x * 4
-        let r = ptr[offset]
-        let g = ptr[offset + 1]
-        let b = ptr[offset + 2]
-        return abs(Int(r) - Int(gutterFillRGB.0)) <= Int(gutterPixelTolerance)
-            && abs(Int(g) - Int(gutterFillRGB.1)) <= Int(gutterPixelTolerance)
-            && abs(Int(b) - Int(gutterFillRGB.2)) <= Int(gutterPixelTolerance)
+        return (ptr[offset], ptr[offset + 1], ptr[offset + 2])
     }
 
-    var runs: [(CGFloat, CGFloat)] = []
+    func matchesTarget(_ rgb: (UInt8, UInt8, UInt8), _ target: (UInt8, UInt8, UInt8)) -> Bool {
+        abs(Int(rgb.0) - Int(target.0)) <= Int(gutterPixelTolerance)
+            && abs(Int(rgb.1) - Int(target.1)) <= Int(gutterPixelTolerance)
+            && abs(Int(rgb.2) - Int(target.2)) <= Int(gutterPixelTolerance)
+    }
+
+    func pixelMatchesBand(x: Int, y: Int) -> Bool {
+        guard let rgb = rgb(at: x, y: y) else { return false }
+        return matchesTarget(rgb, gutterFillRGB) || matchesTarget(rgb, gutterCreaseRGB)
+    }
+
+    func pixelMatchesCrease(x: Int, y: Int) -> Bool {
+        guard let rgb = rgb(at: x, y: y) else { return false }
+        return matchesTarget(rgb, gutterCreaseRGB)
+    }
+
+    let scanStart: Int
+    let scanEnd: Int
+    let bandMatches: (Int) -> Bool
+    let creaseAt: (Int) -> Bool
+
     switch axis {
     case .sideBySide:
         let yPx = min(imgH - 1, max(0, Int((safeRect.midY * scale).rounded())))
-        let xStart = min(imgW, max(0, Int(ceil(safeRect.minX * scale))))
-        let xEnd = min(imgW, max(xStart, Int(floor(safeRect.maxX * scale))))
-        var inRun = false
-        var runStart = xStart
-        for xPx in xStart..<xEnd {
-            if pixelMatches(x: xPx, y: yPx) {
-                if !inRun {
-                    runStart = xPx
-                    inRun = true
-                }
-            } else if inRun {
-                runs.append((CGFloat(runStart) / scale, CGFloat(xPx) / scale))
-                inRun = false
-            }
-        }
-        if inRun {
-            runs.append((CGFloat(runStart) / scale, CGFloat(xEnd) / scale))
-        }
+        scanStart = min(imgW, max(0, Int(ceil(safeRect.minX * scale))))
+        scanEnd = min(imgW, max(scanStart, Int(floor(safeRect.maxX * scale))))
+        bandMatches = { pixelMatchesBand(x: $0, y: yPx) }
+        creaseAt = { pixelMatchesCrease(x: $0, y: yPx) }
     case .stacked:
         let xPx = min(imgW - 1, max(0, Int((safeRect.midX * scale).rounded())))
-        let yStart = min(imgH, max(0, Int(ceil(safeRect.minY * scale))))
-        let yEnd = min(imgH, max(yStart, Int(floor(safeRect.maxY * scale))))
-        var inRun = false
-        var runStart = yStart
-        for yPx in yStart..<yEnd {
-            if pixelMatches(x: xPx, y: yPx) {
-                if !inRun {
-                    runStart = yPx
-                    inRun = true
-                }
-            } else if inRun {
-                runs.append((CGFloat(runStart) / scale, CGFloat(yPx) / scale))
-                inRun = false
-            }
-        }
-        if inRun {
-            runs.append((CGFloat(runStart) / scale, CGFloat(yEnd) / scale))
-        }
+        scanStart = min(imgH, max(0, Int(ceil(safeRect.minY * scale))))
+        scanEnd = min(imgH, max(scanStart, Int(floor(safeRect.maxY * scale))))
+        bandMatches = { pixelMatchesBand(x: xPx, y: $0) }
+        creaseAt = { pixelMatchesCrease(x: xPx, y: $0) }
     }
 
-    guard let best = runs.max(by: { ($0.1 - $0.0) < ($1.1 - $1.0) }) else { return nil }
-    let width = best.1 - best.0
-    guard width >= 22 else { return nil }
-    return GutterBand(start: best.0, end: best.1)
+    var runs: [(start: Int, end: Int, hasCrease: Bool)] = []
+    var inRun = false
+    var runStart = scanStart
+    var runHasCrease = false
+    for position in scanStart..<scanEnd {
+        if bandMatches(position) {
+            if !inRun {
+                runStart = position
+                inRun = true
+                runHasCrease = false
+            }
+            if creaseAt(position) { runHasCrease = true }
+        } else if inRun {
+            runs.append((runStart, position, runHasCrease))
+            inRun = false
+        }
+    }
+    if inRun {
+        runs.append((runStart, scanEnd, runHasCrease))
+    }
+
+    let minimumPx = Int(ceil(22 * scale))
+    guard let best = runs
+        .filter({ $0.hasCrease && ($0.end - $0.start) >= minimumPx })
+        .max(by: { ($0.end - $0.start) < ($1.end - $1.start) })
+    else { return nil }
+
+    return GutterBand(start: CGFloat(best.start) / scale, end: CGFloat(best.end) / scale)
 }
 
 private func gutterLength(first: CGRect, second: CGRect, axis: SplitAxis) -> CGFloat {
