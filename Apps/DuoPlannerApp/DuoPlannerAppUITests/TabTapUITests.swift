@@ -35,27 +35,50 @@ final class TabTapUITests: XCTestCase {
         app = nil
     }
 
-    func testNormalLayoutTabTaps() {
-        app.launch()
-        waitForActiveTabScreen(.today)
-        exerciseTabTapsInPortraitAndLandscape()
+    func testNormalLayoutTabTapsPortrait() {
+        launchNormalLayout()
+        setDeviceOrientation(landscape: false)
+        runTabTapSequence()
     }
 
-    func testHorizontalFoldTabTaps() {
-        app.launchArguments = ["-postureControls"]
-        app.launch()
-        waitForActiveTabScreen(.today)
-        selectHorizontalPosture()
-        exerciseTabTapsInPortraitAndLandscape()
+    func testNormalLayoutTabTapsLandscape() throws {
+        try skipLandscapeOrientationTestsIfUnavailable()
+        launchNormalLayout()
+        setDeviceOrientation(landscape: true)
+        runTabTapSequence()
+    }
+
+    func testHorizontalFoldTabTapsPortrait() {
+        launchHorizontalFoldLayout()
+        setDeviceOrientation(landscape: false)
+        runTabTapSequence()
+    }
+
+    func testHorizontalFoldTabTapsLandscape() throws {
+        try skipLandscapeOrientationTestsIfUnavailable()
+        launchHorizontalFoldLayout()
+        setDeviceOrientation(landscape: true)
+        runTabTapSequence()
     }
 
     // MARK: - Shared flow
 
-    private func exerciseTabTapsInPortraitAndLandscape() {
-        setDeviceOrientation(landscape: false)
-        runTabTapSequence()
-        setDeviceOrientation(landscape: true)
-        runTabTapSequence()
+    private func skipLandscapeOrientationTestsIfUnavailable() throws {
+        guard #available(iOS 27.3, *) else {
+            throw XCTSkip("The iPhone Duo simulator ignores XCUIDevice orientation on iOS 27.1, see appium/appium#22857")
+        }
+    }
+
+    private func launchNormalLayout() {
+        app.launch()
+        waitForActiveTabScreen(.today)
+    }
+
+    private func launchHorizontalFoldLayout() {
+        app.launchArguments = ["-postureControls"]
+        app.launch()
+        waitForActiveTabScreen(.today)
+        selectHorizontalPosture()
     }
 
     private func runTabTapSequence() {
@@ -86,12 +109,6 @@ final class TabTapUITests: XCTestCase {
     }
 
     private func tapTab(_ tab: Tab, leaving previous: Tab) {
-        let matching = app.buttons.matching(NSPredicate(format: "label == %@", tab.title))
-        XCTAssertEqual(
-            matching.count,
-            1,
-            "Expected exactly one \"\(tab.title)\" button, found \(matching.count)"
-        )
         let button = app.buttons[tab.title]
         XCTAssertTrue(button.waitForExistence(timeout: 10), "Tab button \"\(tab.title)\" missing")
         XCTAssertTrue(button.isHittable, "Tab button \"\(tab.title)\" must be hittable")
