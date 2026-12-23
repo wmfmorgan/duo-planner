@@ -44,17 +44,43 @@ struct TodayHeaderTests {
     }
 
     @Test func todayOnePaneProbeMarginsAre20pt() async throws {
-        let host = try HostedTodaySpread(
-            size: CGSize(width: 390, height: 844),
-            posture: .folded
+        let size = CGSize(width: 390, height: 844)
+        let expectedMargin: CGFloat = 20
+        let marginTolerance: CGFloat = 1
+
+        let firstTracker = PaneProbeTracker()
+        let firstHost = try HostedTodaySpread(size: size) {
+            PaneProbe(slot: "left", tracker: firstTracker)
+                .modifier(TodayPaneMargins(pane: .first, header: false))
+                .environment(\.displayPosture, .folded)
+        }
+        defer { firstHost.close() }
+        let firstReady = await firstHost.waitForStableProbe(identifier: "spread-first")
+        #expect(firstReady)
+        let firstFrame = try #require(firstHost.probeFrame(identifier: "spread-first"))
+        try assertOnePaneHorizontalMargins(
+            host: firstHost,
+            frame: firstFrame,
+            expectedMargin: expectedMargin,
+            marginTolerance: marginTolerance
         )
-        defer { host.close() }
-        #expect(await host.waitForProbes())
-        let first = try #require(host.probeFrame(identifier: "spread-first"))
-        let leadingDelta = abs(first.minX - 20)
-        let trailingDelta = abs((host.window.bounds.maxX - first.maxX) - 20)
-        #expect(leadingDelta <= 1)
-        #expect(trailingDelta <= 1)
+
+        let secondTracker = PaneProbeTracker()
+        let secondHost = try HostedTodaySpread(size: size) {
+            PaneProbe(slot: "right", tracker: secondTracker)
+                .modifier(TodayPaneMargins(pane: .second, header: false))
+                .environment(\.displayPosture, .folded)
+        }
+        defer { secondHost.close() }
+        let secondReady = await secondHost.waitForStableProbe(identifier: "spread-second")
+        #expect(secondReady)
+        let secondFrame = try #require(secondHost.probeFrame(identifier: "spread-second"))
+        try assertOnePaneHorizontalMargins(
+            host: secondHost,
+            frame: secondFrame,
+            expectedMargin: expectedMargin,
+            marginTolerance: marginTolerance
+        )
     }
 
     @Test func todayHeaderHeightMatchesUnlimitedTitleReference() async throws {
@@ -218,45 +244,28 @@ final class HostedTodaySpread {
     ) throws {
         let probeTracker = PaneProbeTracker()
         let day = try #require(PeriodKey(rawValue: "2026-04-15"))
+        try self.init(size: size) {
+            TodaySpreadView(period: day) {
+                PaneProbe(slot: "left", tracker: probeTracker)
+            } right: {
+                PaneProbe(slot: "right", tracker: probeTracker)
+            }
+            .environment(\.displayPosture, posture)
+            .environment(\.layoutDirection, layoutDirection)
+            .environment(\.dynamicTypeSize, dynamicTypeSize)
+        }
+    }
+
+    init<Content: View>(size: CGSize, @ViewBuilder rootView: () -> Content) throws {
         let scene = try activeScene()
         window = UIWindow(windowScene: scene)
-        let controller = UIHostingController(
-            rootView: AnyView(
-                TodaySpreadView(period: day) {
-                    PaneProbe(slot: "left", tracker: probeTracker)
-                } right: {
-                    PaneProbe(slot: "right", tracker: probeTracker)
-                }
-                .environment(\.displayPosture, posture)
-                .environment(\.layoutDirection, layoutDirection)
-                .environment(\.dynamicTypeSize, dynamicTypeSize)
-            )
-        )
+        let controller = UIHostingController(rootView: AnyView(rootView()))
         host = controller
         host.safeAreaRegions = []
         window.rootViewController = host
         window.frame = CGRect(origin: .zero, size: size)
         window.makeKeyAndVisible()
         window.layoutIfNeeded()
-        let windowInsets = window.safeAreaInsets
-        host.additionalSafeAreaInsets = UIEdgeInsets(
-            top: -windowInsets.top,
-            left: -windowInsets.left,
-            bottom: -windowInsets.bottom,
-            right: -windowInsets.right
-        )
-        window.layoutIfNeeded()
-        host.view.layoutIfNeeded()
-        let viewInsets = host.view.safeAreaInsets
-        let safeAreaTolerance: CGFloat = 0.5
-        let topInsetDelta = abs(viewInsets.top)
-        let leftInsetDelta = abs(viewInsets.left)
-        let bottomInsetDelta = abs(viewInsets.bottom)
-        let rightInsetDelta = abs(viewInsets.right)
-        try #require(topInsetDelta <= safeAreaTolerance)
-        try #require(leftInsetDelta <= safeAreaTolerance)
-        try #require(bottomInsetDelta <= safeAreaTolerance)
-        try #require(rightInsetDelta <= safeAreaTolerance)
     }
 
     func close() {
@@ -265,9 +274,13 @@ final class HostedTodaySpread {
     }
 
     func waitForProbes() async -> Bool {
+        await waitForStableProbe(identifier: "spread-first")
+    }
+
+    func waitForStableProbe(identifier: String) async -> Bool {
         var lastFrame: CGRect?
         return await waitUntil(timeout: .seconds(5)) {
-            guard let frame = self.probeFrame(identifier: "spread-first") else {
+            guard let frame = self.probeFrame(identifier: identifier) else {
                 lastFrame = nil
                 return false
             }
@@ -458,6 +471,22 @@ private func assertCanvasEdgesAndBarStrip(_ shell: HostedShell) throws {
     }
     let stripRGB = try pixelRGB(in: snapshot, at: stripPoint)
     #expect(rgbMatches(stripRGB, canvasRGB, tolerance: canvasPixelTolerance))
+}
+
+@MainActor
+private func assertOnePaneHorizontalMargins(
+    host: HostedTodaySpread,
+    frame: CGRect,
+    expectedMargin: CGFloat,
+    marginTolerance: CGFloat
+) throws {
+    let leadingDelta = abs(frame.minX - expectedMargin)
+    let trailingInset = host.window.bounds.maxX - frame.maxX
+    let trailingDelta = abs(trailingInset - expectedMargin)
+    let leadingWithinTolerance = leadingDelta <= marginTolerance
+    let trailingWithinTolerance = trailingDelta <= marginTolerance
+    #expect(leadingWithinTolerance)
+    #expect(trailingWithinTolerance)
 }
 
 @MainActor

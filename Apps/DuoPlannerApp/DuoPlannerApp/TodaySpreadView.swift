@@ -78,7 +78,7 @@ struct TodayHeaderView: View {
     private static let dateInk = Color(red: 0x57 / 255, green: 0x53 / 255, blue: 0x4E / 255)
 }
 
-private struct TodayPaneMargins: ViewModifier {
+struct TodayPaneMargins: ViewModifier {
     enum Pane { case first, second }
     var pane: Pane
     var header: Bool
