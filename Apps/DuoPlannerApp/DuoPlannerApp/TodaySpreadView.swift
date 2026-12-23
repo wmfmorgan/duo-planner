@@ -10,13 +10,13 @@ struct TodaySpreadView<Left: View, Right: View>: View {
     var body: some View {
         TwoPageSpreadShell(header: {
             TodayHeaderView(period: period, twoPanes: posture != .folded)
-                .modifier(TodayPaneMargins(pane: .first, header: true))
+                .modifier(TodayPaneMargins(pane: .header))
         }, left: {
             left()
-                .modifier(TodayPaneMargins(pane: .first, header: false))
+                .modifier(TodayPaneMargins(pane: .first))
         }, right: {
             right()
-                .modifier(TodayPaneMargins(pane: .second, header: false))
+                .modifier(TodayPaneMargins(pane: .second))
         })
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(TabPlaceholderView.canvas.ignoresSafeArea())
@@ -79,45 +79,33 @@ struct TodayHeaderView: View {
 }
 
 struct TodayPaneMargins: ViewModifier {
-    enum Pane { case first, second }
+    enum Pane { case header, first, second }
     var pane: Pane
-    var header: Bool
     @Environment(\.displayPosture) private var posture
 
     func body(content: Content) -> some View {
-        content
-            .padding(.leading, leading)
-            .padding(.trailing, trailing)
-            .padding(.top, top)
-            .padding(.bottom, bottom)
+        content.padding(insets)
     }
 
-    private var folded: Bool { posture == .folded }
-
-    private var stacked: Bool {
-        if case .unfolded(let layout) = posture { return layout.axis == .stacked }
-        return false
-    }
-
-    private var leading: CGFloat {
-        if folded { return 20 }
-        if stacked { return 24 }
-        return pane == .first ? 24 : 16
-    }
-
-    private var trailing: CGFloat {
-        if folded { return 20 }
-        if stacked { return 24 }
-        return pane == .first ? 16 : 24
-    }
-
-    private var top: CGFloat {
-        if header || folded { return 0 }
-        return stacked && pane == .second ? 16 : 0
-    }
-
-    private var bottom: CGFloat {
-        if header || folded { return 0 }
-        return stacked && pane == .first ? 16 : 0
+    private var insets: EdgeInsets {
+        if posture == .folded {
+            return EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20)
+        }
+        if case .unfolded(let layout) = posture, layout.axis == .stacked {
+            switch pane {
+            case .header:
+                return EdgeInsets(top: 0, leading: 24, bottom: 0, trailing: 24)
+            case .first:
+                return EdgeInsets(top: 0, leading: 24, bottom: 16, trailing: 24)
+            case .second:
+                return EdgeInsets(top: 16, leading: 24, bottom: 0, trailing: 24)
+            }
+        }
+        switch pane {
+        case .header, .first:
+            return EdgeInsets(top: 0, leading: 24, bottom: 0, trailing: 16)
+        case .second:
+            return EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 24)
+        }
     }
 }

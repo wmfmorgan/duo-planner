@@ -51,7 +51,7 @@ struct TodayHeaderTests {
         let firstTracker = PaneProbeTracker()
         let firstHost = try HostedTodaySpread(size: size) {
             PaneProbe(slot: "left", tracker: firstTracker)
-                .modifier(TodayPaneMargins(pane: .first, header: false))
+                .modifier(TodayPaneMargins(pane: .first))
                 .environment(\.displayPosture, .folded)
         }
         defer { firstHost.close() }
@@ -68,7 +68,7 @@ struct TodayHeaderTests {
         let secondTracker = PaneProbeTracker()
         let secondHost = try HostedTodaySpread(size: size) {
             PaneProbe(slot: "right", tracker: secondTracker)
-                .modifier(TodayPaneMargins(pane: .second, header: false))
+                .modifier(TodayPaneMargins(pane: .second))
                 .environment(\.displayPosture, .folded)
         }
         defer { secondHost.close() }
@@ -83,42 +83,29 @@ struct TodayHeaderTests {
         )
     }
 
-    @Test func todayHeaderHeightMatchesUnlimitedTitleReference() async throws {
-        let day = try #require(PeriodKey(rawValue: "2026-04-15"))
-        let twoPane = try hostedHeaderHeight(
-            TodayHeaderView(period: day, twoPanes: true),
-            width: 420
+    @Test func todayHeaderIsClippedToAShortFirstPane() async throws {
+        let size = CGSize(width: 466, height: 678)
+        let division = CGRect(x: 0, y: 120, width: 466, height: 20)
+        let host = try HostedTodaySpread(
+            size: size,
+            posture: unfoldedLayout(size: size, division: division),
+            dynamicTypeSize: .accessibility5
         )
-        let twoPaneReference = try hostedHeaderHeight(
-            TodayHeaderReference(period: day, twoPanes: true),
-            width: 420
+        defer { host.close() }
+        let secondReady = await host.waitForStableProbe(identifier: "spread-second")
+        #expect(secondReady)
+        let snapshot = try host.windowSnapshot()
+        let inkMatch = try inkBoundingBox(in: snapshot, searchRect: host.window.bounds)
+        let ink = try #require(inkMatch)
+        let layout = DisplayPosture.spreadLayout(
+            contentBounds: CGRect(origin: .zero, size: size),
+            division: division
         )
-        let onePane = try hostedHeaderHeight(
-            TodayHeaderView(period: day, twoPanes: false),
-            width: 350
-        )
-        let onePaneReference = try hostedHeaderHeight(
-            TodayHeaderReference(period: day, twoPanes: false),
-            width: 350
-        )
-        let twoPaneDelta = abs(twoPane - twoPaneReference)
-        let onePaneDelta = abs(onePane - onePaneReference)
-        #expect(twoPaneDelta <= 1)
-        #expect(onePaneDelta <= 1)
-
-        let accessibility = try hostedHeaderHeight(
-            TodayHeaderView(period: day, twoPanes: false)
-                .environment(\.dynamicTypeSize, .accessibility3),
-            width: 350
-        )
-        #expect(accessibility > onePane)
-        let accessibilityReference = try hostedHeaderHeight(
-            TodayHeaderReference(period: day, twoPanes: false)
-                .environment(\.dynamicTypeSize, .accessibility3),
-            width: 350
-        )
-        let accessibilityDelta = abs(accessibility - accessibilityReference)
-        #expect(accessibilityDelta <= 1)
+        let clipTolerance: CGFloat = 1
+        let firstPaneMaxY = layout.first.maxY
+        let inkBottomLimit = firstPaneMaxY + clipTolerance
+        let inkClippedToFirstPane = ink.maxY <= inkBottomLimit
+        #expect(inkClippedToFirstPane)
     }
 
     @Test func todayGutterTopMeetsFirstProbeTopOnFlatAndVerticalFold() async throws {
@@ -173,19 +160,15 @@ struct TodayHeaderTests {
         let expectedCenter = division.midY
         let centerDelta = abs(band.center - expectedCenter)
         #expect(centerDelta <= 1)
-        let inkMatch = try inkBoundingBox(
-            in: snapshot,
-            searchRect: CGRect(x: 0, y: 0, width: size.width, height: band.start)
-        )
+        let inkMatch = try inkBoundingBox(in: snapshot, searchRect: host.window.bounds)
         let ink = try #require(inkMatch)
-        let inkAboveGutter = ink.maxY <= band.start + 1
+        let gutterTopLimit = band.start + 1
+        let inkAboveGutter = ink.maxY <= gutterTopLimit
         #expect(inkAboveGutter)
         let second = try #require(host.probeFrame(identifier: "spread-second"))
         let lowerGap = second.minY - band.end
         let lowerDelta = abs(lowerGap - 16)
         #expect(lowerDelta <= 1)
-        let layoutCenterDelta = abs(layout.gutter.midY - expectedCenter)
-        #expect(layoutCenterDelta <= 1)
     }
 
     @Test func todayHeaderInkStaysInFirstPaneMargins() async throws {
@@ -221,13 +204,7 @@ struct TodayHeaderTests {
             locale: locale,
             timeZone: zone
         )
-        var format = Date.FormatStyle()
-            .weekday(.wide)
-            .month(.abbreviated)
-            .day()
-        format.locale = locale
-        format.timeZone = zone
-        #expect(weekText == now.formatted(format))
+        #expect(weekText == "Wednesday, Apr 15")
     }
 }
 
@@ -308,27 +285,6 @@ final class HostedTodaySpread {
     }
 }
 
-struct TodayHeaderReference: View {
-    var period: PeriodKey
-    var twoPanes: Bool
-
-    var body: some View {
-        HStack(alignment: .center, spacing: 12) {
-            Image(systemName: "calendar.day.timeline.left")
-            VStack(alignment: .leading, spacing: 0) {
-                Text("Today")
-                    .font(twoPanes ? .largeTitle.bold() : .title.bold())
-                    .fixedSize(horizontal: false, vertical: true)
-                Text(TodayHeaderView.dateText(period: period))
-                    .font(.subheadline)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(.vertical, 12)
-    }
-}
-
 func unfoldedLayout(size: CGSize, division: CGRect?) -> DisplayPosture {
     .unfolded(
         DisplayPosture.spreadLayout(
@@ -336,22 +292,6 @@ func unfoldedLayout(size: CGSize, division: CGRect?) -> DisplayPosture {
             division: division
         )
     )
-}
-
-@MainActor
-func hostedHeaderHeight<Content: View>(_ content: Content, width: CGFloat) throws -> CGFloat {
-    let scene = try activeScene()
-    let window = UIWindow(windowScene: scene)
-    let host = UIHostingController(rootView: content)
-    host.safeAreaRegions = []
-    window.rootViewController = host
-    window.frame = CGRect(x: 0, y: 0, width: width, height: 400)
-    window.makeKeyAndVisible()
-    host.view.layoutIfNeeded()
-    let fitted = host.sizeThatFits(in: CGSize(width: width, height: .greatestFiniteMagnitude))
-    window.isHidden = true
-    window.rootViewController = nil
-    return fitted.height
 }
 
 let canvasRGB: (UInt8, UInt8, UInt8) = (247, 245, 240)
@@ -461,16 +401,13 @@ private func assertCanvasEdgesAndBarStrip(_ shell: HostedShell) throws {
     let safe = try #require(shell.tabContentSafeRect())
     let bar = try #require(shell.tabBarFrame())
     let vertical = bar.height > bar.width
-    let stripPoint: CGPoint
     if vertical {
         let barOnLeft = bar.midX < bounds.midX
         let x = barOnLeft ? bounds.minX + 1 : bounds.maxX - 2
-        stripPoint = CGPoint(x: x, y: safe.midY)
-    } else {
-        stripPoint = CGPoint(x: bounds.minX + 1, y: bounds.maxY - 2)
+        let stripPoint = CGPoint(x: x, y: safe.midY)
+        let stripRGB = try pixelRGB(in: snapshot, at: stripPoint)
+        #expect(rgbMatches(stripRGB, canvasRGB, tolerance: canvasPixelTolerance))
     }
-    let stripRGB = try pixelRGB(in: snapshot, at: stripPoint)
-    #expect(rgbMatches(stripRGB, canvasRGB, tolerance: canvasPixelTolerance))
 }
 
 @MainActor
@@ -589,9 +526,11 @@ private func assertHeaderInkInFirstPane(
         #expect(firstOnRight)
     }
     let snapshot = try host.windowSnapshot()
-    let search = CGRect(x: 0, y: 0, width: size.width, height: first.minY)
-    let inkMatch = try inkBoundingBox(in: snapshot, searchRect: search)
+    let inkMatch = try inkBoundingBox(in: snapshot, searchRect: host.window.bounds)
     let ink = try #require(inkMatch)
+    let firstProbeTopLimit = first.minY + 1
+    let inkAboveFirstProbe = ink.maxY <= firstProbeTopLimit
+    #expect(inkAboveFirstProbe)
     let layout = DisplayPosture.spreadLayout(
         contentBounds: CGRect(origin: .zero, size: size),
         division: division

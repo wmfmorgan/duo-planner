@@ -42,8 +42,8 @@
 		A100000000000000000000A2 /* TabShellTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000000000000000000A3 /* TabShellTests.swift */; };
 		A100000000000000000000A4 /* ShellTestSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000000000000000000A5 /* ShellTestSupport.swift */; };
 		A100000000000000000000A6 /* SpreadShellTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000000000000000000A7 /* SpreadShellTests.swift */; };
-		A100000000000000000000B0 /* TodaySpreadView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000000000000000000B1 /* TodaySpreadView.swift */; };
-		A100000000000000000000B2 /* TodayHeaderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000000000000000000B3 /* TodayHeaderTests.swift */; };
+		A100000000000000000000C0 /* TodaySpreadView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000000000000000000C1 /* TodaySpreadView.swift */; };
+		A100000000000000000000C2 /* TodayHeaderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000000000000000000C3 /* TodayHeaderTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -93,8 +93,8 @@
 		A100000000000000000000A3 /* TabShellTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TabShellTests.swift; sourceTree = "<group>"; };
 		A100000000000000000000A5 /* ShellTestSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShellTestSupport.swift; sourceTree = "<group>"; };
 		A100000000000000000000A7 /* SpreadShellTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpreadShellTests.swift; sourceTree = "<group>"; };
-		A100000000000000000000B1 /* TodaySpreadView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodaySpreadView.swift; sourceTree = "<group>"; };
-		A100000000000000000000B3 /* TodayHeaderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayHeaderTests.swift; sourceTree = "<group>"; };
+		A100000000000000000000C1 /* TodaySpreadView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodaySpreadView.swift; sourceTree = "<group>"; };
+		A100000000000000000000C3 /* TodayHeaderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayHeaderTests.swift; sourceTree = "<group>"; };
 		A10000000000000000000070 /* DuoPlannerApp-InfoAdditions.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "DuoPlannerApp-InfoAdditions.plist"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -135,7 +135,7 @@
 				A100000000000000000000A1 /* TabPlaceholderView.swift */,
 				A1000000000000000000002B /* DisplayPosture.swift */,
 				A1000000000000000000002C /* TwoPageSpreadShell.swift */,
-				A100000000000000000000B1 /* TodaySpreadView.swift */,
+				A100000000000000000000C1 /* TodaySpreadView.swift */,
 				A1000000000000000000002E /* EventKitCalendarProvider.swift */,
 				A1000000000000000000002F /* DayWeekSpreadViews.swift */,
 				A1000000000000000000003F /* HigherLevelSpreadViews.swift */,
@@ -166,7 +166,7 @@
 				A100000000000000000000A3 /* TabShellTests.swift */,
 				A100000000000000000000A5 /* ShellTestSupport.swift */,
 				A100000000000000000000A7 /* SpreadShellTests.swift */,
-				A100000000000000000000B3 /* TodayHeaderTests.swift */,
+				A100000000000000000000C3 /* TodayHeaderTests.swift */,
 			);
 			path = DuoPlannerAppTests;
 			sourceTree = "<group>";
@@ -308,7 +308,7 @@
 				A100000000000000000000A0 /* TabPlaceholderView.swift in Sources */,
 				A1000000000000000000001B /* DisplayPosture.swift in Sources */,
 				A1000000000000000000001C /* TwoPageSpreadShell.swift in Sources */,
-				A100000000000000000000B0 /* TodaySpreadView.swift in Sources */,
+				A100000000000000000000C0 /* TodaySpreadView.swift in Sources */,
 				A1000000000000000000001E /* EventKitCalendarProvider.swift in Sources */,
 				A1000000000000000000001F /* DayWeekSpreadViews.swift in Sources */,
 				A1000000000000000000003E /* HigherLevelSpreadViews.swift in Sources */,
@@ -343,7 +343,7 @@
 				A100000000000000000000A2 /* TabShellTests.swift in Sources */,
 				A100000000000000000000A4 /* ShellTestSupport.swift in Sources */,
 				A100000000000000000000A6 /* SpreadShellTests.swift in Sources */,
-				A100000000000000000000B2 /* TodayHeaderTests.swift in Sources */,
+				A100000000000000000000C2 /* TodayHeaderTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

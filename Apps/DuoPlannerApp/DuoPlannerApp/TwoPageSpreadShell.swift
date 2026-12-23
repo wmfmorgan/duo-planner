@@ -38,10 +38,7 @@ struct TwoPageSpreadShell<Left: View, Right: View, Header: View>: View {
                     .clipped()
                 pane(left())
                     .accessibilityIdentifier("spread-first")
-                SpreadGutter(
-                    axis: layout.axis,
-                    ignoresTopSafeArea: Header.self == EmptyView.self
-                )
+                SpreadGutter(axis: layout.axis)
                 pane(right())
                     .accessibilityIdentifier("spread-second")
             }
@@ -137,7 +134,6 @@ private extension CGRect {
 
 private struct SpreadGutter: View {
     var axis: SplitAxis
-    var ignoresTopSafeArea: Bool
 
     var body: some View {
         let fill = Color(red: 0xEF / 255, green: 0xEC / 255, blue: 0xE5 / 255)
@@ -151,12 +147,7 @@ private struct SpreadGutter: View {
                     height: axis == .stacked ? 1 : nil
                 )
         }
-        .ignoresSafeArea(edges: gutterSafeAreaEdges)
+        .ignoresSafeArea(edges: axis == .sideBySide ? .vertical : .horizontal)
         .accessibilityHidden(true)
-    }
-
-    private var gutterSafeAreaEdges: Edge.Set {
-        if axis == .stacked { return .horizontal }
-        return ignoresTopSafeArea ? .vertical : .bottom
     }
 }
