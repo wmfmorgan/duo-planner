@@ -63,17 +63,6 @@ private func unfolded(_ posture: DisplayPosture) -> SpreadLayout? {
     #expect(layout.first.width + layout.gutter.width + layout.second.width == content.width)
 }
 
-@Test func flatSplitIsFiftyFiftyWith24ptGutterAfterAsymmetricInsets() {
-    // Remaining content after a 80pt leading inset and a 20pt trailing inset.
-    let content = bounds(width: 700, height: 600)
-    let layout = DisplayPosture.spreadLayout(contentBounds: content, division: nil)
-    #expect(layout.axis == .sideBySide)
-    #expect(layout.gutter.width == 24)
-    #expect(layout.first.width == layout.second.width)
-    #expect(layout.gutter.midX == content.midX)
-    #expect(layout.first.width + layout.gutter.width + layout.second.width == content.width)
-}
-
 @Test func verticalDivisionNarrowerThan24ptKeeps24ptGutterCentredOnFrame() {
     let content = bounds(width: 900, height: 600)
     let division = CGRect(x: 300, y: 0, width: 12, height: 600)

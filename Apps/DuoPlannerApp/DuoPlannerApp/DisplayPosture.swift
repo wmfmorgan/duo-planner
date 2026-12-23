@@ -97,34 +97,22 @@ enum DisplayPosture: Equatable, Sendable {
     }
 
     private static func flatLayout(contentBounds: CGRect) -> SpreadLayout {
-        let bounds = CGRect(
-            x: contentBounds.minX,
-            y: contentBounds.minY,
-            width: max(contentBounds.width, 0),
-            height: max(contentBounds.height, 0)
-        )
-        let gap = min(gutterMinimum, bounds.width)
-        let start = (bounds.width - gap) / 2
-        return layoutFromSplit(bounds: bounds, axis: .sideBySide, start: start, gap: gap)
+        let gap = min(gutterMinimum, contentBounds.width)
+        let start = (contentBounds.width - gap) / 2
+        return layoutFromSplit(bounds: contentBounds, axis: .sideBySide, start: start, gap: gap)
     }
 
     private static func dividedLayout(contentBounds: CGRect, division: CGRect) -> SpreadLayout? {
         guard contentBounds.intersects(division) else { return nil }
-        let bounds = CGRect(
-            x: contentBounds.minX,
-            y: contentBounds.minY,
-            width: max(contentBounds.width, 0),
-            height: max(contentBounds.height, 0)
-        )
         let sideBySide = division.height > division.width
         let axis: SplitAxis = sideBySide ? .sideBySide : .stacked
         let gap = sideBySide ? max(gutterMinimum, division.width) : max(gutterMinimum, division.height)
-        let length = sideBySide ? bounds.width : bounds.height
+        let length = sideBySide ? contentBounds.width : contentBounds.height
         let start = sideBySide
-            ? division.midX - gap / 2 - bounds.minX
-            : division.midY - gap / 2 - bounds.minY
+            ? division.midX - gap / 2 - contentBounds.minX
+            : division.midY - gap / 2 - contentBounds.minY
         guard start > 0, start + gap < length else { return nil }
-        return layoutFromSplit(bounds: bounds, axis: axis, start: start, gap: gap)
+        return layoutFromSplit(bounds: contentBounds, axis: axis, start: start, gap: gap)
     }
 }
 

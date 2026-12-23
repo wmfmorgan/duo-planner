@@ -247,6 +247,8 @@ final class HostedSpread {
         host = UIHostingController(
             rootView: SpreadHostRoot(model: model, tracker: tracker, emptyLeft: emptyLeft)
         )
+        // Fixed-size spread hosts ignore simulator rotation/insets so pane math matches the window.
+        host.safeAreaRegions = []
         window.rootViewController = host
         window.frame = CGRect(origin: .zero, size: size)
         window.traitOverrides.horizontalSizeClass = .regular
