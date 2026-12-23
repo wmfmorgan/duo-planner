@@ -1,5 +1,6 @@
 import XCTest
 
+@MainActor
 final class TabTapUITests: XCTestCase {
     private var app: XCUIApplication!
 
@@ -18,12 +19,12 @@ final class TabTapUITests: XCTestCase {
         var screenIdentifier: String { "tab-\(rawValue)" }
     }
 
-    override func setUpWithError() throws {
+    override func setUp() async throws {
         continueAfterFailure = false
         app = XCUIApplication()
     }
 
-    override func tearDownWithError() throws {
+    override func tearDown() async throws {
         if testRun?.hasBeenSkipped == false, let failureCount = testRun?.failureCount, failureCount > 0 {
             attachDebugArtifacts()
         }
@@ -48,17 +49,13 @@ final class TabTapUITests: XCTestCase {
     // MARK: - Shared flow
 
     private func exerciseTabTapsInPortraitAndLandscape() throws {
-        try runTabTapSequence(inLandscape: false)
+        try setDeviceOrientation(landscape: false)
+        try runTabTapSequence()
         try setDeviceOrientation(landscape: true)
-        try runTabTapSequence(inLandscape: true)
+        try runTabTapSequence()
     }
 
-    private func runTabTapSequence(inLandscape: Bool) throws {
-        if inLandscape {
-            try setDeviceOrientation(landscape: true)
-        } else {
-            try setDeviceOrientation(landscape: false)
-        }
+    private func runTabTapSequence() throws {
         let tapOrder: [Tab] = [.goals, .tasks, .vision, .today]
         var previous: Tab = .today
         for tab in tapOrder {
@@ -150,17 +147,31 @@ final class TabTapUITests: XCTestCase {
     }
 
     private func setDeviceOrientation(landscape: Bool) throws {
-        XCUIDevice.shared.orientation = landscape ? .landscapeLeft : .portrait
-        let predicate = NSPredicate { [weak self] _, _ in
-            guard let app = self?.app else { return false }
-            let frame = app.windows.firstMatch.frame
-            let width = frame.width
-            let height = frame.height
-            return landscape ? width > height : height >= width
+        let targetOrientation: XCUIDeviceOrientation = landscape ? .landscapeLeft : .portrait
+        if XCUIDevice.shared.orientation == targetOrientation, windowMatchesOrientation(landscape: landscape) {
+            return
         }
-        let expectation = XCTNSPredicateExpectation(predicate: predicate, object: nil)
-        let result = XCTWaiter().wait(for: [expectation], timeout: 10)
-        XCTAssertEqual(result, .completed, landscape ? "Landscape orientation not reached" : "Portrait orientation not reached")
+
+        XCUIDevice.shared.orientation = targetOrientation
+
+        let deadline = Date().addingTimeInterval(10)
+        while Date() < deadline {
+            if windowMatchesOrientation(landscape: landscape) {
+                return
+            }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+        }
+        XCTAssertTrue(
+            windowMatchesOrientation(landscape: landscape),
+            landscape ? "Landscape orientation not reached" : "Portrait orientation not reached"
+        )
+    }
+
+    private func windowMatchesOrientation(landscape: Bool) -> Bool {
+        let frame = app.windows.firstMatch.frame
+        let width = frame.width
+        let height = frame.height
+        return landscape ? width > height : height >= width
     }
 
     private func attachDebugArtifacts() {
