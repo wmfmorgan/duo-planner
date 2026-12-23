@@ -148,8 +148,19 @@ private func event(
     #expect(session.draftTitle == "Keep me")
     let message = try #require(session.lastErrorMessage)
     #expect(message == SpreadSession.addGoalErrorMessage)
-    #expect(!message.localizedCaseInsensitiveContains("parent"))
     #expect(session.goals.isEmpty)
+}
+
+@MainActor
+@Test func toggleFailureSetsUpdateGoalErrorMessage() async throws {
+    let day = try #require(PeriodKey(rawValue: "2026-04-15"))
+    let session = SpreadSession(
+        repository: FailingSaveRepository(),
+        calendar: StubCalendarEventProvider(status: .denied)
+    )
+    let goal = Goal(title: "Existing", periodKey: day)
+    await session.toggle(goal, period: day)
+    #expect(session.lastErrorMessage == SpreadSession.updateGoalErrorMessage)
 }
 
 @MainActor
@@ -160,8 +171,7 @@ private func event(
     )
     await session.load(period: try #require(PeriodKey(rawValue: "2026-04-15")))
     let message = try #require(session.lastErrorMessage)
-    #expect(message == SpreadSession.loadGoalsErrorMessage)
-    #expect(!message.contains("LEAKY_SYNC_TOKEN_91"))
+    #expect(message == SpreadSession.loadErrorMessage)
 }
 
 private actor FailingAllGoalsRepository: GoalRepository {

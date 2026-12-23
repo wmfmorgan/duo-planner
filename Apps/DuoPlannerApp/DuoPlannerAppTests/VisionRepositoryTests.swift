@@ -77,12 +77,14 @@ final class VisionRepositoryTests: XCTestCase {
         context.insert(newer)
         context.insert(otherKind)
         try context.save()
+        let keptRowID = newer.id
 
         try await repo.save(VisionEntry(kind: .idealSelf, success: "Fresh"))
 
         let records = try context.fetch(FetchDescriptor<DuoPlannerSchemaV2.VisionEntryRecord>())
         let idealRows = records.filter { $0.kindRaw == VisionKind.idealSelf.rawValue }
         XCTAssertEqual(idealRows.count, 1)
+        XCTAssertEqual(idealRows[0].id, keptRowID)
         XCTAssertEqual(idealRows[0].success, "Fresh")
         XCTAssertEqual(records.filter { $0.kindRaw == VisionKind.oneYear.rawValue }.count, 1)
         XCTAssertEqual(records.first { $0.kindRaw == VisionKind.oneYear.rawValue }?.vision, "Year untouched")
