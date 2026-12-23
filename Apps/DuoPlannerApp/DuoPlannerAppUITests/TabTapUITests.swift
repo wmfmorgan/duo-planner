@@ -76,6 +76,7 @@ final class TabTapUITests: XCTestCase {
         let horizontal = app.buttons["Horizontal"]
         XCTAssertTrue(horizontal.waitForExistence(timeout: 5), "Horizontal posture action missing")
         XCTAssertTrue(horizontal.isHittable, "Horizontal posture action must be hittable")
+        horizontal.tap()
 
         let first = app.descendants(matching: .any)["spread-first"]
         let second = app.descendants(matching: .any)["spread-second"]
