@@ -238,6 +238,25 @@ final class HostedTodaySpread {
         window.frame = CGRect(origin: .zero, size: size)
         window.makeKeyAndVisible()
         window.layoutIfNeeded()
+        let windowInsets = window.safeAreaInsets
+        host.additionalSafeAreaInsets = UIEdgeInsets(
+            top: -windowInsets.top,
+            left: -windowInsets.left,
+            bottom: -windowInsets.bottom,
+            right: -windowInsets.right
+        )
+        window.layoutIfNeeded()
+        host.view.layoutIfNeeded()
+        let viewInsets = host.view.safeAreaInsets
+        let safeAreaTolerance: CGFloat = 0.5
+        let topInsetDelta = abs(viewInsets.top)
+        let leftInsetDelta = abs(viewInsets.left)
+        let bottomInsetDelta = abs(viewInsets.bottom)
+        let rightInsetDelta = abs(viewInsets.right)
+        try #require(topInsetDelta <= safeAreaTolerance)
+        try #require(leftInsetDelta <= safeAreaTolerance)
+        try #require(bottomInsetDelta <= safeAreaTolerance)
+        try #require(rightInsetDelta <= safeAreaTolerance)
     }
 
     func close() {
@@ -246,8 +265,21 @@ final class HostedTodaySpread {
     }
 
     func waitForProbes() async -> Bool {
-        await waitUntil(timeout: .seconds(5)) {
-            self.probeFrame(identifier: "spread-first") != nil
+        var lastFrame: CGRect?
+        return await waitUntil(timeout: .seconds(5)) {
+            guard let frame = self.probeFrame(identifier: "spread-first") else {
+                lastFrame = nil
+                return false
+            }
+            guard !frame.isEmpty else {
+                lastFrame = nil
+                return false
+            }
+            if let previous = lastFrame, previous == frame {
+                return true
+            }
+            lastFrame = frame
+            return false
         }
     }
 
