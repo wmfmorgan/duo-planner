@@ -1,17 +1,50 @@
 import Foundation
 import Observation
 
-public enum WorkspaceMode: Equatable, Sendable {
-    case spread
-    case goalTree(focusedGoalID: UUID?)
+public enum PlannerTab: String, CaseIterable, Equatable, Hashable, Sendable {
+    case today, goals, tasks, vision
+
+    public var title: String {
+        switch self {
+        case .today: "Today"
+        case .goals: "Goals"
+        case .tasks: "Tasks"
+        case .vision: "Vision"
+        }
+    }
+
+    public var symbolName: String {
+        switch self {
+        case .today: "calendar.day.timeline.left"
+        case .goals: "list.bullet.indent"
+        case .tasks: "checkmark.square"
+        case .vision: "sparkles"
+        }
+    }
+}
+
+public enum PlannerRoute: Equatable, Hashable, Sendable {
+    case goalInspector(UUID)
+    case taskInspector(UUID)
+}
+
+public enum PresentedSheet: Equatable, Sendable {
+    case rolloverReview
 }
 
 public struct PlannerDestination: Equatable, Hashable, Sendable {
+    public var tab: PlannerTab
     public var spread: PeriodKey
     public var selectedGoalID: UUID?
     public var scrollAnchor: String?
 
-    public init(spread: PeriodKey, selectedGoalID: UUID? = nil, scrollAnchor: String? = nil) {
+    public init(
+        tab: PlannerTab = .today,
+        spread: PeriodKey,
+        selectedGoalID: UUID? = nil,
+        scrollAnchor: String? = nil
+    ) {
+        self.tab = tab
         self.spread = spread
         self.selectedGoalID = selectedGoalID
         self.scrollAnchor = scrollAnchor
@@ -21,30 +54,57 @@ public struct PlannerDestination: Equatable, Hashable, Sendable {
 @MainActor
 @Observable
 public final class PlannerRouter {
+    public var selectedTab: PlannerTab
     public var activeSpread: PeriodKey
-    public var mode: WorkspaceMode
     public var selectedGoalID: UUID?
+    public var selectedTaskID: UUID?
     public var navStack: [PlannerDestination]
+    public private(set) var paths: [PlannerTab: [PlannerRoute]]
+    public private(set) var presentedSheet: PresentedSheet?
     public var activeEditorID: UUID?
     public var scrollAnchors: [PeriodKey: String]
 
     public init(
         activeSpread: PeriodKey = .life,
-        mode: WorkspaceMode = .spread,
+        selectedTab: PlannerTab = .today,
         selectedGoalID: UUID? = nil,
+        selectedTaskID: UUID? = nil,
         navStack: [PlannerDestination] = [],
+        paths: [PlannerTab: [PlannerRoute]] = [:],
+        presentedSheet: PresentedSheet? = nil,
         activeEditorID: UUID? = nil,
         scrollAnchors: [PeriodKey: String] = [:]
     ) {
         self.activeSpread = activeSpread
-        self.mode = mode
+        self.selectedTab = selectedTab
         self.selectedGoalID = selectedGoalID
+        self.selectedTaskID = selectedTaskID
         self.navStack = navStack
+        self.paths = paths
+        self.presentedSheet = presentedSheet
         self.activeEditorID = activeEditorID
         self.scrollAnchors = scrollAnchors
     }
 
     public var currentScrollAnchor: String? { scrollAnchors[activeSpread] }
+
+    public func path(for tab: PlannerTab) -> [PlannerRoute] {
+        paths[tab] ?? []
+    }
+
+    public func setPath(_ path: [PlannerRoute], for tab: PlannerTab) {
+        if path.isEmpty { paths.removeValue(forKey: tab) }
+        else { paths[tab] = path }
+    }
+
+    public func present(_ sheet: PresentedSheet) {
+        guard presentedSheet == nil else { return }
+        presentedSheet = sheet
+    }
+
+    public func dismissSheet() {
+        presentedSheet = nil
+    }
 
     public func jump(to period: PeriodKey) {
         activeSpread = period
@@ -58,15 +118,9 @@ public final class PlannerRouter {
     public func openGoal(_ goal: Goal) { openGoal(id: goal.id) }
 
     public func openGoal(id: UUID) {
-        navStack.append(
-            PlannerDestination(
-                spread: activeSpread,
-                selectedGoalID: selectedGoalID,
-                scrollAnchor: scrollAnchors[activeSpread]
-            )
-        )
+        recordReturnContext()
         selectedGoalID = id
-        mode = .goalTree(focusedGoalID: id)
+        selectedTab = .goals
     }
 
     public func showOnSpread(_ goal: Goal) {
@@ -74,17 +128,29 @@ public final class PlannerRouter {
     }
 
     public func showOnSpread(goalID: UUID, periodKey: PeriodKey) {
+        recordReturnContext()
         activeSpread = periodKey
         selectedGoalID = goalID
-        mode = .spread
+        selectedTab = .today
     }
 
     public func back() {
         guard let context = navStack.popLast() else { return }
+        selectedTab = context.tab
         activeSpread = context.spread
         selectedGoalID = context.selectedGoalID
         if let anchor = context.scrollAnchor { scrollAnchors[context.spread] = anchor }
         else { scrollAnchors.removeValue(forKey: context.spread) }
-        mode = .spread
+    }
+
+    private func recordReturnContext() {
+        navStack.append(
+            PlannerDestination(
+                tab: selectedTab,
+                spread: activeSpread,
+                selectedGoalID: selectedGoalID,
+                scrollAnchor: scrollAnchors[activeSpread]
+            )
+        )
     }
 }
