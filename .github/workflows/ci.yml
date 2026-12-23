@@ -89,19 +89,31 @@ jobs:
         timeout-minutes: 3
         run: |
           set +e
+          OUT_DIR="$RUNNER_TEMP/duo-screenshots"
+          mkdir -p "$OUT_DIR"
+          SIM_DATA=""
+          if [ -n "${SIM_UDID:-}" ]; then
+            SIM_DATA="$HOME/Library/Developer/CoreSimulator/Devices/$SIM_UDID/data"
+          fi
+          if [ -n "$SIM_DATA" ]; then
+            for png in duo-today-portrait.png duo-shell-landscape.png duo-shell-portrait.png; do
+              FOUND="$(find "$SIM_DATA" -name "$png" 2>/dev/null | head -1)"
+              if [ -n "$FOUND" ] && [ -f "$FOUND" ]; then
+                cp "$FOUND" "$OUT_DIR/$png"
+                echo "Copied test PNG: $png"
+              else
+                echo "::warning::Missing $png under simulator data"
+              fi
+            done
+          else
+            for png in duo-today-portrait.png duo-shell-landscape.png duo-shell-portrait.png; do
+              echo "::warning::Missing $png (SIM_UDID unset)"
+            done
+          fi
           echo "=== safe-area measurements ==="
-          DATA="$(xcrun simctl get_app_container "$SIM_UDID" com.wmfmorgan.DuoPlannerApp data 2>/dev/null)"
           FILE=""
-          for candidate in \
-            "$DATA/tmp/duo-safe-area-measurements.txt" \
-            "$DATA/Documents/duo-safe-area-measurements.txt"; do
-            if [ -n "$DATA" ] && [ -f "$candidate" ]; then
-              FILE="$candidate"
-              break
-            fi
-          done
-          if [ -z "$FILE" ] && [ -n "$SIM_UDID" ]; then
-            FILE="$(find "$HOME/Library/Developer/CoreSimulator/Devices/$SIM_UDID/data" -name 'duo-safe-area-measurements.txt' 2>/dev/null | head -1)"
+          if [ -n "$SIM_DATA" ]; then
+            FILE="$(find "$SIM_DATA" -name 'duo-safe-area-measurements.txt' 2>/dev/null | head -1)"
           fi
           if [ -n "$FILE" ] && [ -f "$FILE" ]; then
             echo "Safe-area file: $FILE"

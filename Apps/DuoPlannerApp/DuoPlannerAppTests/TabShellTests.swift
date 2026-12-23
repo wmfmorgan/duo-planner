@@ -65,7 +65,6 @@ struct TabShellTests {
     }
 
     @Test func todayDrawsContentAfterLaunch() async throws {
-        SafeAreaLog.clear()
         let shell = try HostedShell()
         defer { shell.close() }
         #expect(await shell.waitForSelectedTab(.today))
@@ -90,7 +89,8 @@ struct TabShellTests {
     }
 
     @Test func verticalTabBarIsIncludedInShellSafeAreaInsets() async throws {
-        SafeAreaLog.clear()
+        var logLines: [String] = []
+        defer { SafeAreaLog.write(lines: logLines) }
         let shell = try HostedShell()
         defer { shell.close() }
         shell.router.selectedTab = .goals
@@ -101,7 +101,7 @@ struct TabShellTests {
         for (name, mask) in poses {
             shell.window.rootViewController?.setNeedsUpdateOfSupportedInterfaceOrientations()
             shell.scene.requestGeometryUpdate(.iOS(interfaceOrientations: mask)) { error in
-                SafeAreaLog.append("[safe-area] requestGeometryUpdate(\(name)) error: \(error)")
+                logLines.append("[safe-area] requestGeometryUpdate(\(name)) error: \(error)")
             }
             let rotated = await waitUntil(timeout: .seconds(8)) {
                 let size = shell.window.bounds.size
@@ -110,7 +110,7 @@ struct TabShellTests {
             try await Task.sleep(for: .milliseconds(500))
             shell.window.layoutIfNeeded()
             if !rotated {
-                SafeAreaLog.append("[safe-area] window did not reach \(name); size=\(shell.window.bounds.size)")
+                logLines.append("[safe-area] window did not reach \(name); size=\(shell.window.bounds.size)")
             }
             #expect(rotated, "window did not reach \(name)")
 
@@ -121,7 +121,7 @@ struct TabShellTests {
             let bar = try #require(shell.tabBarFrame(), "tab bar frame missing in \(name)")
             let vertical = bar.height > bar.width
             let edge = vertical ? (bar.midX < shell.window.bounds.midX ? "left" : "right") : "bottom"
-            SafeAreaLog.append(
+            logLines.append(
                 "[safe-area] pose=\(name) orientation=\(orientationName(shell.scene.effectiveGeometry.interfaceOrientation)) window=\(shell.window.bounds.size) barEdge=\(edge) barFrame=\(bar) insets(top=\(insets.top) left=\(insets.left) bottom=\(insets.bottom) right=\(insets.right)) windowInsets=\(shell.window.safeAreaInsets)"
             )
             let snapshot = try shell.windowSnapshot()
@@ -147,7 +147,7 @@ struct TabShellTests {
                     channelThreshold: tabBarPixelChannelThreshold,
                     sampleStep: 1
                 )
-                SafeAreaLog.append(
+                logLines.append(
                     "[tab-bar-pixels] pose=\(name) inset=\(strips.inset) count=\(insetCount) content=\(strips.content) count=\(contentCount)"
                 )
                 #expect(
@@ -165,7 +165,7 @@ struct TabShellTests {
                 )
             }
         }
-        if !sideBarObserved { SafeAreaLog.append("[safe-area] side bar not observed") }
+        #expect(sideBarObserved)
     }
 }
 
@@ -279,10 +279,7 @@ private func waitUntil(timeout: Duration = .seconds(5), _ condition: () -> Bool)
 private func sampleContentRect(contentView: UIView, shell: HostedShell) throws -> CGRect {
     let insets = contentView.safeAreaInsets
     let safeInContent = contentView.bounds.inset(by: insets)
-    var safeRect = contentView.convert(safeInContent, to: shell.window)
-    if let bar = shell.tabBarFrame() {
-        safeRect = safeRect.subtracting(bar)
-    }
+    let safeRect = contentView.convert(safeInContent, to: shell.window)
     #expect(!safeRect.isEmpty, "sample rect empty")
     return safeRect
 }
@@ -401,26 +398,6 @@ private func contrastingPixelCount(
     return count
 }
 
-private extension CGRect {
-    func subtracting(_ other: CGRect) -> CGRect {
-        guard intersects(other) else { return self }
-        if other.contains(self) { return .null }
-        if minX < other.minX {
-            return CGRect(x: minX, y: minY, width: other.minX - minX, height: height)
-        }
-        if maxX > other.maxX {
-            return CGRect(x: other.maxX, y: minY, width: maxX - other.maxX, height: height)
-        }
-        if minY < other.minY {
-            return CGRect(x: minX, y: minY, width: width, height: other.minY - minY)
-        }
-        if maxY > other.maxY {
-            return CGRect(x: minX, y: other.maxY, width: width, height: maxY - other.maxY)
-        }
-        return self
-    }
-}
-
 private enum SafeAreaLog {
     static var directory: URL { FileManager.default.temporaryDirectory }
 
@@ -428,21 +405,10 @@ private enum SafeAreaLog {
         directory.appendingPathComponent("duo-safe-area-measurements.txt")
     }
 
-    static func clear() {
-        try? FileManager.default.removeItem(at: url)
-    }
-
-    static func append(_ line: String) {
-        let data = Data((line + "\n").utf8)
-        if FileManager.default.fileExists(atPath: url.path) {
-            if let handle = try? FileHandle(forWritingTo: url) {
-                defer { try? handle.close() }
-                _ = try? handle.seekToEnd()
-                try? handle.write(contentsOf: data)
-            }
-        } else {
-            try? data.write(to: url)
-        }
+    static func write(lines: [String]) {
+        guard !lines.isEmpty else { return }
+        let payload = lines.joined(separator: "\n") + "\n"
+        try? payload.write(to: url, atomically: true, encoding: .utf8)
     }
 }
 

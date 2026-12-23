@@ -3,11 +3,10 @@ import Foundation
 extension PeriodKey {
     /// Gregorian Day key for the calendar day that contains `date` in `timeZone`.
     public static func day(containing date: Date, timeZone: TimeZone) -> PeriodKey {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = timeZone
-        let parts = calendar.dateComponents([.year, .month, .day], from: date)
-        let raw = String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
-        return PeriodKey(rawValue: raw) ?? .life
+        guard let key = dayKey(containing: date, timeZone: timeZone) else {
+            preconditionFailure("invalid day PeriodKey for date in \(timeZone.identifier)")
+        }
+        return key
     }
 
     /// Local-calendar interval covering this Day or ISO Week. Other levels return nil.
@@ -34,10 +33,17 @@ extension PeriodKey {
         guard level == .week, let monday = isoMonday(in: calendar) else { return [] }
         return (0..<7).compactMap { offset in
             guard let date = calendar.date(byAdding: .day, value: offset, to: monday) else { return nil }
-            let parts = calendar.dateComponents([.year, .month, .day], from: date)
-            guard let year = parts.year, let month = parts.month, let day = parts.day else { return nil }
-            return PeriodKey(rawValue: String(format: "%04d-%02d-%02d", year, month, day))
+            return PeriodKey.dayKey(containing: date, timeZone: calendar.timeZone)
         }
+    }
+
+    private static func dayKey(containing date: Date, timeZone: TimeZone) -> PeriodKey? {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        let parts = calendar.dateComponents([.year, .month, .day], from: date)
+        guard let year = parts.year, let month = parts.month, let day = parts.day else { return nil }
+        let raw = String(format: "%04d-%02d-%02d", year, month, day)
+        return PeriodKey(rawValue: raw)
     }
 
     private func startOfDay(in calendar: Calendar) -> Date? {

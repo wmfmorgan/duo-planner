@@ -57,6 +57,15 @@ private var gmtCalendar: Calendar {
     #expect(PeriodKey.day(containing: instant, timeZone: .gmt).rawValue == "2026-01-05")
 }
 
+@Test func containedDaysFor9999W52DropsDaysBeyondRepresentableYear() throws {
+    let week = try #require(PeriodKey(rawValue: "9999-W52"))
+    let days = week.containedDays(calendar: gmtCalendar)
+    #expect(days.map(\.rawValue) == [
+        "9999-12-27", "9999-12-28", "9999-12-29", "9999-12-30", "9999-12-31",
+    ])
+    #expect(days.allSatisfy { $0.rawValue.hasPrefix("9999-") })
+}
+
 @Test func nonDayWeekLevelsHaveNoDateInterval() throws {
     #expect(PeriodKey.life.dateInterval(calendar: gmtCalendar) == nil)
     #expect(try #require(PeriodKey(rawValue: "2026")).dateInterval(calendar: gmtCalendar) == nil)

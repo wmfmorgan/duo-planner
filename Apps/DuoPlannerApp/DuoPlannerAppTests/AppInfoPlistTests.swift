@@ -7,6 +7,11 @@ final class AppInfoPlistTests: XCTestCase {
         let modes = Bundle.main.object(forInfoDictionaryKey: "UIBackgroundModes") as? [String]
         XCTAssertEqual(modes, ["remote-notification"])
     }
+
+    func testUIUserInterfaceStyleIsLight() {
+        let style = Bundle.main.object(forInfoDictionaryKey: "UIUserInterfaceStyle") as? String
+        XCTAssertEqual(style, "Light")
+    }
 }
 
 @Test func builtAppDeclaresAllFourIPhoneOrientations() {
