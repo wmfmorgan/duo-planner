@@ -138,6 +138,25 @@ final class TaskRepositoryTests: XCTestCase {
         XCTAssertEqual(all.map(\.title), ["Due today"])
     }
 
+    func testSaveWithMissingGoalThrowsAndLeavesNoTaskRows() async throws {
+        let (repo, container) = try makeRepository()
+        defer { _ = container }
+        let task = TaskItem(title: "Orphan link", goalID: UUID())
+
+        do {
+            try await repo.save(task)
+            XCTFail("Expected missing goal")
+        } catch let error as TaskRecordMappingError {
+            XCTAssertEqual(error, .missingGoal)
+        }
+
+        let before = try container.mainContext.fetch(FetchDescriptor<DuoPlannerSchemaV2.TaskRecord>())
+        XCTAssertEqual(before.count, 0)
+        try container.mainContext.save()
+        let after = try container.mainContext.fetch(FetchDescriptor<DuoPlannerSchemaV2.TaskRecord>())
+        XCTAssertEqual(after.count, 0)
+    }
+
     func testInvalidStatusRawThrows() async throws {
         let (repo, container) = try makeRepository()
         defer { _ = container }

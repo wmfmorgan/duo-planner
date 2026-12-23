@@ -23,7 +23,9 @@ final class SwiftDataTaskRepository: TaskRepository {
             guard let today, today.level == .day else { return [] }
         }
         var goals: [UUID: V2GoalRecord] = [:]
-        for goal in try goalRecords() { goals[goal.id] = goal }
+        if filter == .today {
+            for goal in try goalRecords() { goals[goal.id] = goal }
+        }
         return try records().map { try mapped($0) }
             .filter { matches($0, filter: filter, today: today, goals: goals) }
             .sorted { lhs, rhs in
@@ -33,9 +35,10 @@ final class SwiftDataTaskRepository: TaskRepository {
     }
 
     func save(_ task: TaskItem) async throws {
+        let goal = try goalRecord(task.goalID)
         let stored = try record(id: task.id) ?? insertRecord()
         stored.apply(task)
-        stored.goal = try goalRecord(task.goalID)
+        stored.goal = goal
         try context.save()
     }
 
