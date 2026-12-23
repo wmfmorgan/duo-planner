@@ -82,35 +82,76 @@ jobs:
             -derivedDataPath "$DERIVED_DATA" \
             CODE_SIGNING_ALLOWED=NO \
             build test
+      - name: Report DuoPlannerApp xcresult test counts
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 3
+        run: |
+          set +e
+          b="$(ls -td "$DERIVED_DATA_PATH"/Logs/Test/*.xcresult 2>/dev/null | head -1)"
+          if [ -z "$b" ] || [ ! -d "$b" ]; then echo "::warning::No xcresult at $DERIVED_DATA_PATH/Logs/Test"; exit 0; fi
+          s="$(xcrun xcresulttool get test-results summary --path "$b")" || { echo "::warning::xcresulttool summary failed: $b"; exit 0; }
+          echo "xcresult: total=$(echo "$s" | jq -r '.totalTestCount // .total // 0') passed=$(echo "$s" | jq -r '.passedTests // .passed // 0') failed=$(echo "$s" | jq -r '.failedTests // .failed // 0') skipped=$(echo "$s" | jq -r '.skippedTests // .skipped // 0')"
+          t="$(xcrun xcresulttool get test-results tests --path "$b")" || { echo "::warning::xcresulttool tests failed: $b"; exit 0; }
+          echo "$t" | jq -r '.. | objects | select(.nodeType == "Test Case") | "\(.name)\t\(.result)"' | while IFS=$'\t' read -r n r; do echo "$n  $r"; done
       - name: Launch on iPhone Duo and capture screenshot (best effort)
         continue-on-error: true
-        timeout-minutes: 5
+        timeout-minutes: 12
         run: |
+          set +e
           warn() { echo "::warning::$1"; }
+          ts() { date -u '+%Y-%m-%dT%H:%M:%SZ'; }
+          log() { echo "[$(ts)] $*"; }
+          lim() {
+            local secs=$1
+            shift
+            log "BEGIN $*" >&2
+            if command -v gtimeout >/dev/null 2>&1; then
+              gtimeout "$secs" "$@"
+            elif command -v timeout >/dev/null 2>&1 && timeout --version 2>&1 | grep -qi gnu; then
+              timeout "$secs" "$@"
+            else
+              perl -e 'alarm shift; exec @ARGV' "$secs" "$@"
+            fi
+            local rc=$?
+            log "END $* (exit=$rc)" >&2
+            return $rc
+          }
           OUT_DIR="$RUNNER_TEMP/duo-screenshots"
           APP_PATH="$DERIVED_DATA_PATH/Build/Products/Debug-iphonesimulator/DuoPlannerApp.app"
           mkdir -p "$OUT_DIR"
-
-          xcrun simctl boot "$SIM_UDID" >/dev/null 2>&1 || true
-          xcrun simctl bootstatus "$SIM_UDID" -b
-
-          echo "=== simctl io enumerate ==="
-          enumerate="$(xcrun simctl io "$SIM_UDID" enumerate)"
-          printf '%s\n' "$enumerate"
-
           if [ ! -d "$APP_PATH" ]; then
             warn "App not found at $APP_PATH"
-            exit 1
+            exit 0
           fi
-          xcrun simctl install "$SIM_UDID" "$APP_PATH"
-          xcrun simctl launch "$SIM_UDID" com.wmfmorgan.DuoPlannerApp
+          if ! lim 180 xcrun simctl bootstatus "$SIM_UDID" -b; then
+            warn "simctl bootstatus failed; skipping install/launch/screenshots"
+            exit 0
+          fi
+          if ! lim 150 xcrun simctl install "$SIM_UDID" "$APP_PATH"; then
+            warn "simctl install timed out or failed"
+            exit 0
+          fi
+          if ! lim 90 xcrun simctl launch "$SIM_UDID" com.wmfmorgan.DuoPlannerApp; then
+            warn "simctl launch timed out or failed"
+            exit 0
+          fi
           sleep 5
-
+          log "BEGIN simctl io enumerate"
+          enumerate="$(lim 180 xcrun simctl io "$SIM_UDID" enumerate)"
+          enum_rc=$?
+          log "END simctl io enumerate (exit=$enum_rc)"
+          echo "=== simctl io enumerate ==="
+          printf '%s\n' "$enumerate"
+          if [ "$enum_rc" -ne 0 ]; then
+            warn "simctl io enumerate timed out or failed"
+            exit 0
+          fi
           captured=0
           for disp in $(printf '%s\n' "$enumerate" | awk '/Screen ID:/{id=$3} /Screen Type: Integrated/{print id}'); do
             file="$OUT_DIR/display-${disp}.png"
-            if xcrun simctl io "$SIM_UDID" screenshot --type=png --display="$disp" "$file"; then
-              echo "Screenshot saved: $file (--display=$disp)"
+            if lim 45 xcrun simctl io "$SIM_UDID" screenshot --type=png --display="$disp" "$file"; then
+              log "Screenshot saved: $file (--display=$disp)"
               captured=1
             else
               warn "screenshot --display=$disp failed"
@@ -119,8 +160,8 @@ jobs:
           if [ "$captured" -eq 0 ]; then
             warn "No per-display screenshots; trying implicit capture (may be wrong panel on Duo)"
             file="$OUT_DIR/implicit.png"
-            if xcrun simctl io "$SIM_UDID" screenshot --type=png "$file"; then
-              echo "Screenshot saved: $file (implicit)"
+            if lim 45 xcrun simctl io "$SIM_UDID" screenshot --type=png "$file"; then
+              log "Screenshot saved: $file (implicit)"
             else
               warn "implicit simctl screenshot failed"
             fi
