@@ -236,7 +236,7 @@ final class HostedTodaySpread {
     let window: UIWindow
     private let host: UIHostingController<AnyView>
 
-    init(
+    convenience init(
         size: CGSize,
         posture: DisplayPosture,
         layoutDirection: LayoutDirection = .leftToRight,
