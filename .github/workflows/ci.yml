@@ -80,6 +80,7 @@ jobs:
             -destination "$DEST" \
             -sdk iphonesimulator \
             -derivedDataPath "$DERIVED_DATA" \
+            -parallel-testing-enabled NO \
             CODE_SIGNING_ALLOWED=NO \
             build test
       - name: Print tab-shell test evidence
