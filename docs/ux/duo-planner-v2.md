@@ -1,6 +1,6 @@
 # iPhone Duo Planner v2.0 — UX Design Specification
 
-> **Status:** VISUAL LOCK — current as of 2026-12-23 and aligned with [SAD Rev 2.1](https://app.notion.com/p/43ec4bcef238818caa3dd4c1d0db5f85) (locked system design; overnight autonomous lock under Bill Morgan's 2026-12-21 directive)
+> **Status:** VISUAL LOCK (locked overnight under Bill Morgan's 2026-12-21 directive). Current as of 2026-12-23 and aligned with [SAD Rev 2.1](https://app.notion.com/p/43ec4bcef238818caa3dd4c1d0db5f85) (locked 2026-12-23).
 > **Owner:** Mugatu · UXD
 > **Project:** iPhone Duo Planner (`wmfmorgan/duo-planner`, isolated from Mortang)
 > **Platform:** Native iOS 18.0+ (Swift / SwiftUI, zero third-party packages)
