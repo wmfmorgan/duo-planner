@@ -224,10 +224,7 @@ private final class HostedShell {
     }
 
     func windowSnapshot() throws -> UIImage {
-        let format = UIGraphicsImageRendererFormat()
-        format.scale = window.screen?.scale ?? window.windowScene?.screen.scale ?? 1
-        format.preferredRange = .standard
-        let renderer = UIGraphicsImageRenderer(bounds: window.bounds, format: format)
+        let renderer = UIGraphicsImageRenderer(bounds: window.bounds)
         return renderer.image { _ in
             window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
         }
@@ -342,19 +339,30 @@ private func contrastingPixelCount(
     sampleStep: Int? = nil
 ) throws -> Int {
     let cgImage = try #require(image.cgImage, "contrastingPixelCount: UIImage has no cgImage")
-    try #require(cgImage.bitsPerComponent == 8, "contrastingPixelCount: expected 8 bitsPerComponent, got \(cgImage.bitsPerComponent)")
-    try #require(cgImage.bitsPerPixel == 32, "contrastingPixelCount: expected 32 bitsPerPixel, got \(cgImage.bitsPerPixel)")
-
     let scale = image.scale
     let imgW = cgImage.width
     let imgH = cgImage.height
     try #require(imgW > 0 && imgH > 0, "contrastingPixelCount: image has zero size")
 
-    let data = try #require(cgImage.dataProvider?.data, "contrastingPixelCount: CGImage has no data provider")
-    let ptr = try #require(CFDataGetBytePtr(data), "contrastingPixelCount: could not read CGImage bytes")
-    let bytesPerPixel = cgImage.bitsPerPixel / 8
-    let bytesPerRow = cgImage.bytesPerRow
-    let rgb = try rgbByteOffsets(for: cgImage)
+    let colorSpace = try #require(CGColorSpace(name: CGColorSpace.sRGB), "contrastingPixelCount: sRGB color space unavailable")
+    let bitmapInfo = CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue
+    let context = try #require(
+        CGContext(
+            data: nil,
+            width: imgW,
+            height: imgH,
+            bitsPerComponent: 8,
+            bytesPerRow: imgW * 4,
+            space: colorSpace,
+            bitmapInfo: bitmapInfo
+        ),
+        "contrastingPixelCount: could not create 8-bit sRGB CGContext"
+    )
+    context.draw(cgImage, in: CGRect(x: 0, y: 0, width: imgW, height: imgH))
+    let normalized = try #require(context.data, "contrastingPixelCount: normalized bitmap has no data")
+    let ptr = normalized.assumingMemoryBound(to: UInt8.self)
+    let bytesPerRow = context.bytesPerRow
+    let bytesPerPixel = 4
 
     let x0 = max(0, Int(floor(sampleRectInWindow.minX * scale)))
     let y0 = max(0, Int(floor(sampleRectInWindow.minY * scale)))
@@ -368,9 +376,9 @@ private func contrastingPixelCount(
     for y in stride(from: y0, to: y1, by: step) {
         for x in stride(from: x0, to: x1, by: step) {
             let offset = y * bytesPerRow + x * bytesPerPixel
-            let r = ptr[offset + rgb.r]
-            let g = ptr[offset + rgb.g]
-            let b = ptr[offset + rgb.b]
+            let r = ptr[offset]
+            let g = ptr[offset + 1]
+            let b = ptr[offset + 2]
             let key = UInt32(r) << 16 | UInt32(g) << 8 | UInt32(b)
             histogram[key, default: 0] += 1
             samples.append((r, g, b))
@@ -390,34 +398,6 @@ private func contrastingPixelCount(
         if diff > Int(channelThreshold) { count += 1 }
     }
     return count
-}
-
-private func rgbByteOffsets(for cgImage: CGImage) throws -> (r: Int, g: Int, b: Int) {
-    let alpha = cgImage.alphaInfo
-    let byteOrder = cgImage.bitmapInfo.rawValue & CGBitmapInfo.byteOrderMask.rawValue
-    let little = CGBitmapInfo.byteOrder32Little.rawValue
-    let big = CGBitmapInfo.byteOrder32Big.rawValue
-
-    switch (byteOrder, alpha) {
-    case (little, .premultipliedFirst), (little, .first), (little, .noneSkipFirst):
-        return (r: 2, g: 1, b: 0)
-    case (little, .premultipliedLast), (little, .last), (little, .noneSkipLast):
-        return (r: 0, g: 1, b: 2)
-    case (big, .premultipliedFirst), (big, .first), (big, .noneSkipFirst):
-        return (r: 1, g: 2, b: 3)
-    case (big, .premultipliedLast), (big, .last), (big, .noneSkipLast):
-        return (r: 3, g: 2, b: 1)
-    case (0, .premultipliedFirst), (0, .first), (0, .noneSkipFirst):
-        return (r: 2, g: 1, b: 0)
-    case (0, .premultipliedLast), (0, .last), (0, .noneSkipLast):
-        return (r: 0, g: 1, b: 2)
-    default:
-        try #require(
-            false,
-            "contrastingPixelCount: unsupported 32-bit layout alphaInfo=\(alpha.rawValue) bitmapInfo=\(cgImage.bitmapInfo.rawValue)"
-        )
-        return (r: 0, g: 1, b: 2)
-    }
 }
 
 private extension CGRect {
