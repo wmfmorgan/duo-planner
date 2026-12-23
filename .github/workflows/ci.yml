@@ -30,12 +30,13 @@ jobs:
           set -euo pipefail
           echo "DEVELOPER_DIR=$DEVELOPER_DIR"
           xcodebuild -version | tee /tmp/xcode-version.txt
-          if ! grep -qE '^Xcode 27\.1' /tmp/xcode-version.txt; then
+          grep -qx 'Xcode 27\.1' /tmp/xcode-version.txt || {
             echo "ERROR: Expected Xcode 27.1 at $DEVELOPER_DIR"
             ls -la /Applications/Xcode*.app 2>/dev/null || true
             exit 1
-          fi
-          echo "iOS Simulator SDK version: $(xcrun --show-sdk-version --sdk iphonesimulator)"
+          }
+          ios_sim_sdk="$(xcrun --show-sdk-version --sdk iphonesimulator)"
+          echo "iOS Simulator SDK version: $ios_sim_sdk"
       - name: make ci
         run: make ci
       - name: Build and test DuoPlannerApp
@@ -45,56 +46,36 @@ jobs:
           SCHEME="DuoPlannerApp"
           SIMULATOR_NAME="iPhone Duo"
 
-          pick_iphone_duo_dest() {
-            local udid
-            udid="$(
-              xcrun simctl list devices available -j 2>/dev/null | python3 -c "$(printf '%s\n' \
-                'import json, sys' \
-                'target = sys.argv[1]' \
-                'try:' \
-                '    data = json.load(sys.stdin)' \
-                'except json.JSONDecodeError:' \
-                '    sys.exit(1)' \
-                'runtimes = sorted(' \
-                '    data.get("devices", {}).items(),' \
-                '    key=lambda kv: (0 if "27.1" in kv[0] else 1, kv[0]),' \
-                ')' \
-                'for _runtime, devices in runtimes:' \
-                '    for d in devices:' \
-                '        if d.get("isAvailable") and d.get("name") == target:' \
-                '            print(d["udid"])' \
-                '            sys.exit(0)' \
-                'sys.exit(1)' \
-              )" "$SIMULATOR_NAME" || true
-            )"
-            if [ -n "$udid" ]; then
-              echo "platform=iOS Simulator,id=$udid"
-              return 0
-            fi
-            return 1
+          pick_iphone_duo_udid() {
+            xcrun simctl list devices available -j | jq -r --arg name "$SIMULATOR_NAME" \
+              '.devices | to_entries[] | select(.key | endswith("iOS-27-1")) | .value[] | select(.name == $name) | .udid' \
+              | head -1
           }
 
-          DEST=""
+          SIM_UDID=""
           for attempt in 1 2 3 4 5; do
-            DEST="$(pick_iphone_duo_dest || true)"
-            if [ -n "$DEST" ]; then
+            SIM_UDID="$(pick_iphone_duo_udid || true)"
+            if [ -n "$SIM_UDID" ]; then
               break
             fi
             if [ "$attempt" -lt 5 ]; then
-              echo "$SIMULATOR_NAME not ready (attempt $attempt/5), retrying in 3s..."
+              echo "$SIMULATOR_NAME on iOS-27-1 not ready (attempt $attempt/5), retrying in 3s..."
               sleep 3
             fi
           done
-          if [ -z "$DEST" ]; then
-            echo "ERROR: No available simulator named '$SIMULATOR_NAME'"
+          if [ -z "$SIM_UDID" ]; then
+            echo "ERROR: No available '$SIMULATOR_NAME' on iOS-27-1 runtime"
             xcrun simctl list devices available || true
             exit 1
           fi
-          SIM_UDID="${DEST#*id=}"
+          SIM_RUNTIME="$(xcrun simctl list devices available -j | jq -r --arg name "$SIMULATOR_NAME" \
+            '.devices | to_entries[] | select(.key | endswith("iOS-27-1")) | select(.value[] | .name == $name) | .key' | head -1)"
+          echo "Chosen simulator: $SIMULATOR_NAME udid=$SIM_UDID runtime=$SIM_RUNTIME"
           echo "SIM_UDID=$SIM_UDID" >> "$GITHUB_ENV"
           DERIVED_DATA="$RUNNER_TEMP/DerivedData"
           echo "DERIVED_DATA_PATH=$DERIVED_DATA" >> "$GITHUB_ENV"
-          echo "Using destination $DEST ($SIMULATOR_NAME)"
+          DEST="platform=iOS Simulator,id=$SIM_UDID"
+          echo "Using destination $DEST"
           xcodebuild \
             -project "$PROJECT" \
             -scheme "$SCHEME" \
@@ -105,34 +86,32 @@ jobs:
             build test
       - name: Launch on iPhone Duo and capture screenshot (best effort)
         continue-on-error: true
-        if: success()
+        timeout-minutes: 5
         run: |
-          set +e
           warn() { echo "::warning::$1"; }
-          DEVICE="${SIM_UDID:-booted}"
           OUT_DIR="$RUNNER_TEMP/duo-screenshots"
+          APP_PATH="$DERIVED_DATA_PATH/Build/Products/Debug-iphonesimulator/DuoPlannerApp.app"
           mkdir -p "$OUT_DIR"
 
+          xcrun simctl boot "$SIM_UDID" >/dev/null 2>&1 || true
+          xcrun simctl bootstatus "$SIM_UDID" -b
+
           echo "=== simctl io enumerate ==="
-          enumerate="$(xcrun simctl io "$DEVICE" enumerate 2>&1)" || warn "simctl io enumerate failed: $enumerate"
-          [ -n "$enumerate" ] && printf '%s\n' "$enumerate"
+          enumerate="$(xcrun simctl io "$SIM_UDID" enumerate)"
+          printf '%s\n' "$enumerate"
 
-          APP_PATH="$(find "${DERIVED_DATA_PATH:-$RUNNER_TEMP/DerivedData}" -type d -name 'DuoPlannerApp.app' ! -path '*Test*' 2>/dev/null | head -1)"
-          if [ -z "$APP_PATH" ]; then
-            warn "DuoPlannerApp.app not found under DerivedData"
-            exit 0
+          if [ ! -d "$APP_PATH" ]; then
+            warn "App not found at $APP_PATH"
+            exit 1
           fi
-
-          xcrun simctl boot "$DEVICE" >/dev/null 2>&1
-          xcrun simctl bootstatus "$DEVICE" -b >/dev/null 2>&1
-          xcrun simctl install "$DEVICE" "$APP_PATH" || { warn "simctl install failed"; exit 0; }
-          xcrun simctl launch "$DEVICE" com.wmfmorgan.DuoPlannerApp || { warn "simctl launch failed"; exit 0; }
+          xcrun simctl install "$SIM_UDID" "$APP_PATH" || warn "simctl install failed"
+          xcrun simctl launch "$SIM_UDID" com.wmfmorgan.DuoPlannerApp || warn "simctl launch failed"
           sleep 5
 
           captured=0
           for disp in $(printf '%s\n' "$enumerate" | awk '/Screen ID:/{id=$3} /Screen Type: Integrated/{print id}'); do
             file="$OUT_DIR/display-${disp}.png"
-            if xcrun simctl io "$DEVICE" screenshot --type=png --display="$disp" "$file" 2>/dev/null; then
+            if xcrun simctl io "$SIM_UDID" screenshot --type=png --display="$disp" "$file"; then
               echo "Screenshot saved: $file (--display=$disp)"
               captured=1
             else
@@ -142,14 +121,15 @@ jobs:
           if [ "$captured" -eq 0 ]; then
             warn "No per-display screenshots; trying implicit capture (may be wrong panel on Duo)"
             file="$OUT_DIR/implicit.png"
-            xcrun simctl io "$DEVICE" screenshot --type=png "$file" 2>/dev/null \
-              && echo "Screenshot saved: $file (implicit)" \
-              || warn "implicit simctl screenshot failed"
+            if xcrun simctl io "$SIM_UDID" screenshot --type=png "$file"; then
+              echo "Screenshot saved: $file (implicit)"
+            else
+              warn "implicit simctl screenshot failed"
+            fi
           fi
-          exit 0
       - name: Upload iPhone Duo screenshots
         continue-on-error: true
-        if: success()
+        timeout-minutes: 5
         uses: actions/upload-artifact@v4
         with:
           name: iphone-duo-app-screenshot
