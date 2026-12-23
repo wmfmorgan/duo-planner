@@ -2,7 +2,6 @@ import SwiftUI
 
 struct TwoPageSpreadShell<Left: View, Right: View, Header: View>: View {
     @Environment(\.displayPosture) private var posture
-    private let hasHeader: Bool
     @ViewBuilder var header: () -> Header
     @ViewBuilder var left: () -> Left
     @ViewBuilder var right: () -> Right
@@ -11,7 +10,6 @@ struct TwoPageSpreadShell<Left: View, Right: View, Header: View>: View {
         @ViewBuilder left: @escaping () -> Left,
         @ViewBuilder right: @escaping () -> Right
     ) where Header == EmptyView {
-        hasHeader = false
         header = { EmptyView() }
         self.left = left
         self.right = right
@@ -22,7 +20,6 @@ struct TwoPageSpreadShell<Left: View, Right: View, Header: View>: View {
         @ViewBuilder left: @escaping () -> Left,
         @ViewBuilder right: @escaping () -> Right
     ) {
-        hasHeader = true
         self.header = header
         self.left = left
         self.right = right
@@ -31,33 +28,22 @@ struct TwoPageSpreadShell<Left: View, Right: View, Header: View>: View {
     var body: some View {
         switch posture {
         case .folded:
-            if hasHeader {
-                VStack(spacing: 0) {
-                    header()
-                    foldedPages
-                }
-            } else {
+            VStack(spacing: 0) {
+                header()
                 foldedPages
             }
         case .unfolded(let layout):
-            if hasHeader {
-                SpreadPaneLayout(layout: layout, insetForHeader: true) {
-                    pane(left())
-                        .accessibilityIdentifier("spread-first")
-                    SpreadGutter(axis: layout.axis, ignoresTopSafeArea: false)
-                    pane(right())
-                        .accessibilityIdentifier("spread-second")
-                    header()
-                        .clipped()
-                }
-            } else {
-                SpreadPaneLayout(layout: layout, insetForHeader: false) {
-                    pane(left())
-                        .accessibilityIdentifier("spread-first")
-                    SpreadGutter(axis: layout.axis, ignoresTopSafeArea: true)
-                    pane(right())
-                        .accessibilityIdentifier("spread-second")
-                }
+            SpreadPaneLayout(layout: layout) {
+                header()
+                    .clipped()
+                pane(left())
+                    .accessibilityIdentifier("spread-first")
+                SpreadGutter(
+                    axis: layout.axis,
+                    ignoresTopSafeArea: Header.self == EmptyView.self
+                )
+                pane(right())
+                    .accessibilityIdentifier("spread-second")
             }
         }
     }
@@ -80,39 +66,36 @@ struct TwoPageSpreadShell<Left: View, Right: View, Header: View>: View {
 
 private struct SpreadPaneLayout: Layout {
     var layout: SpreadLayout
-    var insetForHeader: Bool
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         proposal.replacingUnspecifiedDimensions()
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        if !insetForHeader {
-            guard subviews.count == 3 else { return }
-            place(subviews[0], rect: layout.first, in: bounds)
-            place(subviews[1], rect: layout.gutter, in: bounds)
-            place(subviews[2], rect: layout.second, in: bounds)
-            return
+        let hasHeader = subviews.count == 4
+        guard hasHeader || subviews.count == 3 else { return }
+        let firstIndex = hasHeader ? 1 : 0
+        var placed = layout
+        if hasHeader {
+            let headerHeight = subviews[0].sizeThatFits(
+                ProposedViewSize(width: layout.first.width, height: nil)
+            ).height
+            placed = layout.insetBelowHeader(headerHeight)
+            let clippedHeaderHeight = min(max(headerHeight, 0), layout.first.height)
+            place(
+                subviews[0],
+                rect: CGRect(
+                    x: layout.first.minX,
+                    y: layout.first.minY,
+                    width: layout.first.width,
+                    height: clippedHeaderHeight
+                ),
+                in: bounds
+            )
         }
-        guard subviews.count == 4 else { return }
-        let headerHeight = subviews[3].sizeThatFits(
-            ProposedViewSize(width: layout.first.width, height: nil)
-        ).height
-        let placed = layout.insetBelowHeader(headerHeight)
-        place(subviews[0], rect: placed.first, in: bounds)
-        place(subviews[1], rect: placed.gutter, in: bounds)
-        place(subviews[2], rect: placed.second, in: bounds)
-        let clippedHeaderHeight = min(max(headerHeight, 0), layout.first.height)
-        place(
-            subviews[3],
-            rect: CGRect(
-                x: layout.first.minX,
-                y: layout.first.minY,
-                width: layout.first.width,
-                height: clippedHeaderHeight
-            ),
-            in: bounds
-        )
+        place(subviews[firstIndex], rect: placed.first, in: bounds)
+        place(subviews[firstIndex + 1], rect: placed.gutter, in: bounds)
+        place(subviews[firstIndex + 2], rect: placed.second, in: bounds)
     }
 
     private func place(_ subview: LayoutSubview, rect: CGRect, in bounds: CGRect) {

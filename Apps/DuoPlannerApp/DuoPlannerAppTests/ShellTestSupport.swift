@@ -11,14 +11,11 @@ final class HostedShell {
     let scene: UIWindowScene
     let window: UIWindow
     private let container: ModelContainer
-    private let host: UIHostingController<AnyView>
 
     init(
         size: CGSize? = nil,
         horizontalSizeClass: UIUserInterfaceSizeClass? = nil,
-        postureOverride: DisplayPostureOverride = .automatic,
-        layoutDirection: LayoutDirection = .leftToRight,
-        dynamicTypeSize: DynamicTypeSize = .large
+        postureOverride: DisplayPostureOverride = .automatic
     ) throws {
         let day = try #require(PeriodKey(rawValue: "2026-04-15"))
         router = PlannerRouter(activeSpread: day)
@@ -27,22 +24,13 @@ final class HostedShell {
         container = try ModelContainer(for: schema, migrationPlan: DuoPlannerMigrationPlan.self, configurations: config)
         scene = try activeScene()
         window = UIWindow(windowScene: scene)
-        host = UIHostingController(
-            rootView: AnyView(
-                RootShellView(router: router, postureOverride: postureOverride)
-                    .modelContainer(container)
-                    .environment(\.layoutDirection, layoutDirection)
-                    .environment(\.dynamicTypeSize, dynamicTypeSize)
-            )
+        window.rootViewController = UIHostingController(
+            rootView: RootShellView(router: router, postureOverride: postureOverride).modelContainer(container)
         )
-        if size != nil {
-            host.safeAreaRegions = []
-        }
-        window.rootViewController = host
         window.frame = size.map { CGRect(origin: .zero, size: $0) } ?? scene.coordinateSpace.bounds
         if let horizontalSizeClass {
             window.traitOverrides.horizontalSizeClass = horizontalSizeClass
-            host.traitOverrides.horizontalSizeClass = horizontalSizeClass
+            window.rootViewController?.traitOverrides.horizontalSizeClass = horizontalSizeClass
         }
         window.makeKeyAndVisible()
         window.layoutIfNeeded()
@@ -386,51 +374,5 @@ func orientationName(_ orientation: UIInterfaceOrientation) -> String {
     case .landscapeLeft: "landscapeLeft"
     case .landscapeRight: "landscapeRight"
     default: "unknown"
-    }
-}
-
-let canvasRGB: (UInt8, UInt8, UInt8) = (247, 245, 240)
-let canvasPixelTolerance: UInt8 = 3
-
-func pixelRGB(in image: UIImage, at point: CGPoint) throws -> (UInt8, UInt8, UInt8) {
-    let bitmap = try DecodedWindowBitmap(image: image, contextLabel: "pixelRGB")
-    let x = min(bitmap.width - 1, max(0, Int((point.x * bitmap.scale).rounded())))
-    let y = min(bitmap.height - 1, max(0, Int((point.y * bitmap.scale).rounded())))
-    return try bitmap.withPixelBuffer { ptr, bytesPerRow in
-        let offset = y * bytesPerRow + x * 4
-        return (ptr[offset], ptr[offset + 1], ptr[offset + 2])
-    }
-}
-
-func rgbMatches(
-    _ rgb: (UInt8, UInt8, UInt8),
-    _ target: (UInt8, UInt8, UInt8),
-    tolerance: UInt8
-) -> Bool {
-    abs(Int(rgb.0) - Int(target.0)) <= Int(tolerance)
-        && abs(Int(rgb.1) - Int(target.1)) <= Int(tolerance)
-        && abs(Int(rgb.2) - Int(target.2)) <= Int(tolerance)
-}
-
-func findSideBySideGutterTop(
-    in image: UIImage,
-    gutterX: CGFloat,
-    searchRect: CGRect
-) throws -> CGFloat? {
-    let bitmap = try DecodedWindowBitmap(image: image, contextLabel: "findSideBySideGutterTop")
-    let scale = bitmap.scale
-    let x = min(bitmap.width - 1, max(0, Int((gutterX * scale).rounded())))
-    let yStart = min(bitmap.height, max(0, Int(ceil(searchRect.minY * scale))))
-    let yEnd = min(bitmap.height, max(yStart, Int(floor(searchRect.maxY * scale))))
-    return try bitmap.withPixelBuffer { ptr, bytesPerRow in
-        for y in yStart..<yEnd {
-            let offset = y * bytesPerRow + x * 4
-            let rgb = (ptr[offset], ptr[offset + 1], ptr[offset + 2])
-            if rgbMatches(rgb, gutterFillRGB, tolerance: gutterPixelTolerance)
-                || rgbMatches(rgb, gutterCreaseRGB, tolerance: gutterPixelTolerance) {
-                return CGFloat(y) / scale
-            }
-        }
-        return nil
     }
 }

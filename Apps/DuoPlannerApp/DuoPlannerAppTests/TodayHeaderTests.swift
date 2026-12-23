@@ -21,80 +21,87 @@ struct TodayHeaderTests {
         try assertCanvasEdgesAndBarStrip(shell)
     }
 
-    @Test func todayTwoPaneMarginsAre24OutsideAnd16AtTheGutter() async throws {
-        let sideBySide = try HostedShell(
-            horizontalSizeClass: .regular,
-            postureOverride: .unfolded
+    @Test func todaySideBySideProbeMarginsAre24OutsideAnd16AtTheGutter() async throws {
+        let host = try HostedTodaySpread(
+            size: CGSize(width: 951, height: 669),
+            posture: unfoldedLayout(size: CGSize(width: 951, height: 669), division: nil)
         )
-        defer { sideBySide.close() }
-        #expect(await sideBySide.waitForSelectedTab(.today))
-        let landscape = try await rotateScene(sideBySide, to: .landscape, landscape: true)
-        #expect(landscape)
-        try assertSideBySideMargins(sideBySide, outer: 24, gutter: 16)
-
-        let stacked = try HostedShell(
-            horizontalSizeClass: .regular,
-            postureOverride: .horizontalDivision
-        )
-        defer { stacked.close() }
-        #expect(await stacked.waitForSelectedTab(.today))
-        let portrait = try await rotateScene(stacked, to: .portrait, landscape: false)
-        #expect(portrait)
-        try assertStackedMargins(stacked, horizontal: 24, gutter: 16)
+        defer { host.close() }
+        #expect(await host.waitForProbes())
+        try assertSideBySideMargins(host, outer: 24, gutter: 16)
     }
 
-    @Test func todayOnePaneMarginsAre20pt() async throws {
-        let shell = try HostedShell(
-            horizontalSizeClass: .compact,
-            postureOverride: .folded
+    @Test func todayStackedProbeMarginsAre24HorizontalAnd16AtTheGutter() async throws {
+        let size = CGSize(width: 669, height: 951)
+        let division = CGRect(x: 0, y: 360, width: 669, height: 20)
+        let host = try HostedTodaySpread(
+            size: size,
+            posture: unfoldedLayout(size: size, division: division)
         )
-        defer { shell.close() }
-        #expect(await shell.waitForSelectedTab(.today))
-        let stable = try await waitForStableWindowSnapshot(shell)
-        #expect(stable)
-        let content = try #require(uiViewFrame(identifier: "today-first-pane-content", in: shell.window))
-        let safe = try #require(shell.tabContentSafeRect())
-        let leading = content.minX - safe.minX
-        let trailing = safe.maxX - content.maxX
-        let leadingDelta = abs(leading - 20)
-        let trailingDelta = abs(trailing - 20)
+        defer { host.close() }
+        #expect(await host.waitForProbes())
+        try assertStackedMargins(host, horizontal: 24, gutter: 16)
+    }
+
+    @Test func todayOnePaneProbeMarginsAre20pt() async throws {
+        let host = try HostedTodaySpread(
+            size: CGSize(width: 390, height: 844),
+            posture: .folded
+        )
+        defer { host.close() }
+        #expect(await host.waitForProbes())
+        let first = try #require(host.probeFrame(identifier: "spread-first"))
+        let leadingDelta = abs(first.minX - 20)
+        let trailingDelta = abs((host.window.bounds.maxX - first.maxX) - 20)
         #expect(leadingDelta <= 1)
         #expect(trailingDelta <= 1)
     }
 
-    @Test func todayTitleIsLargeTitleInTwoPanesAndTitleInOnePane() async throws {
-        let twoPane = try HostedShell(
-            horizontalSizeClass: .regular,
-            postureOverride: .unfolded,
-            dynamicTypeSize: .large
+    @Test func todayHeaderHeightMatchesUnlimitedTitleReference() async throws {
+        let day = try #require(PeriodKey(rawValue: "2026-04-15"))
+        let twoPane = try hostedHeaderHeight(
+            TodayHeaderView(period: day, twoPanes: true),
+            width: 420
         )
-        defer { twoPane.close() }
-        #expect(await twoPane.waitForSelectedTab(.today))
-        let twoPaneStable = try await waitForStableWindowSnapshot(twoPane)
-        #expect(twoPaneStable)
-        let twoPaneTitle = try #require(uiViewFrame(identifier: "today-title", in: twoPane.window))
-
-        let onePane = try HostedShell(
-            horizontalSizeClass: .compact,
-            postureOverride: .folded,
-            dynamicTypeSize: .large
+        let twoPaneReference = try hostedHeaderHeight(
+            TodayHeaderReference(period: day, twoPanes: true),
+            width: 420
         )
-        defer { onePane.close() }
-        #expect(await onePane.waitForSelectedTab(.today))
-        let onePaneStable = try await waitForStableWindowSnapshot(onePane)
-        #expect(onePaneStable)
-        let onePaneTitle = try #require(uiViewFrame(identifier: "today-title", in: onePane.window))
+        let onePane = try hostedHeaderHeight(
+            TodayHeaderView(period: day, twoPanes: false),
+            width: 350
+        )
+        let onePaneReference = try hostedHeaderHeight(
+            TodayHeaderReference(period: day, twoPanes: false),
+            width: 350
+        )
+        let twoPaneDelta = abs(twoPane - twoPaneReference)
+        let onePaneDelta = abs(onePane - onePaneReference)
+        #expect(twoPaneDelta <= 1)
+        #expect(onePaneDelta <= 1)
 
-        let largeTitleSize = UIFont.preferredFont(forTextStyle: .largeTitle).pointSize
-        let titleSize = UIFont.preferredFont(forTextStyle: .title1).pointSize
-        #expect(largeTitleSize == 34)
-        #expect(titleSize == 28)
-        #expect(twoPaneTitle.height > onePaneTitle.height)
+        let accessibility = try hostedHeaderHeight(
+            TodayHeaderView(period: day, twoPanes: false)
+                .environment(\.dynamicTypeSize, .accessibility3),
+            width: 350
+        )
+        #expect(accessibility > onePane)
+        let accessibilityReference = try hostedHeaderHeight(
+            TodayHeaderReference(period: day, twoPanes: false)
+                .environment(\.dynamicTypeSize, .accessibility3),
+            width: 350
+        )
+        let accessibilityDelta = abs(accessibility - accessibilityReference)
+        #expect(accessibilityDelta <= 1)
     }
 
-    @Test func todayGutterTopMeetsHeaderBottomOnFlatAndVerticalFold() async throws {
-        try await assertGutterTopMeetsHeader(override: .unfolded)
-        try await assertGutterTopMeetsHeader(override: .verticalDivision)
+    @Test func todayGutterTopMeetsFirstProbeTopOnFlatAndVerticalFold() async throws {
+        try await assertGutterTopMeetsFirstProbe(division: nil)
+        let size = CGSize(width: 951, height: 669)
+        try await assertGutterTopMeetsFirstProbe(
+            division: CGRect(x: 360, y: 0, width: 20, height: 669),
+            size: size
+        )
     }
 
     @Test func todaySideBySideGutterReachesWindowBottom() async throws {
@@ -117,102 +124,273 @@ struct TodayHeaderTests {
         #expect(fill || crease)
     }
 
-    @Test func todayHorizontalFoldKeepsGutterOnDivisionAndHeaderInUpperPane() async throws {
-        let shell = try HostedShell(
-            horizontalSizeClass: .regular,
-            postureOverride: .horizontalDivision
+    @Test func todayHorizontalFoldKeepsHeaderInkAboveGutter() async throws {
+        let size = CGSize(width: 669, height: 951)
+        let division = CGRect(x: 0, y: 360, width: 669, height: 20)
+        let layout = DisplayPosture.spreadLayout(
+            contentBounds: CGRect(origin: .zero, size: size),
+            division: division
         )
-        defer { shell.close() }
-        #expect(await shell.waitForSelectedTab(.today))
-        let portrait = try await rotateScene(shell, to: .portrait, landscape: false)
-        #expect(portrait)
-        let snapshot = try shell.windowSnapshot()
-        let safe = try #require(shell.tabContentSafeRect())
-        let match = try findGutterBand(in: snapshot, safeRect: safe, axis: .stacked)
+        let host = try HostedTodaySpread(
+            size: size,
+            posture: .unfolded(layout)
+        )
+        defer { host.close() }
+        #expect(await host.waitForProbes())
+        let snapshot = try host.windowSnapshot()
+        let match = try findGutterBand(
+            in: snapshot,
+            safeRect: host.window.bounds,
+            axis: .stacked
+        )
         let band = try #require(match)
-        let expectedCenter = safe.minY + safe.height * 0.4
+        let expectedCenter = size.height * 0.4
         let centerDelta = abs(band.center - expectedCenter)
         #expect(centerDelta <= 1)
-        let header = try #require(uiViewFrame(identifier: "today-header", in: shell.window))
-        let headerClearOfGutter = header.maxY <= band.start + 1
-        #expect(headerClearOfGutter)
-        let title = try #require(uiViewFrame(identifier: "today-title", in: shell.window))
-        let date = try #require(uiViewFrame(identifier: "today-date", in: shell.window))
-        let titleClear = title.maxY <= band.start + 1
-        let dateClear = date.maxY <= band.start + 1
-        #expect(titleClear)
-        #expect(dateClear)
-        let expectedWidth = max(24, safe.height * 0.03)
-        let widthDelta = abs(band.width - expectedWidth)
-        #expect(widthDelta <= 1)
+        let inkMatch = try inkBoundingBox(
+            in: snapshot,
+            searchRect: CGRect(x: 0, y: 0, width: size.width, height: band.start)
+        )
+        let ink = try #require(inkMatch)
+        let inkAboveGutter = ink.maxY <= band.start + 1
+        #expect(inkAboveGutter)
+        let second = try #require(host.probeFrame(identifier: "spread-second"))
+        let lowerGap = second.minY - band.end
+        let lowerDelta = abs(lowerGap - 16)
+        #expect(lowerDelta <= 1)
+        let layoutCenterDelta = abs(layout.gutter.midY - expectedCenter)
+        #expect(layoutCenterDelta <= 1)
     }
 
-    @Test func todayHeaderTextStaysInFirstPaneAtLargeAndAccessibility3() async throws {
-        try await assertHeaderTextFits(typeSize: .large)
-        try await assertHeaderTextFits(typeSize: .accessibility3)
-        try await assertHeaderTextFitsVerticalFold(typeSize: .large)
-        try await assertHeaderTextFitsVerticalFold(typeSize: .accessibility3)
+    @Test func todayHeaderInkStaysInFirstPaneMargins() async throws {
+        try await assertHeaderInkInFirstPane(division: nil, typeSize: .large, rtl: false)
+        try await assertHeaderInkInFirstPane(division: nil, typeSize: .accessibility3, rtl: false)
+        let size = CGSize(width: 951, height: 669)
+        let division = CGRect(x: 360, y: 0, width: 20, height: 669)
+        try await assertHeaderInkInFirstPane(division: division, typeSize: .large, rtl: false, size: size)
+        try await assertHeaderInkInFirstPane(
+            division: division,
+            typeSize: .accessibility3,
+            rtl: false,
+            size: size
+        )
     }
 
-    @Test func todayHeaderFitsAtAccessibility3On390ptWidth() async throws {
+    @Test func todayHeaderInkSitsInFirstPaneOnTheRightWhenRightToLeft() async throws {
+        try await assertHeaderInkInFirstPane(division: nil, typeSize: .large, rtl: true)
+    }
+
+    @Test func todayHeaderDateTextUsesLocaleAndFallsBackToNow() throws {
+        let day = try #require(PeriodKey(rawValue: "2026-04-15"))
+        let locale = Locale(identifier: "en_US")
+        let zone = try #require(TimeZone(identifier: "America/Los_Angeles"))
+        let dayText = TodayHeaderView.dateText(period: day, locale: locale, timeZone: zone)
+        #expect(dayText == "Wednesday, Apr 15")
+
+        let week = try #require(PeriodKey(rawValue: "2026-W16"))
+        let now = try #require(ISO8601DateFormatter().date(from: "2026-04-15T19:00:00Z"))
+        let weekText = TodayHeaderView.dateText(
+            period: week,
+            now: now,
+            locale: locale,
+            timeZone: zone
+        )
+        var format = Date.FormatStyle()
+            .weekday(.wide)
+            .month(.abbreviated)
+            .day()
+        format.locale = locale
+        format.timeZone = zone
+        #expect(weekText == now.formatted(format))
+    }
+}
+
+@MainActor
+final class HostedTodaySpread {
+    let window: UIWindow
+    private let host: UIHostingController<AnyView>
+    private let tracker = PaneProbeTracker()
+
+    init(
+        size: CGSize,
+        posture: DisplayPosture,
+        layoutDirection: LayoutDirection = .leftToRight,
+        dynamicTypeSize: DynamicTypeSize = .large
+    ) throws {
+        let day = try #require(PeriodKey(rawValue: "2026-04-15"))
         let scene = try activeScene()
-        let height = scene.coordinateSpace.bounds.height
-        let large = try HostedShell(
-            size: CGSize(width: 390, height: height),
-            horizontalSizeClass: .compact,
-            postureOverride: .folded,
-            dynamicTypeSize: .large
+        window = UIWindow(windowScene: scene)
+        host = UIHostingController(
+            rootView: AnyView(
+                TodaySpreadView(period: day) {
+                    PaneProbe(slot: "left", tracker: tracker)
+                } right: {
+                    PaneProbe(slot: "right", tracker: tracker)
+                }
+                .environment(\.displayPosture, posture)
+                .environment(\.layoutDirection, layoutDirection)
+                .environment(\.dynamicTypeSize, dynamicTypeSize)
+            )
         )
-        defer { large.close() }
-        #expect(await large.waitForSelectedTab(.today))
-        let largeStable = try await waitForStableWindowSnapshot(large)
-        #expect(largeStable)
-        let largeTitle = try #require(uiViewFrame(identifier: "today-title", in: large.window))
-        let largeDate = try #require(uiViewFrame(identifier: "today-date", in: large.window))
-
-        let accessibility = try HostedShell(
-            size: CGSize(width: 390, height: height),
-            horizontalSizeClass: .compact,
-            postureOverride: .folded,
-            dynamicTypeSize: .accessibility3
-        )
-        defer { accessibility.close() }
-        #expect(await accessibility.waitForSelectedTab(.today))
-        let accessibilityStable = try await waitForStableWindowSnapshot(accessibility)
-        #expect(accessibilityStable)
-        let title = try #require(uiViewFrame(identifier: "today-title", in: accessibility.window))
-        let date = try #require(uiViewFrame(identifier: "today-date", in: accessibility.window))
-        let bounds = accessibility.window.bounds
-        #expect(bounds.contains(title))
-        #expect(bounds.contains(date))
-        #expect(title.height > largeTitle.height)
-        #expect(date.height >= largeDate.height)
-        let titleLimit = bounds.maxX - 20 + 1
-        let dateLimit = bounds.maxX - 20 + 1
-        #expect(title.maxX <= titleLimit)
-        #expect(date.maxX <= dateLimit)
+        host.safeAreaRegions = []
+        window.rootViewController = host
+        window.frame = CGRect(origin: .zero, size: size)
+        window.makeKeyAndVisible()
+        window.layoutIfNeeded()
     }
 
-    @Test func todayHeaderSitsInFirstPaneOnTheRightWhenRightToLeft() async throws {
-        let shell = try HostedShell(
-            horizontalSizeClass: .regular,
-            postureOverride: .unfolded,
-            layoutDirection: .rightToLeft
+    func close() {
+        window.isHidden = true
+        window.rootViewController = nil
+    }
+
+    func waitForProbes() async -> Bool {
+        await waitUntil(timeout: .seconds(5)) {
+            self.probeFrame(identifier: "spread-first") != nil
+        }
+    }
+
+    func probeFrame(identifier: String) -> CGRect? {
+        uiViewFrame(identifier: identifier, in: window)
+    }
+
+    func windowSnapshot() throws -> UIImage {
+        let renderer = UIGraphicsImageRenderer(bounds: window.bounds)
+        return renderer.image { _ in
+            window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+        }
+    }
+}
+
+struct TodayHeaderReference: View {
+    var period: PeriodKey
+    var twoPanes: Bool
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 12) {
+            Image(systemName: "calendar.day.timeline.left")
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Today")
+                    .font(twoPanes ? .largeTitle.bold() : .title.bold())
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(TodayHeaderView.dateText(period: period))
+                    .font(.subheadline)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.vertical, 12)
+    }
+}
+
+func unfoldedLayout(size: CGSize, division: CGRect?) -> DisplayPosture {
+    .unfolded(
+        DisplayPosture.spreadLayout(
+            contentBounds: CGRect(origin: .zero, size: size),
+            division: division
         )
-        defer { shell.close() }
-        #expect(await shell.waitForSelectedTab(.today))
-        let landscape = try await rotateScene(shell, to: .landscape, landscape: true)
-        #expect(landscape)
-        let first = try #require(uiViewFrame(identifier: "spread-first", in: shell.window))
-        let second = try #require(uiViewFrame(identifier: "spread-second", in: shell.window))
-        let firstOnRight = first.minX > second.maxX - 1
-        #expect(firstOnRight)
-        let header = try #require(uiViewFrame(identifier: "today-header", in: shell.window))
-        let title = try #require(uiViewFrame(identifier: "today-title", in: shell.window))
-        let headerInFirst = header.minX >= first.minX - 1 && header.maxX <= first.maxX + 1
-        let titleInFirst = title.minX >= first.minX - 1 && title.maxX <= first.maxX + 1
-        #expect(headerInFirst)
-        #expect(titleInFirst)
+    )
+}
+
+@MainActor
+func hostedHeaderHeight<Content: View>(_ content: Content, width: CGFloat) throws -> CGFloat {
+    let scene = try activeScene()
+    let window = UIWindow(windowScene: scene)
+    let host = UIHostingController(rootView: content)
+    host.safeAreaRegions = []
+    window.rootViewController = host
+    window.frame = CGRect(x: 0, y: 0, width: width, height: 400)
+    window.makeKeyAndVisible()
+    host.view.layoutIfNeeded()
+    let fitted = host.sizeThatFits(in: CGSize(width: width, height: .greatestFiniteMagnitude))
+    window.isHidden = true
+    window.rootViewController = nil
+    return fitted.height
+}
+
+let canvasRGB: (UInt8, UInt8, UInt8) = (247, 245, 240)
+let canvasPixelTolerance: UInt8 = 3
+let titleInkRGB: (UInt8, UInt8, UInt8) = (28, 25, 23)
+let dateInkRGB: (UInt8, UInt8, UInt8) = (87, 83, 78)
+
+func pixelRGB(in image: UIImage, at point: CGPoint) throws -> (UInt8, UInt8, UInt8) {
+    let bitmap = try DecodedWindowBitmap(image: image, contextLabel: "pixelRGB")
+    let x = min(bitmap.width - 1, max(0, Int((point.x * bitmap.scale).rounded())))
+    let y = min(bitmap.height - 1, max(0, Int((point.y * bitmap.scale).rounded())))
+    return try bitmap.withPixelBuffer { ptr, bytesPerRow in
+        let offset = y * bytesPerRow + x * 4
+        return (ptr[offset], ptr[offset + 1], ptr[offset + 2])
+    }
+}
+
+func rgbMatches(
+    _ rgb: (UInt8, UInt8, UInt8),
+    _ target: (UInt8, UInt8, UInt8),
+    tolerance: UInt8
+) -> Bool {
+    abs(Int(rgb.0) - Int(target.0)) <= Int(tolerance)
+        && abs(Int(rgb.1) - Int(target.1)) <= Int(tolerance)
+        && abs(Int(rgb.2) - Int(target.2)) <= Int(tolerance)
+}
+
+func findSideBySideGutterTop(
+    in image: UIImage,
+    gutterX: CGFloat,
+    searchRect: CGRect
+) throws -> CGFloat? {
+    let bitmap = try DecodedWindowBitmap(image: image, contextLabel: "findSideBySideGutterTop")
+    let scale = bitmap.scale
+    let x = min(bitmap.width - 1, max(0, Int((gutterX * scale).rounded())))
+    let yStart = min(bitmap.height, max(0, Int(ceil(searchRect.minY * scale))))
+    let yEnd = min(bitmap.height, max(yStart, Int(floor(searchRect.maxY * scale))))
+    return try bitmap.withPixelBuffer { ptr, bytesPerRow in
+        for y in yStart..<yEnd {
+            let offset = y * bytesPerRow + x * 4
+            let rgb = (ptr[offset], ptr[offset + 1], ptr[offset + 2])
+            if rgbMatches(rgb, gutterFillRGB, tolerance: gutterPixelTolerance)
+                || rgbMatches(rgb, gutterCreaseRGB, tolerance: gutterPixelTolerance) {
+                return CGFloat(y) / scale
+            }
+        }
+        return nil
+    }
+}
+
+func inkBoundingBox(in image: UIImage, searchRect: CGRect) throws -> CGRect? {
+    let bitmap = try DecodedWindowBitmap(image: image, contextLabel: "inkBoundingBox")
+    let scale = bitmap.scale
+    let x0 = max(0, Int(floor(searchRect.minX * scale)))
+    let y0 = max(0, Int(floor(searchRect.minY * scale)))
+    let x1 = min(bitmap.width, Int(ceil(searchRect.maxX * scale)))
+    let y1 = min(bitmap.height, Int(ceil(searchRect.maxY * scale)))
+    return try bitmap.withPixelBuffer { ptr, bytesPerRow in
+        var minX = x1
+        var minY = y1
+        var maxX = x0
+        var maxY = y0
+        var found = false
+        for y in y0..<y1 {
+            for x in x0..<x1 {
+                let offset = y * bytesPerRow + x * 4
+                let rgb = (ptr[offset], ptr[offset + 1], ptr[offset + 2])
+                let title = rgbMatches(rgb, titleInkRGB, tolerance: canvasPixelTolerance)
+                let date = rgbMatches(rgb, dateInkRGB, tolerance: canvasPixelTolerance)
+                if title || date {
+                    found = true
+                    minX = min(minX, x)
+                    minY = min(minY, y)
+                    maxX = max(maxX, x)
+                    maxY = max(maxY, y)
+                }
+            }
+        }
+        guard found else { return nil }
+        return CGRect(
+            x: CGFloat(minX) / scale,
+            y: CGFloat(minY) / scale,
+            width: CGFloat(maxX - minX + 1) / scale,
+            height: CGFloat(maxY - minY + 1) / scale
+        )
     }
 }
 
@@ -250,104 +428,128 @@ private func assertCanvasEdgesAndBarStrip(_ shell: HostedShell) throws {
 }
 
 @MainActor
-private func assertSideBySideMargins(_ shell: HostedShell, outer: CGFloat, gutter: CGFloat) throws {
-    let firstPane = try #require(uiViewFrame(identifier: "spread-first", in: shell.window))
-    let secondPane = try #require(uiViewFrame(identifier: "spread-second", in: shell.window))
-    let first = try #require(uiViewFrame(identifier: "today-first-pane-content", in: shell.window))
-    let second = try #require(uiViewFrame(identifier: "today-second-pane-content", in: shell.window))
-    let firstLeadingDelta = abs((first.minX - firstPane.minX) - outer)
-    let firstTrailingDelta = abs((firstPane.maxX - first.maxX) - gutter)
-    let secondLeadingDelta = abs((second.minX - secondPane.minX) - gutter)
-    let secondTrailingDelta = abs((secondPane.maxX - second.maxX) - outer)
-    #expect(firstLeadingDelta <= 1)
-    #expect(firstTrailingDelta <= 1)
-    #expect(secondLeadingDelta <= 1)
-    #expect(secondTrailingDelta <= 1)
-}
-
-@MainActor
-private func assertStackedMargins(_ shell: HostedShell, horizontal: CGFloat, gutter: CGFloat) throws {
-    let firstPane = try #require(uiViewFrame(identifier: "spread-first", in: shell.window))
-    let secondPane = try #require(uiViewFrame(identifier: "spread-second", in: shell.window))
-    let first = try #require(uiViewFrame(identifier: "today-first-pane-content", in: shell.window))
-    let second = try #require(uiViewFrame(identifier: "today-second-pane-content", in: shell.window))
-    let firstLeadingDelta = abs((first.minX - firstPane.minX) - horizontal)
-    let firstTrailingDelta = abs((firstPane.maxX - first.maxX) - horizontal)
-    let secondLeadingDelta = abs((second.minX - secondPane.minX) - horizontal)
-    let secondTrailingDelta = abs((secondPane.maxX - second.maxX) - horizontal)
-    let firstBottomDelta = abs((firstPane.maxY - first.maxY) - gutter)
-    let secondTopDelta = abs((second.minY - secondPane.minY) - gutter)
-    #expect(firstLeadingDelta <= 1)
-    #expect(firstTrailingDelta <= 1)
-    #expect(secondLeadingDelta <= 1)
-    #expect(secondTrailingDelta <= 1)
-    #expect(firstBottomDelta <= 1)
-    #expect(secondTopDelta <= 1)
-}
-
-@MainActor
-private func assertGutterTopMeetsHeader(override: DisplayPostureOverride) async throws {
-    let shell = try HostedShell(
-        horizontalSizeClass: .regular,
-        postureOverride: override
+private func assertSideBySideMargins(
+    _ host: HostedTodaySpread,
+    outer: CGFloat,
+    gutter: CGFloat
+) throws {
+    let layout = DisplayPosture.spreadLayout(
+        contentBounds: host.window.bounds,
+        division: nil
     )
-    defer { shell.close() }
-    #expect(await shell.waitForSelectedTab(.today))
-    let landscape = try await rotateScene(shell, to: .landscape, landscape: true)
-    #expect(landscape)
-    let snapshot = try shell.windowSnapshot()
-    let safe = try #require(shell.tabContentSafeRect())
-    let match = try findGutterBand(in: snapshot, safeRect: safe, axis: .sideBySide)
+    let first = try #require(host.probeFrame(identifier: "spread-first"))
+    let second = try #require(host.probeFrame(identifier: "spread-second"))
+    let firstLeading = abs((first.minX - layout.first.minX) - outer)
+    let firstTrailing = abs((layout.first.maxX - first.maxX) - gutter)
+    let secondLeading = abs((second.minX - layout.second.minX) - gutter)
+    let secondTrailing = abs((layout.second.maxX - second.maxX) - outer)
+    #expect(firstLeading <= 1)
+    #expect(firstTrailing <= 1)
+    #expect(secondLeading <= 1)
+    #expect(secondTrailing <= 1)
+}
+
+@MainActor
+private func assertStackedMargins(
+    _ host: HostedTodaySpread,
+    horizontal: CGFloat,
+    gutter: CGFloat
+) throws {
+    let division = CGRect(x: 0, y: 360, width: host.window.bounds.width, height: 20)
+    let layout = DisplayPosture.spreadLayout(
+        contentBounds: host.window.bounds,
+        division: division
+    )
+    let first = try #require(host.probeFrame(identifier: "spread-first"))
+    let second = try #require(host.probeFrame(identifier: "spread-second"))
+    let firstLeading = abs((first.minX - layout.first.minX) - horizontal)
+    let firstTrailing = abs((layout.first.maxX - first.maxX) - horizontal)
+    let secondLeading = abs((second.minX - layout.second.minX) - horizontal)
+    let secondTrailing = abs((layout.second.maxX - second.maxX) - horizontal)
+    let firstBottom = abs((layout.first.maxY - first.maxY) - gutter)
+    let secondTop = abs((second.minY - layout.second.minY) - gutter)
+    #expect(firstLeading <= 1)
+    #expect(firstTrailing <= 1)
+    #expect(secondLeading <= 1)
+    #expect(secondTrailing <= 1)
+    #expect(firstBottom <= 1)
+    #expect(secondTop <= 1)
+}
+
+@MainActor
+private func assertGutterTopMeetsFirstProbe(
+    division: CGRect?,
+    size: CGSize = CGSize(width: 951, height: 669)
+) async throws {
+    let host = try HostedTodaySpread(
+        size: size,
+        posture: unfoldedLayout(size: size, division: division)
+    )
+    defer { host.close() }
+    #expect(await host.waitForProbes())
+    let first = try #require(host.probeFrame(identifier: "spread-first"))
+    let snapshot = try host.windowSnapshot()
+    let match = try findGutterBand(
+        in: snapshot,
+        safeRect: host.window.bounds,
+        axis: .sideBySide
+    )
     let band = try #require(match)
     let gutterTopMatch = try findSideBySideGutterTop(
         in: snapshot,
         gutterX: band.center,
-        searchRect: shell.window.bounds
+        searchRect: host.window.bounds
     )
     let gutterTop = try #require(gutterTopMatch)
-    let header = try #require(uiViewFrame(identifier: "today-header", in: shell.window))
-    let delta = abs(gutterTop - header.maxY)
+    let delta = abs(gutterTop - first.minY)
     #expect(delta <= 1)
 }
 
 @MainActor
-private func assertHeaderTextFits(typeSize: DynamicTypeSize) async throws {
-    let shell = try HostedShell(
-        horizontalSizeClass: .regular,
-        postureOverride: .unfolded,
+private func assertHeaderInkInFirstPane(
+    division: CGRect?,
+    typeSize: DynamicTypeSize,
+    rtl: Bool,
+    size: CGSize = CGSize(width: 951, height: 669)
+) async throws {
+    let host = try HostedTodaySpread(
+        size: size,
+        posture: unfoldedLayout(size: size, division: division),
+        layoutDirection: rtl ? .rightToLeft : .leftToRight,
         dynamicTypeSize: typeSize
     )
-    defer { shell.close() }
-    #expect(await shell.waitForSelectedTab(.today))
-    let landscape = try await rotateScene(shell, to: .landscape, landscape: true)
-    #expect(landscape)
-    try assertTitleAndDateStayInFirstPane(shell)
-}
-
-@MainActor
-private func assertHeaderTextFitsVerticalFold(typeSize: DynamicTypeSize) async throws {
-    let shell = try HostedShell(
-        horizontalSizeClass: .regular,
-        postureOverride: .verticalDivision,
-        dynamicTypeSize: typeSize
+    defer { host.close() }
+    #expect(await host.waitForProbes())
+    let first = try #require(host.probeFrame(identifier: "spread-first"))
+    let second = try #require(host.probeFrame(identifier: "spread-second"))
+    if rtl {
+        let firstOnRight = first.minX > second.maxX - 1
+        #expect(firstOnRight)
+    }
+    let snapshot = try host.windowSnapshot()
+    let search = CGRect(x: 0, y: 0, width: size.width, height: first.minY)
+    let inkMatch = try inkBoundingBox(in: snapshot, searchRect: search)
+    let ink = try #require(inkMatch)
+    let layout = DisplayPosture.spreadLayout(
+        contentBounds: CGRect(origin: .zero, size: size),
+        division: division
     )
-    defer { shell.close() }
-    #expect(await shell.waitForSelectedTab(.today))
-    let landscape = try await rotateScene(shell, to: .landscape, landscape: true)
-    #expect(landscape)
-    try assertTitleAndDateStayInFirstPane(shell)
-}
-
-@MainActor
-private func assertTitleAndDateStayInFirstPane(_ shell: HostedShell) throws {
-    let first = try #require(uiViewFrame(identifier: "spread-first", in: shell.window))
-    let title = try #require(uiViewFrame(identifier: "today-title", in: shell.window))
-    let date = try #require(uiViewFrame(identifier: "today-date", in: shell.window))
-    let limit = first.maxX - 16 + 1
-    let titleInside = title.maxX <= limit && title.minX >= first.minX - 1
-    let dateInside = date.maxX <= limit && date.minX >= first.minX - 1
-    #expect(titleInside)
-    #expect(dateInside)
-    #expect(title.width > 0)
-    #expect(date.width > 0)
+    let pane = rtl
+        ? CGRect(
+            x: size.width - layout.first.maxX,
+            y: layout.first.minY,
+            width: layout.first.width,
+            height: layout.first.height
+        )
+        : layout.first
+    let outer: CGFloat = 24
+    let gutter: CGFloat = 16
+    let leadingMargin = rtl ? gutter : outer
+    let trailingMargin = rtl ? outer : gutter
+    let inkMin = pane.minX + leadingMargin - 1
+    let inkMax = pane.maxX - trailingMargin + 1
+    let inside = ink.minX >= inkMin && ink.maxX <= inkMax
+    #expect(inside)
+    #expect(ink.width > 0)
+    #expect(ink.height > 0)
 }

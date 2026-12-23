@@ -11,14 +11,11 @@ struct TodaySpreadView<Left: View, Right: View>: View {
         TwoPageSpreadShell(header: {
             TodayHeaderView(period: period, twoPanes: posture != .folded)
                 .modifier(TodayPaneMargins(pane: .first, header: true))
-                .accessibilityIdentifier("today-header")
         }, left: {
             left()
-                .accessibilityIdentifier("today-first-pane-content")
                 .modifier(TodayPaneMargins(pane: .first, header: false))
         }, right: {
             right()
-                .accessibilityIdentifier("today-second-pane-content")
                 .modifier(TodayPaneMargins(pane: .second, header: false))
         })
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -60,8 +57,10 @@ struct TodayHeaderView: View {
         timeZone: TimeZone = .current
     ) -> String {
         let date: Date
-        if period.level == .day, let start = period.dateInterval()?.start {
-            date = start
+        if period.level == .day {
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.timeZone = timeZone
+            date = period.dateInterval(calendar: calendar)?.start ?? now
         } else {
             date = now
         }
