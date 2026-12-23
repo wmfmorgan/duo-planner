@@ -1,5 +1,8 @@
 name: CI
 
+permissions:
+  contents: read
+
 on:
   push:
     branches: [main]
@@ -17,9 +20,22 @@ jobs:
         run: make ci
 
   app-macos:
-    runs-on: macos-latest
+    runs-on: xcode-27
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
     steps:
       - uses: actions/checkout@v4
+      - name: Verify Xcode 27.1 and iOS Simulator SDK
+        run: |
+          set -euo pipefail
+          echo "DEVELOPER_DIR=$DEVELOPER_DIR"
+          xcodebuild -version | tee /tmp/xcode-version.txt
+          if ! grep -qE '^Xcode 27\.1' /tmp/xcode-version.txt; then
+            echo "ERROR: Expected Xcode 27.1 at $DEVELOPER_DIR"
+            ls -la /Applications/Xcode*.app 2>/dev/null || true
+            exit 1
+          fi
+          echo "iOS Simulator SDK version: $(xcrun --show-sdk-version --sdk iphonesimulator)"
       - name: make ci
         run: make ci
       - name: Build and test DuoPlannerApp
@@ -27,61 +43,54 @@ jobs:
           set -euo pipefail
           PROJECT="Apps/DuoPlannerApp/DuoPlannerApp.xcodeproj"
           SCHEME="DuoPlannerApp"
-          pick_simulator_dest() {
+          SIMULATOR_NAME="iPhone Duo"
+
+          pick_iphone_duo_dest() {
             local udid
             udid="$(
               xcrun simctl list devices available -j 2>/dev/null | python3 -c "$(printf '%s\n' \
-                'import json, re, sys' \
+                'import json, sys' \
+                'target = sys.argv[1]' \
                 'try:' \
                 '    data = json.load(sys.stdin)' \
                 'except json.JSONDecodeError:' \
-                '    sys.exit(0)' \
-                'by_runtime = sorted(' \
-                '    ((k, v) for k, v in data.get("devices", {}).items() if "iOS" in k),' \
-                '    key=lambda kv: [int(n) for n in re.findall(r"\d+", kv[0])],' \
-                '    reverse=True,' \
+                '    sys.exit(1)' \
+                'runtimes = sorted(' \
+                '    data.get("devices", {}).items(),' \
+                '    key=lambda kv: (0 if "27.1" in kv[0] else 1, kv[0]),' \
                 ')' \
-                'for _runtime, devices in by_runtime:' \
-                '    iphones = [' \
-                '        d for d in devices' \
-                '        if d.get("isAvailable") and "iPhone" in d.get("name", "")' \
-                '    ]' \
-                '    if iphones:' \
-                '        print(iphones[0]["udid"])' \
-                '        break' \
-              )" || true
+                'for _runtime, devices in runtimes:' \
+                '    for d in devices:' \
+                '        if d.get("isAvailable") and d.get("name") == target:' \
+                '            print(d["udid"])' \
+                '            sys.exit(0)' \
+                'sys.exit(1)' \
+              )" "$SIMULATOR_NAME" || true
             )"
             if [ -n "$udid" ]; then
-              echo "id=$udid"
-              return 0
-            fi
-            local showdest
-            showdest="$(xcodebuild -project "$PROJECT" -scheme "$SCHEME" -showdestinations 2>&1 || true)"
-            udid="$(printf '%s\n' "$showdest" | sed -n 's/.*platform:iOS Simulator,.* id:\([^,]*\),.* name:\(iPhone[^}]*\).*/\1/p' | sed -n '1p')"
-            if [ -n "$udid" ]; then
-              echo "id=$udid"
+              echo "platform=iOS Simulator,id=$udid"
               return 0
             fi
             return 1
           }
+
           DEST=""
           for attempt in 1 2 3 4 5; do
-            DEST="$(pick_simulator_dest || true)"
+            DEST="$(pick_iphone_duo_dest || true)"
             if [ -n "$DEST" ]; then
               break
             fi
             if [ "$attempt" -lt 5 ]; then
-              echo "iPhone Simulator not ready (attempt $attempt/5), retrying in 3s..."
+              echo "$SIMULATOR_NAME not ready (attempt $attempt/5), retrying in 3s..."
               sleep 3
             fi
           done
           if [ -z "$DEST" ]; then
-            echo "No iPhone Simulator destination found after retries"
+            echo "ERROR: No available simulator named '$SIMULATOR_NAME'"
             xcrun simctl list devices available || true
-            xcodebuild -project "$PROJECT" -scheme "$SCHEME" -showdestinations || true
             exit 1
           fi
-          echo "Using destination $DEST"
+          echo "Using destination $DEST ($SIMULATOR_NAME)"
           xcodebuild \
             -project "$PROJECT" \
             -scheme "$SCHEME" \
