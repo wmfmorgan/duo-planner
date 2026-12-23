@@ -1,6 +1,15 @@
 import Foundation
 
 extension PeriodKey {
+    /// Gregorian Day key for the calendar day that contains `date` in `timeZone`.
+    public static func day(containing date: Date, timeZone: TimeZone) -> PeriodKey {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        let parts = calendar.dateComponents([.year, .month, .day], from: date)
+        let raw = String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
+        return PeriodKey(rawValue: raw) ?? .life
+    }
+
     /// Local-calendar interval covering this Day or ISO Week. Other levels return nil.
     public func dateInterval(calendar: Calendar = .gregorianLocal) -> DateInterval? {
         switch level {
