@@ -43,6 +43,8 @@ public protocol VisionRepository: Sendable {
 public protocol RolloverStore: Sendable {
     func rolloverCandidates(today: PeriodKey) async throws -> [Goal]
     func applyPeriodMoves(_ goals: [Goal]) async throws
+    func goal(id: UUID) async throws -> Goal?
+    func allGoals() async throws -> [Goal]
 }
 
 public protocol RolloverService: Sendable {

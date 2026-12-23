@@ -6,6 +6,8 @@ enum GoalRecordMappingError: Error, Equatable, Sendable {
     case invalidRecord
 }
 
+private typealias V2GoalRecord = DuoPlannerSchemaV2.GoalRecord
+
 @MainActor
 final class SwiftDataGoalRepository: GoalRepository {
     private let context: ModelContext
@@ -63,27 +65,42 @@ final class SwiftDataGoalRepository: GoalRepository {
         }
     }
 
-    private func records() throws -> [GoalRecord] {
-        try context.fetch(FetchDescriptor<GoalRecord>())
+    func deleteSubtree(id: UUID) async throws {
+        let subtree = GoalCascade.subtree(of: id, in: try all())
+        guard !subtree.isEmpty else { return }
+        let ids = Set(subtree.map(\.id))
+        for task in try context.fetch(FetchDescriptor<DuoPlannerSchemaV2.TaskRecord>())
+        where task.goal.map({ ids.contains($0.id) }) == true {
+            task.goal = nil
+        }
+        let stored = try records()
+        for goal in subtree.reversed() {
+            if let record = stored.first(where: { $0.id == goal.id }) { context.delete(record) }
+        }
+        try context.save()
     }
 
-    private func record(id: UUID) throws -> GoalRecord? {
+    private func records() throws -> [V2GoalRecord] {
+        try context.fetch(FetchDescriptor<V2GoalRecord>())
+    }
+
+    private func record(id: UUID) throws -> V2GoalRecord? {
         try records().first { $0.id == id }
     }
 
-    private func insertRecord() -> GoalRecord {
-        let stored = GoalRecord()
+    private func insertRecord() -> V2GoalRecord {
+        let stored = V2GoalRecord()
         context.insert(stored)
         return stored
     }
 
-    private func mapped(_ record: GoalRecord) throws -> Goal {
+    private func mapped(_ record: V2GoalRecord) throws -> Goal {
         guard let goal = record.asGoal() else { throw GoalRecordMappingError.invalidRecord }
         return goal
     }
 }
 
-private extension GoalRecord {
+extension DuoPlannerSchemaV2.GoalRecord {
     func apply(_ goal: Goal) {
         id = goal.id
         title = goal.title
@@ -92,6 +109,14 @@ private extension GoalRecord {
         statusRaw = goal.status.rawValue
         sortOrder = goal.sortOrder
         updatedAt = goal.updatedAt
+        goalDescription = goal.goalDescription
+        motivation = goal.motivation
+        futureMe = goal.futureMe
+        reflectionNote = goal.reflection
+        dueDate = goal.dueDate
+        domainRaw = goal.parentID == nil ? goal.domain?.rawValue : nil
+        tags = goal.tags
+        rolledOverFromPeriodKey = goal.rolledOverFromPeriodKey?.rawValue
     }
 
     func asGoal() -> Goal? {
@@ -100,13 +125,11 @@ private extension GoalRecord {
               let status = GoalStatus(rawValue: statusRaw)
         else { return nil }
         return Goal(
-            id: id,
-            title: title,
-            level: level,
-            periodKey: key,
-            parentID: parent?.id,
-            status: status,
-            sortOrder: sortOrder,
+            id: id, title: title, level: level, periodKey: key, parentID: parent?.id, status: status,
+            goalDescription: goalDescription, motivation: motivation, futureMe: futureMe,
+            reflection: reflectionNote, dueDate: dueDate,
+            domain: domainRaw.flatMap(LifeDomain.init(rawValue:)), tags: tags, sortOrder: sortOrder,
+            rolledOverFromPeriodKey: rolledOverFromPeriodKey.flatMap(PeriodKey.init(rawValue:)),
             updatedAt: updatedAt
         )
     }

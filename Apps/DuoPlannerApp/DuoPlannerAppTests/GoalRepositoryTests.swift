@@ -40,6 +40,94 @@ final class GoalRepositoryTests: XCTestCase {
         XCTAssertTrue(remaining.isEmpty)
     }
 
+    func testV2FieldsRoundTripAndRootLockedDomain() async throws {
+        let (repo, container) = try makeRepository()
+        defer { _ = container }
+        let origin = try XCTUnwrap(PeriodKey(rawValue: "2026-04-02"))
+        let root = Goal(
+            title: "Life health",
+            periodKey: .life,
+            goalDescription: "SMART",
+            motivation: "Why",
+            futureMe: "Future",
+            reflection: "Note",
+            domain: .health,
+            tags: ["focus"],
+            rolledOverFromPeriodKey: origin
+        )
+        try await repo.save(root)
+        let fetched = try await repo.goal(id: root.id)
+        XCTAssertEqual(fetched?.goalDescription, "SMART")
+        XCTAssertEqual(fetched?.motivation, "Why")
+        XCTAssertEqual(fetched?.futureMe, "Future")
+        XCTAssertEqual(fetched?.reflection, "Note")
+        XCTAssertEqual(fetched?.domain, .health)
+        XCTAssertEqual(fetched?.tags, ["focus"])
+        XCTAssertEqual(fetched?.rolledOverFromPeriodKey, origin)
+        XCTAssertEqual(fetched?.status, .toDo)
+
+        let child = Goal(
+            title: "Year",
+            periodKey: try XCTUnwrap(PeriodKey(rawValue: "2026")),
+            parentID: root.id,
+            domain: .career
+        )
+        try await repo.save(child)
+        let fetchedChild = try await repo.goal(id: child.id)
+        let storedChild = try XCTUnwrap(fetchedChild)
+        XCTAssertNil(storedChild.domain)
+        let records = try container.mainContext.fetch(FetchDescriptor<DuoPlannerSchemaV2.GoalRecord>())
+        XCTAssertNil(records.first { $0.id == child.id }?.domainRaw)
+        XCTAssertEqual(records.first { $0.id == root.id }?.statusRaw, "toDo")
+    }
+
+    func testLegacyStatusRawMapsOnReadAndRewritesOnSave() async throws {
+        let (repo, container) = try makeRepository()
+        defer { _ = container }
+        let context = container.mainContext
+        let record = DuoPlannerSchemaV2.GoalRecord()
+        record.title = "Legacy"
+        record.levelRaw = "month"
+        record.periodKey = "2026-04"
+        record.statusRaw = "completed"
+        context.insert(record)
+        try context.save()
+
+        let fetched = try await repo.goal(id: record.id)
+        let loaded = try XCTUnwrap(fetched)
+        XCTAssertEqual(loaded.status, .done)
+        try await repo.save(loaded)
+        XCTAssertEqual(record.statusRaw, "done")
+    }
+
+    func testDeleteSubtreeUnlinksTasksAndRemovesDescendants() async throws {
+        let (repo, container) = try makeRepository()
+        defer { _ = container }
+        let week = Goal(title: "Week", periodKey: try XCTUnwrap(PeriodKey(rawValue: "2026-W14")))
+        let day = Goal(
+            title: "Day",
+            periodKey: try XCTUnwrap(PeriodKey(rawValue: "2026-04-03")),
+            parentID: week.id
+        )
+        try await repo.save(week)
+        try await repo.save(day)
+
+        let context = container.mainContext
+        let goals = try context.fetch(FetchDescriptor<DuoPlannerSchemaV2.GoalRecord>())
+        let dayRecord = try XCTUnwrap(goals.first { $0.id == day.id })
+        let task = DuoPlannerSchemaV2.TaskRecord()
+        task.title = "Keep me"
+        task.goal = dayRecord
+        context.insert(task)
+        try context.save()
+
+        try await repo.deleteSubtree(id: week.id)
+        XCTAssertTrue(try repo.all().isEmpty)
+        let surviving = try context.fetch(FetchDescriptor<DuoPlannerSchemaV2.TaskRecord>())
+        XCTAssertEqual(surviving.map(\.title), ["Keep me"])
+        XCTAssertNil(surviving.first?.goal)
+    }
+
     func testParentChildPersistenceRoundTrip() async throws {
         let (repo, container) = try makeRepository()
         defer { _ = container }
@@ -97,10 +185,11 @@ final class GoalRepositoryTests: XCTestCase {
     }
 
     private func makeRepository() throws -> (SwiftDataGoalRepository, ModelContainer) {
-        let schema = Schema(versionedSchema: DuoPlannerSchemaV1.self)
+        let schema = Schema(versionedSchema: DuoPlannerSchemaV2.self)
         let config = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
         let container = try ModelContainer(
             for: schema,
+            migrationPlan: DuoPlannerMigrationPlan.self,
             configurations: config
         )
         return (SwiftDataGoalRepository(context: container.mainContext), container)

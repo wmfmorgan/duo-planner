@@ -36,6 +36,25 @@ private func goal(
     }
 }
 
+@Test func rolledOverDayGoalsKeepParentContainmentViaOriginPeriod() throws {
+    let week = try goal("Week", "2026-W14")
+    var sunday = try goal("Sunday", "2026-04-06", parent: week.id, status: .doing)
+    sunday.rolledOverFromPeriodKey = try key("2026-04-05")
+    try GoalCascade.validate(sunday, in: [week, sunday])
+
+    let doneParent = try goal("Done parent", "2026-04-03", status: .done)
+    var doingChild = try goal("Doing child", "2026-04-04", parent: doneParent.id, status: .doing)
+    doingChild.rolledOverFromPeriodKey = try key("2026-04-03")
+    try GoalCascade.validate(doingChild, in: [doneParent, doingChild])
+
+    let unrelated = try goal("Other week", "2026-W13")
+    var stray = sunday
+    stray.parentID = unrelated.id
+    #expect(throws: GoalCascadeError.periodNotContained) {
+        try GoalCascade.validate(stray, in: [unrelated, stray])
+    }
+}
+
 @Test func resolvedDomainWalksToRootAndIgnoresDescendantCopies() throws {
     var life = try goal("Life", "life", domain: .health)
     let year = try goal("Year", "2026", parent: life.id, domain: .career)
