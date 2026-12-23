@@ -144,7 +144,7 @@ struct TodayHeaderTests {
             axis: .stacked
         )
         let band = try #require(match)
-        let expectedCenter = size.height * 0.4
+        let expectedCenter = division.midY
         let centerDelta = abs(band.center - expectedCenter)
         #expect(centerDelta <= 1)
         let inkMatch = try inkBoundingBox(
@@ -209,7 +209,6 @@ struct TodayHeaderTests {
 final class HostedTodaySpread {
     let window: UIWindow
     private let host: UIHostingController<AnyView>
-    private let tracker = PaneProbeTracker()
 
     init(
         size: CGSize,
@@ -217,21 +216,23 @@ final class HostedTodaySpread {
         layoutDirection: LayoutDirection = .leftToRight,
         dynamicTypeSize: DynamicTypeSize = .large
     ) throws {
+        let probeTracker = PaneProbeTracker()
         let day = try #require(PeriodKey(rawValue: "2026-04-15"))
         let scene = try activeScene()
         window = UIWindow(windowScene: scene)
-        host = UIHostingController(
+        let controller = UIHostingController(
             rootView: AnyView(
                 TodaySpreadView(period: day) {
-                    PaneProbe(slot: "left", tracker: tracker)
+                    PaneProbe(slot: "left", tracker: probeTracker)
                 } right: {
-                    PaneProbe(slot: "right", tracker: tracker)
+                    PaneProbe(slot: "right", tracker: probeTracker)
                 }
                 .environment(\.displayPosture, posture)
                 .environment(\.layoutDirection, layoutDirection)
                 .environment(\.dynamicTypeSize, dynamicTypeSize)
             )
         )
+        host = controller
         host.safeAreaRegions = []
         window.rootViewController = host
         window.frame = CGRect(origin: .zero, size: size)
