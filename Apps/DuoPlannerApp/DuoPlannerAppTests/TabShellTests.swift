@@ -124,13 +124,45 @@ struct TabShellTests {
             SafeAreaLog.append(
                 "[safe-area] pose=\(name) orientation=\(orientationName(shell.scene.effectiveGeometry.interfaceOrientation)) window=\(shell.window.bounds.size) barEdge=\(edge) barFrame=\(bar) insets(top=\(insets.top) left=\(insets.left) bottom=\(insets.bottom) right=\(insets.right)) windowInsets=\(shell.window.safeAreaInsets)"
             )
-            savePNG(try shell.windowSnapshot(), named: name == "portrait" ? "duo-shell-portrait.png" : "duo-shell-landscape.png")
-            logVisibleTabBarDescendants(tabBarController.tabBar, pose: name, window: shell.window)
+            let snapshot = try shell.windowSnapshot()
+            savePNG(snapshot, named: name == "portrait" ? "duo-shell-portrait.png" : "duo-shell-landscape.png")
 
-            #expect(!safeRect.insetBy(dx: 0.5, dy: 0.5).intersects(bar), "\(name): tab bar overlaps the shell safe area")
             if vertical {
                 sideBarObserved = true
                 #expect(edge == "left" ? insets.left > insets.right : insets.right > insets.left)
+                let strips = verticalTabBarPixelStrips(
+                    safeRect: safeRect,
+                    windowBounds: shell.window.bounds,
+                    barOnLeft: edge == "left"
+                )
+                let insetCount = contrastingPixelCount(
+                    in: snapshot,
+                    sampleRectInWindow: strips.inset,
+                    channelThreshold: tabBarPixelChannelThreshold,
+                    sampleStep: 1
+                )
+                let contentCount = contrastingPixelCount(
+                    in: snapshot,
+                    sampleRectInWindow: strips.content,
+                    channelThreshold: tabBarPixelChannelThreshold,
+                    sampleStep: 1
+                )
+                SafeAreaLog.append(
+                    "[tab-bar-pixels] pose=\(name) inset=\(strips.inset) count=\(insetCount) content=\(strips.content) count=\(contentCount)"
+                )
+                #expect(
+                    insetCount >= 100,
+                    "\(name): vertical tab bar inset strip has \(insetCount) contrasting pixels (need >= 100)"
+                )
+                #expect(
+                    contentCount == 0,
+                    "\(name): vertical tab bar content probe has \(contentCount) contrasting pixels (need 0)"
+                )
+            } else {
+                #expect(
+                    !safeRect.insetBy(dx: 0.5, dy: 0.5).intersects(bar),
+                    "\(name): tab bar overlaps the shell safe area"
+                )
             }
         }
         if !sideBarObserved { SafeAreaLog.append("[safe-area] side bar not observed") }
@@ -255,6 +287,44 @@ private func sampleContentRect(contentView: UIView, shell: HostedShell) throws -
     return safeRect
 }
 
+private let tabBarPixelChannelThreshold: UInt8 = 24
+private let tabBarContentProbeWidth: CGFloat = 16
+
+private func verticalTabBarPixelStrips(
+    safeRect: CGRect,
+    windowBounds: CGRect,
+    barOnLeft: Bool
+) -> (inset: CGRect, content: CGRect) {
+    if barOnLeft {
+        let inset = CGRect(
+            x: windowBounds.minX,
+            y: windowBounds.minY,
+            width: safeRect.minX - windowBounds.minX,
+            height: windowBounds.height
+        )
+        let content = CGRect(
+            x: safeRect.minX,
+            y: safeRect.minY,
+            width: tabBarContentProbeWidth,
+            height: safeRect.height
+        )
+        return (inset, content)
+    }
+    let inset = CGRect(
+        x: safeRect.maxX,
+        y: windowBounds.minY,
+        width: windowBounds.maxX - safeRect.maxX,
+        height: windowBounds.height
+    )
+    let content = CGRect(
+        x: safeRect.maxX - tabBarContentProbeWidth,
+        y: safeRect.minY,
+        width: tabBarContentProbeWidth,
+        height: safeRect.height
+    )
+    return (inset, content)
+}
+
 @MainActor
 private func savePNG(_ image: UIImage, named filename: String) {
     let url = SafeAreaLog.directory.appendingPathComponent(filename)
@@ -262,27 +332,11 @@ private func savePNG(_ image: UIImage, named filename: String) {
     try? data.write(to: url)
 }
 
-@MainActor
-private func logVisibleTabBarDescendants(_ tabBar: UITabBar, pose: String, window: UIWindow) {
-    var pending = [UIView]()
-    pending.append(tabBar)
-    var index = 0
-    while index < pending.count {
-        let view = pending[index]
-        index += 1
-        pending += view.subviews
-        guard !view.isHidden, view.alpha > 0, !view.bounds.isEmpty else { continue }
-        let frame = view.convert(view.bounds, to: window)
-        guard !frame.isEmpty else { continue }
-        let kind = String(reflecting: type(of: view))
-        SafeAreaLog.append("[tab-bar-subview] pose=\(pose) class=\(kind) frame=\(frame)")
-    }
-}
-
 private func contrastingPixelCount(
     in image: UIImage,
     sampleRectInWindow: CGRect,
-    channelThreshold: UInt8 = 60
+    channelThreshold: UInt8 = 60,
+    sampleStep: Int? = nil
 ) -> Int {
     guard let cgImage = image.cgImage else { return 0 }
     let scale = image.scale
@@ -304,7 +358,7 @@ private func contrastingPixelCount(
 
     var histogram: [UInt32: Int] = [:]
     var samples: [(Int, UInt8, UInt8, UInt8)] = []
-    let step = max(1, Int(scale.rounded()))
+    let step = max(1, sampleStep ?? Int(scale.rounded()))
     for y in stride(from: y0, to: y1, by: step) {
         for x in stride(from: x0, to: x1, by: step) {
             let offset = y * bytesPerRow + x * bytesPerPixel
