@@ -11,14 +11,13 @@ struct RootShellView: View {
     #endif
 
     var body: some View {
-        let currentSession = session
         TabView(selection: $router.selectedTab) {
             Tab(PlannerTab.today.title, systemImage: PlannerTab.today.symbolName, value: PlannerTab.today) {
                 postured(.today) {
                     TwoPageSpreadShell {
-                        leftPane(session: currentSession)
+                        leftPane
                     } right: {
-                        rightPane(session: currentSession)
+                        rightPane
                     }
                 }
             }
@@ -90,7 +89,7 @@ struct RootShellView: View {
     #endif
 
     @ViewBuilder
-    private func leftPane(session: SpreadSession?) -> some View {
+    private var leftPane: some View {
         if let session, router.activeSpread.level == .day || router.activeSpread.level == .week {
             DayWeekLeftPane(period: router.activeSpread, session: session, router: router)
         } else if let session {
@@ -101,7 +100,7 @@ struct RootShellView: View {
     }
 
     @ViewBuilder
-    private func rightPane(session: SpreadSession?) -> some View {
+    private var rightPane: some View {
         if let session {
             SpreadGoalsPane(period: router.activeSpread, session: session, router: router)
         } else {
