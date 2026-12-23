@@ -31,6 +31,12 @@
 		A10000000000000000000056 /* SwiftDataRolloverStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000057 /* SwiftDataRolloverStore.swift */; };
 		A10000000000000000000058 /* SchemaV1toV2MigrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000059 /* SchemaV1toV2MigrationTests.swift */; };
 		A1000000000000000000005A /* RolloverStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000005B /* RolloverStoreTests.swift */; };
+		A1000000000000000000005C /* SwiftDataTaskRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000005D /* SwiftDataTaskRepository.swift */; };
+		A1000000000000000000005E /* SwiftDataReflectionRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000005F /* SwiftDataReflectionRepository.swift */; };
+		A10000000000000000000066 /* SwiftDataVisionRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000067 /* SwiftDataVisionRepository.swift */; };
+		A10000000000000000000068 /* TaskRepositoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000069 /* TaskRepositoryTests.swift */; };
+		A1000000000000000000006A /* ReflectionRepositoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000006B /* ReflectionRepositoryTests.swift */; };
+		A1000000000000000000006C /* VisionRepositoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000006D /* VisionRepositoryTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -69,6 +75,12 @@
 		A10000000000000000000057 /* SwiftDataRolloverStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwiftDataRolloverStore.swift; sourceTree = "<group>"; };
 		A10000000000000000000059 /* SchemaV1toV2MigrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SchemaV1toV2MigrationTests.swift; sourceTree = "<group>"; };
 		A1000000000000000000005B /* RolloverStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RolloverStoreTests.swift; sourceTree = "<group>"; };
+		A1000000000000000000005D /* SwiftDataTaskRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwiftDataTaskRepository.swift; sourceTree = "<group>"; };
+		A1000000000000000000005F /* SwiftDataReflectionRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwiftDataReflectionRepository.swift; sourceTree = "<group>"; };
+		A10000000000000000000067 /* SwiftDataVisionRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwiftDataVisionRepository.swift; sourceTree = "<group>"; };
+		A10000000000000000000069 /* TaskRepositoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaskRepositoryTests.swift; sourceTree = "<group>"; };
+		A1000000000000000000006B /* ReflectionRepositoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReflectionRepositoryTests.swift; sourceTree = "<group>"; };
+		A1000000000000000000006D /* VisionRepositoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VisionRepositoryTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -125,6 +137,9 @@
 				A10000000000000000000059 /* SchemaV1toV2MigrationTests.swift */,
 				A1000000000000000000002A /* GoalRepositoryTests.swift */,
 				A1000000000000000000005B /* RolloverStoreTests.swift */,
+				A10000000000000000000069 /* TaskRepositoryTests.swift */,
+				A1000000000000000000006B /* ReflectionRepositoryTests.swift */,
+				A1000000000000000000006D /* VisionRepositoryTests.swift */,
 				A1000000000000000000002D /* DisplayPostureTests.swift */,
 				A1000000000000000000003B /* EventKitCalendarProviderTests.swift */,
 				A1000000000000000000003D /* DayWeekSpreadTests.swift */,
@@ -150,6 +165,9 @@
 				A1000000000000000000004D /* DuoPlannerSchemaV2.swift */,
 				A10000000000000000000029 /* SwiftDataGoalRepository.swift */,
 				A10000000000000000000057 /* SwiftDataRolloverStore.swift */,
+				A1000000000000000000005D /* SwiftDataTaskRepository.swift */,
+				A1000000000000000000005F /* SwiftDataReflectionRepository.swift */,
+				A10000000000000000000067 /* SwiftDataVisionRepository.swift */,
 			);
 			path = Persistence;
 			sourceTree = "<group>";
@@ -274,6 +292,9 @@
 				A1000000000000000000004C /* DuoPlannerSchemaV2.swift in Sources */,
 				A10000000000000000000018 /* SwiftDataGoalRepository.swift in Sources */,
 				A10000000000000000000056 /* SwiftDataRolloverStore.swift in Sources */,
+				A1000000000000000000005C /* SwiftDataTaskRepository.swift in Sources */,
+				A1000000000000000000005E /* SwiftDataReflectionRepository.swift in Sources */,
+				A10000000000000000000066 /* SwiftDataVisionRepository.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -286,6 +307,9 @@
 				A10000000000000000000058 /* SchemaV1toV2MigrationTests.swift in Sources */,
 				A10000000000000000000019 /* GoalRepositoryTests.swift in Sources */,
 				A1000000000000000000005A /* RolloverStoreTests.swift in Sources */,
+				A10000000000000000000068 /* TaskRepositoryTests.swift in Sources */,
+				A1000000000000000000006A /* ReflectionRepositoryTests.swift in Sources */,
+				A1000000000000000000006C /* VisionRepositoryTests.swift in Sources */,
 				A1000000000000000000001D /* DisplayPostureTests.swift in Sources */,
 				A1000000000000000000003A /* EventKitCalendarProviderTests.swift in Sources */,
 				A1000000000000000000003C /* DayWeekSpreadTests.swift in Sources */,
