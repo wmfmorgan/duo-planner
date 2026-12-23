@@ -68,9 +68,7 @@ jobs:
             xcrun simctl list devices available || true
             exit 1
           fi
-          SIM_RUNTIME="$(xcrun simctl list devices available -j | jq -r --arg name "$SIMULATOR_NAME" \
-            '.devices | to_entries[] | select(.key | endswith("iOS-27-1")) | select(.value[] | .name == $name) | .key' | head -1)"
-          echo "Chosen simulator: $SIMULATOR_NAME udid=$SIM_UDID runtime=$SIM_RUNTIME"
+          echo "Chosen simulator: $SIMULATOR_NAME (iOS-27-1) udid=$SIM_UDID"
           echo "SIM_UDID=$SIM_UDID" >> "$GITHUB_ENV"
           DERIVED_DATA="$RUNNER_TEMP/DerivedData"
           echo "DERIVED_DATA_PATH=$DERIVED_DATA" >> "$GITHUB_ENV"
@@ -104,8 +102,8 @@ jobs:
             warn "App not found at $APP_PATH"
             exit 1
           fi
-          xcrun simctl install "$SIM_UDID" "$APP_PATH" || warn "simctl install failed"
-          xcrun simctl launch "$SIM_UDID" com.wmfmorgan.DuoPlannerApp || warn "simctl launch failed"
+          xcrun simctl install "$SIM_UDID" "$APP_PATH"
+          xcrun simctl launch "$SIM_UDID" com.wmfmorgan.DuoPlannerApp
           sleep 5
 
           captured=0
