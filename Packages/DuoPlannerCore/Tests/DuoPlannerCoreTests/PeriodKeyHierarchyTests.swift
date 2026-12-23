@@ -116,6 +116,22 @@ private func goal(
     #expect(!GoalCascade.parentCandidates(for: year, in: catalog).map(\.title).contains("Month"))
     #expect(!GoalCascade.parentCandidates(for: month, in: catalog).map(\.title).contains("Archived"))
 
+    var dayWithParent = day
+    dayWithParent.parentID = otherYear.id
+    #expect(GoalCascade.parentCandidates(for: dayWithParent, in: catalog).map(\.title).contains("Other"))
+
+    var cancelledParent = quarter
+    cancelledParent.status = .cancelled
+    var childOfCancelled = day
+    childOfCancelled.parentID = quarter.id
+    let withCancelled = catalog.map { $0.id == cancelledParent.id ? cancelledParent : $0 }
+    #expect(
+        GoalCascade.parentCandidates(for: childOfCancelled, in: withCancelled).map(\.title).contains("Quarter")
+    )
+    #expect(
+        !GoalCascade.parentCandidates(for: childOfCancelled, in: withCancelled).map(\.title).contains("Other")
+    )
+
     var inverted = year
     inverted.parentID = month.id
     #expect(throws: GoalCascadeError.invalidLevel) {
