@@ -168,6 +168,7 @@ final class GoalRepositoryTests: XCTestCase {
         let rolledChild = try await rolloverStore.goal(id: child.id)
         let storedParent = try XCTUnwrap(rolledParent)
         let storedChild = try XCTUnwrap(rolledChild)
+        XCTAssertEqual(storedChild.periodKey, day2)
 
         var doneParent = storedParent
         doneParent.status = .done
