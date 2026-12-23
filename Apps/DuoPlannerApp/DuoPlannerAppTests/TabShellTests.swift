@@ -358,6 +358,7 @@ private func contrastingPixelCount(
         ),
         "contrastingPixelCount: could not create 8-bit sRGB CGContext"
     )
+    defer { withExtendedLifetime(context) {} }
     context.draw(cgImage, in: CGRect(x: 0, y: 0, width: imgW, height: imgH))
     let normalized = try #require(context.data, "contrastingPixelCount: normalized bitmap has no data")
     let ptr = normalized.assumingMemoryBound(to: UInt8.self)
