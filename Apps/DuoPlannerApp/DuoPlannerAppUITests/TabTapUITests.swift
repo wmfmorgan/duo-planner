@@ -1,3 +1,4 @@
+import UIKit
 import XCTest
 
 @MainActor
@@ -147,7 +148,7 @@ final class TabTapUITests: XCTestCase {
     }
 
     private func setDeviceOrientation(landscape: Bool) throws {
-        let targetOrientation: XCUIDeviceOrientation = landscape ? .landscapeLeft : .portrait
+        let targetOrientation: UIDeviceOrientation = landscape ? .landscapeLeft : .portrait
         if XCUIDevice.shared.orientation == targetOrientation, windowMatchesOrientation(landscape: landscape) {
             return
         }
