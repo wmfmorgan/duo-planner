@@ -26,46 +26,48 @@ final class TabTapUITests: XCTestCase {
     }
 
     override func tearDown() async throws {
-        if testRun?.hasBeenSkipped == false, let failureCount = testRun?.failureCount, failureCount > 0 {
+        if let failureCount = testRun?.failureCount, failureCount > 0 {
             attachDebugArtifacts()
         }
-        XCUIDevice.shared.orientation = .portrait
+        if XCUIDevice.shared.orientation != .portrait {
+            XCUIDevice.shared.orientation = .portrait
+        }
         app = nil
     }
 
-    func testNormalLayoutTabTaps() throws {
+    func testNormalLayoutTabTaps() {
         app.launch()
-        try waitForActiveTabScreen(.today)
-        try exerciseTabTapsInPortraitAndLandscape()
+        waitForActiveTabScreen(.today)
+        exerciseTabTapsInPortraitAndLandscape()
     }
 
-    func testHorizontalFoldTabTaps() throws {
+    func testHorizontalFoldTabTaps() {
         app.launchArguments = ["-postureControls"]
         app.launch()
-        try waitForActiveTabScreen(.today)
-        try selectHorizontalPosture()
-        try exerciseTabTapsInPortraitAndLandscape()
+        waitForActiveTabScreen(.today)
+        selectHorizontalPosture()
+        exerciseTabTapsInPortraitAndLandscape()
     }
 
     // MARK: - Shared flow
 
-    private func exerciseTabTapsInPortraitAndLandscape() throws {
-        try setDeviceOrientation(landscape: false)
-        try runTabTapSequence()
-        try setDeviceOrientation(landscape: true)
-        try runTabTapSequence()
+    private func exerciseTabTapsInPortraitAndLandscape() {
+        setDeviceOrientation(landscape: false)
+        runTabTapSequence()
+        setDeviceOrientation(landscape: true)
+        runTabTapSequence()
     }
 
-    private func runTabTapSequence() throws {
+    private func runTabTapSequence() {
         let tapOrder: [Tab] = [.goals, .tasks, .vision, .today]
         var previous: Tab = .today
         for tab in tapOrder {
-            try tapTab(tab, leaving: previous)
+            tapTab(tab, leaving: previous)
             previous = tab
         }
     }
 
-    private func selectHorizontalPosture() throws {
+    private func selectHorizontalPosture() {
         let postureButton = app.buttons["Posture"]
         XCTAssertTrue(postureButton.waitForExistence(timeout: 10), "Posture control missing")
         XCTAssertTrue(postureButton.isHittable, "Posture control must be hittable")
@@ -74,17 +76,26 @@ final class TabTapUITests: XCTestCase {
         let horizontal = app.buttons["Horizontal"]
         XCTAssertTrue(horizontal.waitForExistence(timeout: 5), "Horizontal posture action missing")
         XCTAssertTrue(horizontal.isHittable, "Horizontal posture action must be hittable")
-        horizontal.tap()
 
-        try waitForActiveTabScreen(.today)
+        let first = app.descendants(matching: .any)["spread-first"]
+        let second = app.descendants(matching: .any)["spread-second"]
+        XCTAssertTrue(first.waitForExistence(timeout: 5), "Spread panes missing")
+        XCTAssertTrue(second.exists, "Second pane missing")
+        XCTAssertLessThan(first.frame.maxY, second.frame.minY, "Horizontal fold did not stack the panes")
     }
 
-    private func tapTab(_ tab: Tab, leaving previous: Tab) throws {
-        let button = tabBarButton(for: tab)
+    private func tapTab(_ tab: Tab, leaving previous: Tab) {
+        let matching = app.buttons.matching(NSPredicate(format: "label == %@", tab.title))
+        XCTAssertEqual(
+            matching.count,
+            1,
+            "Expected exactly one \"\(tab.title)\" button, found \(matching.count)"
+        )
+        let button = app.buttons[tab.title]
         XCTAssertTrue(button.waitForExistence(timeout: 10), "Tab button \"\(tab.title)\" missing")
         XCTAssertTrue(button.isHittable, "Tab button \"\(tab.title)\" must be hittable")
         button.tap()
-        try waitForActiveTabScreen(tab)
+        waitForActiveTabScreen(tab)
 
         let previousScreen = tabScreen(previous)
         if previousScreen.exists {
@@ -95,43 +106,11 @@ final class TabTapUITests: XCTestCase {
         }
     }
 
-    private func tabBarButton(for tab: Tab) -> XCUIElement {
-        let title = tab.title
-        let buttons = app.buttons.matching(NSPredicate(format: "label == %@", title))
-        let count = buttons.count
-        if count <= 1 {
-            return buttons.firstMatch
-        }
-        for index in 0..<count {
-            let candidate = buttons.element(boundBy: index)
-            if !isTabBarButton(candidate) {
-                continue
-            }
-            return candidate
-        }
-        return buttons.firstMatch
-    }
-
-    /// Tab labels also appear in tab content (e.g. placeholder titles). Prefer the bar button.
-    private func isTabBarButton(_ button: XCUIElement) -> Bool {
-        guard button.exists else { return false }
-        let frame = button.frame
-        for tab in Tab.allCases {
-            let screen = tabScreen(tab)
-            guard screen.exists else { continue }
-            let content = screen.frame
-            if content.width > 1, content.height > 1, content.contains(frame) {
-                return false
-            }
-        }
-        return true
-    }
-
     private func tabScreen(_ tab: Tab) -> XCUIElement {
         app.descendants(matching: .any).matching(identifier: tab.screenIdentifier).firstMatch
     }
 
-    private func waitForActiveTabScreen(_ tab: Tab, file: StaticString = #filePath, line: UInt = #line) throws {
+    private func waitForActiveTabScreen(_ tab: Tab, file: StaticString = #filePath, line: UInt = #line) {
         let screen = tabScreen(tab)
         XCTAssertTrue(
             screen.waitForExistence(timeout: 10),
@@ -147,7 +126,7 @@ final class TabTapUITests: XCTestCase {
         )
     }
 
-    private func setDeviceOrientation(landscape: Bool) throws {
+    private func setDeviceOrientation(landscape: Bool) {
         let targetOrientation: UIDeviceOrientation = landscape ? .landscapeLeft : .portrait
         if XCUIDevice.shared.orientation == targetOrientation, windowMatchesOrientation(landscape: landscape) {
             return
