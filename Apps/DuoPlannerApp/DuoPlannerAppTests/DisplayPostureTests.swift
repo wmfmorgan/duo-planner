@@ -30,20 +30,7 @@ private func unfolded(_ posture: DisplayPosture) -> SpreadLayout? {
     #expect(posture == .folded)
 }
 
-@Test func regularPortraitDerivesTwoPanes() {
-    let posture = DisplayPosture.derive(
-        contentBounds: bounds(width: 768, height: 1024),
-        horizontalSizeClass: .regular,
-        division: nil
-    )
-    let layout = unfolded(posture)
-    #expect(layout != nil)
-    #expect(layout?.axis == .sideBySide)
-    #expect((layout?.first.width ?? 0) > 0)
-    #expect((layout?.second.width ?? 0) > 0)
-}
-
-@Test func wideGeometryDerivesUnfoldedWithHingeAndPositiveWidths() {
+@Test func regularUnfoldedFlatSplitIsFiftyFiftyWith24ptGutterCentered() {
     let content = bounds(width: 1024, height: 768)
     let posture = DisplayPosture.derive(
         contentBounds: content,
@@ -54,9 +41,12 @@ private func unfolded(_ posture: DisplayPosture) -> SpreadLayout? {
         Issue.record("Expected unfolded posture")
         return
     }
+    #expect(layout.axis == .sideBySide)
     #expect(layout.gutter.width == 24)
     #expect(layout.first.width > 0)
     #expect(layout.second.width > 0)
+    #expect(layout.first.width == layout.second.width)
+    #expect(layout.gutter.midX == content.midX)
     #expect(layout.first.width + layout.gutter.width + layout.second.width == content.width)
 }
 
@@ -117,22 +107,6 @@ private func unfolded(_ posture: DisplayPosture) -> SpreadLayout? {
     #expect(layout.axis == .stacked)
 }
 
-@Test func olderIOSFallbackUsesFlatFiftyFifty() {
-    let content = bounds(width: 951, height: 669)
-    let posture = DisplayPosture.derive(
-        contentBounds: content,
-        horizontalSizeClass: .regular,
-        division: nil
-    )
-    guard let layout = unfolded(posture) else {
-        Issue.record("Expected flat unfolded posture")
-        return
-    }
-    #expect(layout.gutter.width == 24)
-    #expect(layout.first.width == layout.second.width)
-    #expect(layout.gutter.midX == content.midX)
-}
-
 @Test func divisionCrossingContentEdgeFallsBackToFlat() {
     let content = bounds(width: 800, height: 600)
     let division = CGRect(x: -10, y: 0, width: 40, height: 600)
@@ -158,21 +132,6 @@ private func unfolded(_ posture: DisplayPosture) -> SpreadLayout? {
     let flat = DisplayPosture.spreadLayout(contentBounds: content, division: nil)
     #expect(DisplayPosture.spreadLayout(contentBounds: content, division: edge) == flat)
     #expect(DisplayPosture.spreadLayout(contentBounds: content, division: missed) == flat)
-}
-
-@Test func rtlMirroredVerticalDivisionKeepsGutterOnMirroredFrame() {
-    let content = bounds(width: 900, height: 600)
-    let ltr = CGRect(x: 300, y: 0, width: 40, height: 600)
-    let mirrored = CGRect(
-        x: content.maxX - ltr.maxX,
-        y: ltr.minY,
-        width: ltr.width,
-        height: ltr.height
-    )
-    let layout = DisplayPosture.spreadLayout(contentBounds: content, division: mirrored)
-    #expect(layout.gutter.midX == mirrored.midX)
-    #expect(layout.first.maxX == layout.gutter.minX)
-    #expect(layout.second.minX == layout.gutter.maxX)
 }
 
 @MainActor

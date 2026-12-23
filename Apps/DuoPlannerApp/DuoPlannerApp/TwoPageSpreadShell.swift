@@ -57,7 +57,6 @@ private struct SpreadPaneLayout: Layout {
 
 private struct SpreadGutter: View {
     var axis: SplitAxis
-    @Environment(\.displayScale) private var displayScale
 
     var body: some View {
         let fill = Color(red: 0xEF / 255, green: 0xEC / 255, blue: 0xE5 / 255)
@@ -67,8 +66,8 @@ private struct SpreadGutter: View {
             Rectangle()
                 .fill(crease)
                 .frame(
-                    width: axis == .sideBySide ? 1 / max(displayScale, 1) : nil,
-                    height: axis == .stacked ? 1 / max(displayScale, 1) : nil
+                    width: axis == .sideBySide ? 1 : nil,
+                    height: axis == .stacked ? 1 : nil
                 )
         }
         .ignoresSafeArea(edges: axis == .sideBySide ? .vertical : .horizontal)

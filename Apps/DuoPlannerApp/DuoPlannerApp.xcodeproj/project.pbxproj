@@ -40,6 +40,8 @@
 		A1000000000000000000006E /* AppInfoPlistTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000006F /* AppInfoPlistTests.swift */; };
 		A100000000000000000000A0 /* TabPlaceholderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000000000000000000A1 /* TabPlaceholderView.swift */; };
 		A100000000000000000000A2 /* TabShellTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000000000000000000A3 /* TabShellTests.swift */; };
+		A100000000000000000000A4 /* ShellTestSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000000000000000000A5 /* ShellTestSupport.swift */; };
+		A100000000000000000000A6 /* SpreadShellTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000000000000000000A7 /* SpreadShellTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -87,6 +89,8 @@
 		A1000000000000000000006F /* AppInfoPlistTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppInfoPlistTests.swift; sourceTree = "<group>"; };
 		A100000000000000000000A1 /* TabPlaceholderView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TabPlaceholderView.swift; sourceTree = "<group>"; };
 		A100000000000000000000A3 /* TabShellTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TabShellTests.swift; sourceTree = "<group>"; };
+		A100000000000000000000A5 /* ShellTestSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShellTestSupport.swift; sourceTree = "<group>"; };
+		A100000000000000000000A7 /* SpreadShellTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpreadShellTests.swift; sourceTree = "<group>"; };
 		A10000000000000000000070 /* DuoPlannerApp-InfoAdditions.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "DuoPlannerApp-InfoAdditions.plist"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -155,6 +159,8 @@
 				A1000000000000000000004B /* HigherLevelSpreadTests.swift */,
 				A1000000000000000000006F /* AppInfoPlistTests.swift */,
 				A100000000000000000000A3 /* TabShellTests.swift */,
+				A100000000000000000000A5 /* ShellTestSupport.swift */,
+				A100000000000000000000A7 /* SpreadShellTests.swift */,
 			);
 			path = DuoPlannerAppTests;
 			sourceTree = "<group>";
@@ -328,6 +334,8 @@
 				A1000000000000000000003C /* DayWeekSpreadTests.swift in Sources */,
 				A1000000000000000000004A /* HigherLevelSpreadTests.swift in Sources */,
 				A100000000000000000000A2 /* TabShellTests.swift in Sources */,
+				A100000000000000000000A4 /* ShellTestSupport.swift in Sources */,
+				A100000000000000000000A6 /* SpreadShellTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
