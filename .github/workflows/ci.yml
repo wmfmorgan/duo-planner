@@ -82,49 +82,66 @@ jobs:
             -derivedDataPath "$DERIVED_DATA" \
             CODE_SIGNING_ALLOWED=NO \
             build test
+          echo "[$(date -u '+%Y-%m-%dT%H:%M:%SZ')] shutting down $SIM_UDID after xcodebuild test"
+          xcrun simctl shutdown "$SIM_UDID" 2>/dev/null || true
       - name: Launch on iPhone Duo and capture screenshot (best effort)
         continue-on-error: true
         timeout-minutes: 5
         run: |
+          set +e
           warn() { echo "::warning::$1"; }
+          t() { date -u '+%Y-%m-%dT%H:%M:%SZ'; }
+          L() { echo "[$($t)] $*"; }
+          lim() {
+            local s=$1; shift
+            L "BEGIN $*" >&2
+            if command -v gtimeout >/dev/null 2>&1; then gtimeout "$s" "$@"
+            elif command -v timeout >/dev/null 2>&1 && timeout --version 2>&1 | grep -qi gnu; then timeout "$s" "$@"
+            else perl -e 'alarm shift; exec @ARGV' "$s" "$@"; fi
+            local r=$?; L "END $* (exit=$r)" >&2; return $r
+          }
           OUT_DIR="$RUNNER_TEMP/duo-screenshots"
           APP_PATH="$DERIVED_DATA_PATH/Build/Products/Debug-iphonesimulator/DuoPlannerApp.app"
           mkdir -p "$OUT_DIR"
-
-          xcrun simctl boot "$SIM_UDID" >/dev/null 2>&1 || true
-          xcrun simctl bootstatus "$SIM_UDID" -b
-
-          echo "=== simctl io enumerate ==="
-          enumerate="$(xcrun simctl io "$SIM_UDID" enumerate)"
-          printf '%s\n' "$enumerate"
-
-          if [ ! -d "$APP_PATH" ]; then
-            warn "App not found at $APP_PATH"
-            exit 1
+          lim 60 xcrun simctl shutdown "$SIM_UDID"
+          DUO_TYPE="$(xcrun simctl list devicetypes -j | jq -r '.devicetypes[] | select(.name == "iPhone Duo") | .identifier' | head -1)"
+          SHOT_UDID="$(xcrun simctl create "duo-shot-${GITHUB_RUN_ID}" "$DUO_TYPE" com.apple.CoreSimulator.SimRuntime.iOS-27-1 2>/dev/null || true)"
+          if [ -z "$SHOT_UDID" ]; then
+            warn "fresh iPhone Duo create failed; erase test device"
+            SHOT_UDID="$SIM_UDID"
+            lim 120 xcrun simctl erase "$SHOT_UDID"
           fi
-          xcrun simctl install "$SIM_UDID" "$APP_PATH"
-          xcrun simctl launch "$SIM_UDID" com.wmfmorgan.DuoPlannerApp
+          L "BEGIN simctl boot $SHOT_UDID"; xcrun simctl boot "$SHOT_UDID" >/dev/null 2>&1 || true; L "END simctl boot"
+          boot_ok=0
+          lim 180 xcrun simctl bootstatus "$SHOT_UDID" -b && boot_ok=1 || {
+            warn "bootstatus failed (e.g. Data Migration); erase once and retry"
+            lim 60 xcrun simctl shutdown "$SHOT_UDID"; lim 120 xcrun simctl erase "$SHOT_UDID"
+            L "BEGIN simctl boot retry"; xcrun simctl boot "$SHOT_UDID" >/dev/null 2>&1 || true; L "END simctl boot retry"
+            lim 180 xcrun simctl bootstatus "$SHOT_UDID" -b && boot_ok=1 || warn "bootstatus retry failed"
+          }
+          L "BEGIN simctl io enumerate"
+          enumerate="$(lim 90 xcrun simctl io "$SHOT_UDID" enumerate 2>&1)"; L "END simctl io enumerate"
+          echo "=== simctl io enumerate ==="; printf '%s\n' "$enumerate"
+          if [ ! -d "$APP_PATH" ]; then warn "App not found at $APP_PATH"; exit 0; fi
+          if [ "$boot_ok" -ne 1 ]; then exit 0; fi
+          lim 120 xcrun simctl install "$SHOT_UDID" "$APP_PATH" || { warn "simctl install failed"; exit 0; }
+          lim 120 xcrun simctl launch "$SHOT_UDID" com.wmfmorgan.DuoPlannerApp || { warn "simctl launch failed"; exit 0; }
           sleep 5
-
           captured=0
           for disp in $(printf '%s\n' "$enumerate" | awk '/Screen ID:/{id=$3} /Screen Type: Integrated/{print id}'); do
             file="$OUT_DIR/display-${disp}.png"
-            if xcrun simctl io "$SIM_UDID" screenshot --type=png --display="$disp" "$file"; then
-              echo "Screenshot saved: $file (--display=$disp)"
-              captured=1
-            else
-              warn "screenshot --display=$disp failed"
-            fi
+            if lim 60 xcrun simctl io "$SHOT_UDID" screenshot --type=png --display="$disp" "$file"; then
+              L "Screenshot saved: $file (--display=$disp)"; captured=1
+            else warn "screenshot --display=$disp failed"; fi
           done
           if [ "$captured" -eq 0 ]; then
             warn "No per-display screenshots; trying implicit capture (may be wrong panel on Duo)"
             file="$OUT_DIR/implicit.png"
-            if xcrun simctl io "$SIM_UDID" screenshot --type=png "$file"; then
-              echo "Screenshot saved: $file (implicit)"
-            else
-              warn "implicit simctl screenshot failed"
-            fi
+            lim 60 xcrun simctl io "$SHOT_UDID" screenshot --type=png "$file" && L "Screenshot saved: $file (implicit)" \
+              || warn "implicit simctl screenshot failed"
           fi
+          lim 60 xcrun simctl shutdown "$SHOT_UDID"
+          [ "$SHOT_UDID" != "$SIM_UDID" ] && xcrun simctl delete "$SHOT_UDID" 2>/dev/null || true
       - name: Upload iPhone Duo screenshots
         continue-on-error: true
         timeout-minutes: 5
