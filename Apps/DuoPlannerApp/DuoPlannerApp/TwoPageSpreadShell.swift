@@ -35,6 +35,7 @@ struct TwoPageSpreadShell<Left: View, Right: View, Header: View>: View {
         case .unfolded(let layout):
             SpreadPaneLayout(layout: layout) {
                 header()
+                    .frame(minHeight: 0, maxHeight: .infinity, alignment: .top)
                     .clipped()
                 pane(left())
                     .accessibilityIdentifier("spread-first")
