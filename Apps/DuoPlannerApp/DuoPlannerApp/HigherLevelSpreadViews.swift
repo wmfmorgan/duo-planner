@@ -17,7 +17,5 @@ struct HigherLevelLeftPane: View {
             Spacer()
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .padding(8)
-        .background(.thinMaterial)
     }
 }

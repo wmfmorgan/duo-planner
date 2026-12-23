@@ -1,20 +1,42 @@
 import SwiftUI
 
-struct TwoPageSpreadShell<Left: View, Right: View>: View {
+struct TwoPageSpreadShell<Left: View, Right: View, Header: View>: View {
     @Environment(\.displayPosture) private var posture
+    @ViewBuilder var header: () -> Header
     @ViewBuilder var left: () -> Left
     @ViewBuilder var right: () -> Right
+
+    init(
+        @ViewBuilder left: @escaping () -> Left,
+        @ViewBuilder right: @escaping () -> Right
+    ) where Header == EmptyView {
+        header = { EmptyView() }
+        self.left = left
+        self.right = right
+    }
+
+    init(
+        @ViewBuilder header: @escaping () -> Header,
+        @ViewBuilder left: @escaping () -> Left,
+        @ViewBuilder right: @escaping () -> Right
+    ) {
+        self.header = header
+        self.left = left
+        self.right = right
+    }
 
     var body: some View {
         switch posture {
         case .folded:
-            TabView {
-                left().tag(0)
-                right().tag(1)
+            VStack(spacing: 0) {
+                header()
+                foldedPages
             }
-            .tabViewStyle(.page(indexDisplayMode: .automatic))
         case .unfolded(let layout):
             SpreadPaneLayout(layout: layout) {
+                header()
+                    .frame(minHeight: 0, maxHeight: .infinity, alignment: .top)
+                    .clipped()
                 pane(left())
                     .accessibilityIdentifier("spread-first")
                 SpreadGutter(axis: layout.axis)
@@ -22,6 +44,14 @@ struct TwoPageSpreadShell<Left: View, Right: View>: View {
                     .accessibilityIdentifier("spread-second")
             }
         }
+    }
+
+    private var foldedPages: some View {
+        TabView {
+            left().tag(0)
+            right().tag(1)
+        }
+        .tabViewStyle(.page(indexDisplayMode: .automatic))
     }
 
     private func pane<Content: View>(_ content: Content) -> some View {
@@ -40,10 +70,30 @@ private struct SpreadPaneLayout: Layout {
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        guard subviews.count == 3 else { return }
-        place(subviews[0], rect: layout.first, in: bounds)
-        place(subviews[1], rect: layout.gutter, in: bounds)
-        place(subviews[2], rect: layout.second, in: bounds)
+        let hasHeader = subviews.count == 4
+        guard hasHeader || subviews.count == 3 else { return }
+        let firstIndex = hasHeader ? 1 : 0
+        var placed = layout
+        if hasHeader {
+            let headerHeight = subviews[0].sizeThatFits(
+                ProposedViewSize(width: layout.first.width, height: nil)
+            ).height
+            placed = layout.insetBelowHeader(headerHeight)
+            let clippedHeaderHeight = min(max(headerHeight, 0), layout.first.height)
+            place(
+                subviews[0],
+                rect: CGRect(
+                    x: layout.first.minX,
+                    y: layout.first.minY,
+                    width: layout.first.width,
+                    height: clippedHeaderHeight
+                ),
+                in: bounds
+            )
+        }
+        place(subviews[firstIndex], rect: placed.first, in: bounds)
+        place(subviews[firstIndex + 1], rect: placed.gutter, in: bounds)
+        place(subviews[firstIndex + 2], rect: placed.second, in: bounds)
     }
 
     private func place(_ subview: LayoutSubview, rect: CGRect, in bounds: CGRect) {
@@ -52,6 +102,34 @@ private struct SpreadPaneLayout: Layout {
             anchor: .topLeading,
             proposal: ProposedViewSize(width: rect.width, height: rect.height)
         )
+    }
+}
+
+private extension SpreadLayout {
+    func insetBelowHeader(_ height: CGFloat) -> SpreadLayout {
+        switch axis {
+        case .sideBySide:
+            SpreadLayout(
+                axis: axis,
+                first: first.insetTop(height),
+                gutter: gutter.insetTop(height),
+                second: second.insetTop(height)
+            )
+        case .stacked:
+            SpreadLayout(
+                axis: axis,
+                first: first.insetTop(height),
+                gutter: gutter,
+                second: second
+            )
+        }
+    }
+}
+
+private extension CGRect {
+    func insetTop(_ height: CGFloat) -> CGRect {
+        let delta = min(max(height, 0), self.height)
+        return CGRect(x: minX, y: minY + delta, width: width, height: max(0, self.height - delta))
     }
 }
 
