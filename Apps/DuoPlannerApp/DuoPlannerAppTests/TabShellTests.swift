@@ -174,10 +174,8 @@ struct TabShellTests {
         savePNG(snapshot, named: "duo-spread-flat.png")
         try assertSpreadSafeContentWidth(shell: shell)
         let safeRect = try #require(shell.tabContentSafeRect(), "tab content safe rect missing")
-        let band = try #require(
-            findGutterBand(in: snapshot, safeRect: safeRect, axis: .sideBySide),
-            "gutter band not found in flat spread picture"
-        )
+        let flatMatch = try findGutterBand(in: snapshot, safeRect: safeRect, axis: .sideBySide)
+        let band = try #require(flatMatch, "gutter band not found in flat spread picture")
         #expect(abs(band.width - 24) <= 1)
         #expect(abs(band.center - safeRect.midX) <= 1)
         try assertGutterBandAvoidsVerticalTabBarInset(band: band, safeRect: safeRect, shell: shell)
@@ -197,10 +195,8 @@ struct TabShellTests {
         savePNG(verticalSnapshot, named: "duo-spread-vertical-fold.png")
         try assertSpreadSafeContentWidth(shell: vertical)
         let vSafe = try #require(vertical.tabContentSafeRect(), "tab content safe rect missing")
-        let vBand = try #require(
-            findGutterBand(in: verticalSnapshot, safeRect: vSafe, axis: .sideBySide),
-            "gutter band not found in vertical-fold picture"
-        )
+        let verticalMatch = try findGutterBand(in: verticalSnapshot, safeRect: vSafe, axis: .sideBySide)
+        let vBand = try #require(verticalMatch, "gutter band not found in vertical-fold picture")
         #expect(vBand.width >= 23)
         #expect(abs(vBand.center - (vSafe.minX + vSafe.width * 0.4)) <= 1)
         let vLeft = vBand.start - vSafe.minX
@@ -220,10 +216,8 @@ struct TabShellTests {
         savePNG(horizontalSnapshot, named: "duo-spread-horizontal-fold.png")
         try assertSpreadSafeContentWidth(shell: horizontal)
         let hSafe = try #require(horizontal.tabContentSafeRect(), "tab content safe rect missing")
-        let hBand = try #require(
-            findGutterBand(in: horizontalSnapshot, safeRect: hSafe, axis: .stacked),
-            "gutter band not found in horizontal-fold picture"
-        )
+        let horizontalMatch = try findGutterBand(in: horizontalSnapshot, safeRect: hSafe, axis: .stacked)
+        let hBand = try #require(horizontalMatch, "gutter band not found in horizontal-fold picture")
         #expect(hBand.width >= 23)
         #expect(abs(hBand.center - (hSafe.minY + hSafe.height * 0.4)) <= 1)
         let hTop = hBand.start - hSafe.minY
