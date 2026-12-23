@@ -44,6 +44,28 @@ private var gmtCalendar: Calendar {
     ])
 }
 
+@Test func dayContainingInstantDependsOnTimeZone() throws {
+    let instant = try #require(ISO8601DateFormatter().date(from: "2026-04-15T02:00:00Z"))
+    let losAngeles = try #require(TimeZone(identifier: "America/Los_Angeles"))
+    #expect(PeriodKey.day(containing: instant, timeZone: .gmt).rawValue == "2026-04-15")
+    #expect(PeriodKey.day(containing: instant, timeZone: losAngeles).rawValue == "2026-04-14")
+    #expect(PeriodKey.day(containing: instant, timeZone: losAngeles).level == .day)
+}
+
+@Test func dayContainingZeroPadsMonthAndDay() throws {
+    let instant = try #require(ISO8601DateFormatter().date(from: "2026-01-05T12:00:00Z"))
+    #expect(PeriodKey.day(containing: instant, timeZone: .gmt).rawValue == "2026-01-05")
+}
+
+@Test func containedDaysFor9999W52DropsDaysBeyondRepresentableYear() throws {
+    let week = try #require(PeriodKey(rawValue: "9999-W52"))
+    let days = week.containedDays(calendar: gmtCalendar)
+    #expect(days.map(\.rawValue) == [
+        "9999-12-27", "9999-12-28", "9999-12-29", "9999-12-30", "9999-12-31",
+    ])
+    #expect(days.allSatisfy { $0.rawValue.hasPrefix("9999-") })
+}
+
 @Test func nonDayWeekLevelsHaveNoDateInterval() throws {
     #expect(PeriodKey.life.dateInterval(calendar: gmtCalendar) == nil)
     #expect(try #require(PeriodKey(rawValue: "2026")).dateInterval(calendar: gmtCalendar) == nil)

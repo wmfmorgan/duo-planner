@@ -2,7 +2,7 @@ import SwiftUI
 import DuoPlannerCore
 
 struct RootShellView: View {
-    var router: PlannerRouter
+    @Bindable var router: PlannerRouter
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.modelContext) private var modelContext
     @State private var session: SpreadSession?
@@ -11,16 +11,31 @@ struct RootShellView: View {
     #endif
 
     var body: some View {
-        GeometryReader { proxy in
-            let posture = derivedPosture(size: proxy.size)
-            VStack(spacing: 8) {
-                chrome
-                workspace
+        // Reading session here makes Today draw at launch; todayDrawsContentAfterLaunch covers it.
+        let currentSession = session
+        TabView(selection: $router.selectedTab) {
+            Tab(PlannerTab.today.title, systemImage: PlannerTab.today.symbolName, value: PlannerTab.today) {
+                postured(.today) {
+                    TwoPageSpreadShell {
+                        leftPane(session: currentSession)
+                    } right: {
+                        rightPane(session: currentSession)
+                    }
+                }
             }
-            .environment(\.displayPosture, posture)
+            Tab(PlannerTab.goals.title, systemImage: PlannerTab.goals.symbolName, value: PlannerTab.goals) {
+                postured(.goals) { TabPlaceholderView(tab: .goals) }
+            }
+            Tab(PlannerTab.tasks.title, systemImage: PlannerTab.tasks.symbolName, value: PlannerTab.tasks) {
+                postured(.tasks) { TabPlaceholderView(tab: .tasks) }
+            }
+            Tab(PlannerTab.vision.title, systemImage: PlannerTab.vision.symbolName, value: PlannerTab.vision) {
+                postured(.vision) { TabPlaceholderView(tab: .vision) }
+            }
         }
-        .padding(8)
-        .accessibilityIdentifier("root-shell")
+        #if DEBUG
+        .overlay(alignment: .topTrailing) { postureControls }
+        #endif
         .task(id: router.activeSpread) {
             if session == nil {
                 session = SpreadSession(
@@ -30,6 +45,15 @@ struct RootShellView: View {
             }
             await session?.load(period: router.activeSpread)
         }
+    }
+
+    private func postured<Content: View>(_ tab: PlannerTab, @ViewBuilder content: () -> Content) -> some View {
+        let content = content()
+        return GeometryReader { proxy in
+            content.environment(\.displayPosture, derivedPosture(size: proxy.size))
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("tab-\(tab.rawValue)")
     }
 
     private func derivedPosture(size: CGSize) -> DisplayPosture {
@@ -49,100 +73,36 @@ struct RootShellView: View {
         #endif
     }
 
-    private var chrome: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack {
-                    ForEach(TimeframeLevel.allCases, id: \.self) { level in
-                        Button(level.rawValue) { router.jump(to: samplePeriod(for: level)) }
-                            .buttonStyle(.bordered)
-                    }
-                }
-            }
-            HStack {
-                Button("Back") { router.back() }
-                Button("Anchor") { router.setScrollAnchor("row-3") }
-                #if DEBUG
+    #if DEBUG
+    @ViewBuilder
+    private var postureControls: some View {
+        if ProcessInfo.processInfo.arguments.contains("-postureControls") {
+            Menu {
                 Button("Fold") { postureOverride = .folded }
                 Button("Unfold") { postureOverride = .unfolded }
                 Button("Auto") { postureOverride = .automatic }
-                #endif
+            } label: {
+                Image(systemName: "rectangle.split.2x1")
+                    .frame(width: 44, height: 44)
             }
+            .accessibilityLabel("Posture")
         }
     }
+    #endif
 
     @ViewBuilder
-    private var workspace: some View {
-        if router.selectedTab == .goals {
-            goalTreePane(focusedGoalID: router.selectedGoalID)
-        } else {
-            TwoPageSpreadShell {
-                leftPane
-            } right: {
-                rightPane
-            }
-        }
-    }
-
-    @ViewBuilder
-    private var leftPane: some View {
+    private func leftPane(session: SpreadSession?) -> some View {
         if let session, router.activeSpread.level == .day || router.activeSpread.level == .week {
             DayWeekLeftPane(period: router.activeSpread, session: session, router: router)
         } else if let session {
             HigherLevelLeftPane(session: session, router: router)
-        } else {
-            spreadPane(title: "Left")
         }
     }
 
     @ViewBuilder
-    private var rightPane: some View {
+    private func rightPane(session: SpreadSession?) -> some View {
         if let session {
             SpreadGoalsPane(period: router.activeSpread, session: session, router: router)
-        } else {
-            spreadPane(title: "Right")
-        }
-    }
-
-    private func spreadPane(title: String) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("\(title) · \(router.activeSpread.rawValue)")
-            Text("Selected: \(router.selectedGoalID?.uuidString ?? "none")")
-            Text("Anchor: \(router.currentScrollAnchor ?? "none")")
-            Button("Open demo goal") { router.openGoal(demoGoal) }
-            Spacer()
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .padding(8)
-        .background(.thinMaterial)
-    }
-
-    private func goalTreePane(focusedGoalID: UUID?) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Goal Tree")
-            Text("Focused: \(focusedGoalID?.uuidString ?? "none")")
-            Button("Show on Spread") { router.showOnSpread(demoGoal) }
-            Button("Back") { router.back() }
-            Spacer()
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .padding(8)
-    }
-
-    private var demoGoal: Goal {
-        Goal(id: Self.demoGoalID, title: "Demo goal", periodKey: router.activeSpread)
-    }
-
-    private static let demoGoalID = UUID(uuidString: "AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE") ?? UUID()
-
-    private func samplePeriod(for level: TimeframeLevel) -> PeriodKey {
-        switch level {
-        case .life: .life
-        case .year: PeriodKey(rawValue: "2026") ?? .life
-        case .quarter: PeriodKey(rawValue: "2026-Q2") ?? .life
-        case .month: PeriodKey(rawValue: "2026-04") ?? .life
-        case .week: PeriodKey(rawValue: "2026-W16") ?? .life
-        case .day: PeriodKey(rawValue: "2026-04-15") ?? .life
         }
     }
 }
