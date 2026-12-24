@@ -68,9 +68,8 @@ struct TabShellTests {
         defer { shell.close() }
         #expect(await shell.waitForSelectedTab(.today))
 
-        let tabBarController = try #require(shell.tabBarController)
-        let contentView = try #require(tabBarController.selectedViewController?.view)
-        let sampleRect = try sampleContentRect(contentView: contentView, shell: shell)
+        let sampleRect = try #require(shell.tabContentSafeRect(), "tab content safe rect missing")
+        #expect(!sampleRect.isEmpty, "sample rect empty")
 
         var foundContrast = false
         let deadline = ContinuousClock.now + .seconds(5)
@@ -105,9 +104,9 @@ struct TabShellTests {
                 logLines.append("[safe-area] requestGeometryUpdate(\(name)) error: \(error)")
             }
             if !rotated {
-                logLines.append("[safe-area] window did not reach \(name); size=\(shell.window.bounds.size)")
+                logLines.append("[safe-area] window did not reach or settle in \(name); size=\(shell.window.bounds.size)")
             }
-            #expect(rotated, "window did not reach \(name)")
+            #expect(rotated, "window did not reach or settle in \(name)")
 
             let tabBarController = try #require(shell.tabBarController, "UITabBarController not found")
             let contentView = try #require(tabBarController.selectedViewController?.view)
@@ -124,6 +123,7 @@ struct TabShellTests {
 
             if vertical {
                 sideBarObserved = true
+                #expect(edge == "left" ? insets.left > insets.right : insets.right > insets.left)
                 let strips = verticalTabBarPixelStrips(
                     safeRect: safeRect,
                     windowBounds: shell.window.bounds,
