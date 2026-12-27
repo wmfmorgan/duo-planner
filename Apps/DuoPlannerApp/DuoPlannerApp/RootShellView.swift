@@ -25,7 +25,7 @@ struct RootShellView: View {
         TabView(selection: $router.selectedTab) {
             Tab(PlannerTab.today.title, systemImage: PlannerTab.today.symbolName, value: PlannerTab.today) {
                 postured(.today) {
-                    TwoPageSpreadShell {
+                    TodaySpreadView(period: router.activeSpread) {
                         leftPane(session: currentSession)
                     } right: {
                         rightPane(session: currentSession)
