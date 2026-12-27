@@ -208,6 +208,22 @@ struct TodayHeaderTests {
     }
 }
 
+private struct ProbeTodaySpread: View {
+    var period: PeriodKey
+    var tracker: PaneProbeTracker
+    @State private var router = PlannerRouter()
+
+    var body: some View {
+        TodaySpreadView(period: period, router: router) {
+            PaneProbe(slot: "left", tracker: tracker)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } right: {
+            PaneProbe(slot: "right", tracker: tracker)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+}
+
 @MainActor
 final class HostedTodaySpread {
     let window: UIWindow
@@ -222,16 +238,10 @@ final class HostedTodaySpread {
         let probeTracker = PaneProbeTracker()
         let day = try #require(PeriodKey(rawValue: "2026-04-15"))
         try self.init(size: size) {
-            TodaySpreadView(period: day) {
-                PaneProbe(slot: "left", tracker: probeTracker)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } right: {
-                PaneProbe(slot: "right", tracker: probeTracker)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
-            .environment(\.displayPosture, posture)
-            .environment(\.layoutDirection, layoutDirection)
-            .environment(\.dynamicTypeSize, dynamicTypeSize)
+            ProbeTodaySpread(period: day, tracker: probeTracker)
+                .environment(\.displayPosture, posture)
+                .environment(\.layoutDirection, layoutDirection)
+                .environment(\.dynamicTypeSize, dynamicTypeSize)
         }
     }
 

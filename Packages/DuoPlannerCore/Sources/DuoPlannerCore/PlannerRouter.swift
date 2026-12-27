@@ -32,6 +32,18 @@ public enum PresentedSheet: Equatable, Sendable {
     case rolloverReview
 }
 
+public enum TodaySegment: String, CaseIterable, Equatable, Hashable, Sendable {
+    case goalsAndTasks
+    case schedule
+
+    public var title: String {
+        switch self {
+        case .goalsAndTasks: "Goals & Tasks"
+        case .schedule: "Schedule"
+        }
+    }
+}
+
 public struct PlannerDestination: Equatable, Hashable, Sendable {
     public var tab: PlannerTab
     public var spread: PeriodKey
@@ -63,6 +75,7 @@ public final class PlannerRouter {
     public private(set) var presentedSheet: PresentedSheet?
     public var activeEditorID: UUID?
     public var scrollAnchors: [PeriodKey: String]
+    public var todaySegment: TodaySegment
 
     public init(
         activeSpread: PeriodKey = .life,
@@ -73,7 +86,8 @@ public final class PlannerRouter {
         paths: [PlannerTab: [PlannerRoute]] = [:],
         presentedSheet: PresentedSheet? = nil,
         activeEditorID: UUID? = nil,
-        scrollAnchors: [PeriodKey: String] = [:]
+        scrollAnchors: [PeriodKey: String] = [:],
+        todaySegment: TodaySegment = .goalsAndTasks
     ) {
         self.activeSpread = activeSpread
         self.selectedTab = selectedTab
@@ -84,6 +98,7 @@ public final class PlannerRouter {
         self.presentedSheet = presentedSheet
         self.activeEditorID = activeEditorID
         self.scrollAnchors = scrollAnchors
+        self.todaySegment = todaySegment
     }
 
     public var currentScrollAnchor: String? { scrollAnchors[activeSpread] }

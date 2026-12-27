@@ -195,6 +195,7 @@ private struct CalendarFixture {
     var provider: CountingCalendarEventProvider
     var frames: CalendarFrameBox
     var container: ModelContainer
+    var router: PlannerRouter
 
     func waitUntilIdentifier(_ identifier: String) async -> Bool {
         await waitUntil { self.frames.values[identifier] != nil }
@@ -248,6 +249,7 @@ private func makeFixture(
     let session = SpreadSession(repository: goalRepo, calendar: provider)
     await session.load(period: day)
     let frames = CalendarFrameBox()
+    let router = PlannerRouter(activeSpread: day)
     let resolved = posture ?? unfoldedLayout(size: size, division: nil)
     let host = try HostedTodaySpread(size: size) {
         Group {
@@ -257,7 +259,7 @@ private func makeFixture(
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(TabPlaceholderView.canvas)
             } else {
-                TodaySpreadView(period: day) {
+                TodaySpreadView(period: day, router: router, session: session, now: resolvedNow) {
                     TodayCalendarTimelinePane(period: day, session: session, now: resolvedNow)
                 } right: {
                     TodayGoalsTasksPane(period: day, session: session, taskRepository: taskRepo)
@@ -267,7 +269,7 @@ private func makeFixture(
         .onPreferenceChange(TodayFramePreferenceKey.self) { frames.values = $0 }
         .environment(\.displayPosture, resolved)
     }
-    return CalendarFixture(host: host, session: session, provider: provider, frames: frames, container: container)
+    return CalendarFixture(host: host, session: session, provider: provider, frames: frames, container: container, router: router)
 }
 
 @MainActor

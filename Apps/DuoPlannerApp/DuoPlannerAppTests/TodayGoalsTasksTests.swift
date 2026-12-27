@@ -45,6 +45,12 @@ struct TodayGoalsTasksTests {
         defer { empty.host.close() }
         #expect(await empty.waitUntilIdentifier("today-goals-empty"))
         #expect(await empty.waitUntilIdentifier("today-tasks-empty"))
+        let goalsEmpty = try #require(empty.measuredFrame("today-goals-empty"))
+        let goalsCard = try #require(empty.measuredFrame("today-goals-card"))
+        let tasksEmpty = try #require(empty.measuredFrame("today-tasks-empty"))
+        let tasksCard = try #require(empty.measuredFrame("today-tasks-card"))
+        #expect(goalsEmpty.width >= goalsCard.width - 34)
+        #expect(tasksEmpty.width >= tasksCard.width - 34)
 
         let fixture = try await makeFixture()
         defer { fixture.host.close() }
@@ -165,6 +171,7 @@ private struct PaneFixture {
     var container: ModelContainer
     var frames: TodayFrameBox
     var tasks: [TaskItem]
+    var router: PlannerRouter
 
     func waitUntilIdentifier(_ identifier: String) async -> Bool {
         await waitUntil { self.frames.values[identifier] != nil }
@@ -222,6 +229,7 @@ private func makeFixture(
     await session.load(period: day)
     let resolved = posture ?? unfoldedLayout(size: size, division: nil)
     let frames = TodayFrameBox()
+    let router = PlannerRouter(activeSpread: day)
     let host = try HostedTodaySpread(size: size) {
         Group {
             if paneOnly {
@@ -230,7 +238,7 @@ private func makeFixture(
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(TabPlaceholderView.canvas)
             } else {
-                TodaySpreadView(period: day) {
+                TodaySpreadView(period: day, router: router, session: session) {
                     Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity)
                 } right: {
                     TodayGoalsTasksPane(period: day, session: session, taskRepository: taskRepo)
@@ -241,7 +249,7 @@ private func makeFixture(
         .environment(\.displayPosture, resolved)
         .environment(\.dynamicTypeSize, typeSize)
     }
-    return PaneFixture(host: host, session: session, container: container, frames: frames, tasks: seededTasks)
+    return PaneFixture(host: host, session: session, container: container, frames: frames, tasks: seededTasks, router: router)
 }
 
 @MainActor
