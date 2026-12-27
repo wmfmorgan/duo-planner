@@ -102,6 +102,10 @@ jobs:
             duo-today-goals-landscape.png
             duo-today-goals-horizontal-fold.png
             duo-today-goals-compact.png
+            duo-today-calendar-portrait.png
+            duo-today-calendar-landscape.png
+            duo-today-calendar-horizontal-fold.png
+            duo-today-calendar-compact.png
           )
           if [ -n "${SIM_UDID:-}" ]; then
             SIM_DATA="$HOME/Library/Developer/CoreSimulator/Devices/$SIM_UDID/data"
