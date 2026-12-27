@@ -98,6 +98,10 @@ jobs:
             duo-spread-flat.png
             duo-spread-vertical-fold.png
             duo-spread-horizontal-fold.png
+            duo-today-goals-portrait.png
+            duo-today-goals-landscape.png
+            duo-today-goals-horizontal-fold.png
+            duo-today-goals-compact.png
           )
           if [ -n "${SIM_UDID:-}" ]; then
             SIM_DATA="$HOME/Library/Developer/CoreSimulator/Devices/$SIM_UDID/data"

@@ -5,17 +5,22 @@ struct RootShellView: View {
     @Bindable var router: PlannerRouter
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.scenePhase) private var scenePhase
     @State private var session: SpreadSession?
+    @State private var taskRepository: SwiftDataTaskRepository?
+    @State private var todayPeriod: PeriodKey
     #if DEBUG
     @State private var postureOverride: DisplayPostureOverride
 
-    init(router: PlannerRouter, postureOverride: DisplayPostureOverride = .automatic) {
+    init(router: PlannerRouter, postureOverride: DisplayPostureOverride = .automatic, now: Date = Date(), timeZone: TimeZone = .current) {
         self.router = router
         _postureOverride = State(initialValue: postureOverride)
+        _todayPeriod = State(initialValue: PeriodKey.day(containing: now, timeZone: timeZone))
     }
     #else
-    init(router: PlannerRouter) {
+    init(router: PlannerRouter, now: Date = Date(), timeZone: TimeZone = .current) {
         self.router = router
+        _todayPeriod = State(initialValue: PeriodKey.day(containing: now, timeZone: timeZone))
     }
     #endif
 
@@ -25,8 +30,8 @@ struct RootShellView: View {
         TabView(selection: $router.selectedTab) {
             Tab(PlannerTab.today.title, systemImage: PlannerTab.today.symbolName, value: PlannerTab.today) {
                 postured(.today) {
-                    TodaySpreadView(period: router.activeSpread) {
-                        leftPane(session: currentSession)
+                    TodaySpreadView(period: todayPeriod) {
+                        ScrollView { leftPane(session: currentSession) }
                     } right: {
                         rightPane(session: currentSession)
                     }
@@ -45,14 +50,18 @@ struct RootShellView: View {
         #if DEBUG
         .overlay(alignment: .topTrailing) { postureControls }
         #endif
-        .task(id: router.activeSpread) {
+        .task(id: todayPeriod) {
+            if taskRepository == nil { taskRepository = SwiftDataTaskRepository(context: modelContext) }
             if session == nil {
                 session = SpreadSession(
                     repository: SwiftDataGoalRepository(context: modelContext),
                     calendar: EventKitCalendarProvider()
                 )
             }
-            await session?.load(period: router.activeSpread)
+            await session?.load(period: todayPeriod)
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { todayPeriod = PeriodKey.day(containing: Date(), timeZone: .current) }
         }
     }
 
@@ -112,17 +121,15 @@ struct RootShellView: View {
 
     @ViewBuilder
     private func leftPane(session: SpreadSession?) -> some View {
-        if let session, router.activeSpread.level == .day || router.activeSpread.level == .week {
-            DayWeekLeftPane(period: router.activeSpread, session: session, router: router)
-        } else if let session {
-            HigherLevelLeftPane(session: session, router: router)
+        if let session {
+            DayWeekLeftPane(period: todayPeriod, session: session, router: router)
         }
     }
 
     @ViewBuilder
     private func rightPane(session: SpreadSession?) -> some View {
-        if let session {
-            SpreadGoalsPane(period: router.activeSpread, session: session, router: router)
+        if let session, let taskRepository {
+            TodayGoalsTasksPane(period: todayPeriod, session: session, taskRepository: taskRepository)
         }
     }
 }

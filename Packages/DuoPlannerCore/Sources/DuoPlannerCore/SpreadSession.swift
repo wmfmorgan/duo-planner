@@ -97,8 +97,12 @@ public final class SpreadSession {
     }
 
     public func toggle(_ goal: Goal, period: PeriodKey) async {
+        await setStatus(goal, to: goal.status == .completed ? .active : .completed, period: period)
+    }
+
+    public func setStatus(_ goal: Goal, to status: GoalStatus, period: PeriodKey) async {
         var updated = goal
-        updated.status = goal.status == .completed ? .active : .completed
+        updated.status = status
         updated.updatedAt = Date()
         do {
             try await repository.save(updated)

@@ -152,6 +152,21 @@ private func event(
 }
 
 @MainActor
+@Test func setStatusWritesDoingAndFailureKeepsUpdateMessage() async throws {
+    let day = try #require(PeriodKey(rawValue: "2026-04-15"))
+    let repo = MemoryGoalRepository()
+    let goal = Goal(title: "Day focus", periodKey: day)
+    try await repo.save(goal)
+    let session = SpreadSession(repository: repo, calendar: StubCalendarEventProvider(status: .denied))
+    await session.load(period: day)
+    await session.setStatus(goal, to: .doing, period: day)
+    #expect(session.goals.first?.status == .doing)
+    let failing = SpreadSession(repository: FailingSaveRepository(), calendar: StubCalendarEventProvider(status: .denied))
+    await failing.setStatus(goal, to: .done, period: day)
+    #expect(failing.lastErrorMessage == SpreadSession.updateGoalErrorMessage)
+}
+
+@MainActor
 @Test func toggleFailureSetsUpdateGoalErrorMessage() async throws {
     let day = try #require(PeriodKey(rawValue: "2026-04-15"))
     let session = SpreadSession(
