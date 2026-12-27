@@ -8,17 +8,19 @@ struct RootShellView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var session: SpreadSession?
     @State private var taskRepository: SwiftDataTaskRepository?
-    @State private var todayPeriod = PeriodKey.day(containing: Date(), timeZone: .current)
+    @State private var todayPeriod: PeriodKey
     #if DEBUG
     @State private var postureOverride: DisplayPostureOverride
 
-    init(router: PlannerRouter, postureOverride: DisplayPostureOverride = .automatic) {
+    init(router: PlannerRouter, postureOverride: DisplayPostureOverride = .automatic, now: Date = Date(), timeZone: TimeZone = .current) {
         self.router = router
         _postureOverride = State(initialValue: postureOverride)
+        _todayPeriod = State(initialValue: PeriodKey.day(containing: now, timeZone: timeZone))
     }
     #else
-    init(router: PlannerRouter) {
+    init(router: PlannerRouter, now: Date = Date(), timeZone: TimeZone = .current) {
         self.router = router
+        _todayPeriod = State(initialValue: PeriodKey.day(containing: now, timeZone: timeZone))
     }
     #endif
 
@@ -28,7 +30,7 @@ struct RootShellView: View {
         TabView(selection: $router.selectedTab) {
             Tab(PlannerTab.today.title, systemImage: PlannerTab.today.symbolName, value: PlannerTab.today) {
                 postured(.today) {
-                    TodaySpreadView(period: todayPeriod, session: currentSession) {
+                    TodaySpreadView(period: todayPeriod) {
                         ScrollView { leftPane(session: currentSession) }
                     } right: {
                         rightPane(session: currentSession)

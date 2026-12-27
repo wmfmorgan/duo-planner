@@ -16,11 +16,14 @@ struct TodayGoalsTasksTests {
         try await repo.save(goal)
         let session = SpreadSession(repository: repo, calendar: StubCalendarEventProvider(status: .denied))
         await session.load(period: day)
-        await session.setStatus(goal, to: .doing, period: day)
-        #expect(session.goals.first?.status == .doing)
-        await session.setStatus(try #require(session.goals.first), to: .cancelled, period: day)
-        #expect(session.goals.first?.status == .cancelled)
-        #expect(session.lastErrorMessage == nil)
+        for status in [GoalStatus.active, .doing, .completed, .cancelled] {
+            await session.setStatus(try #require(session.goals.first), to: status, period: day)
+            #expect(session.goals.first?.status == status)
+            #expect(session.lastErrorMessage == nil)
+        }
+        let failing = SpreadSession(repository: FailingGoalRepository(), calendar: StubCalendarEventProvider(status: .denied))
+        await failing.setStatus(goal, to: .done, period: day)
+        #expect(failing.lastErrorMessage == SpreadSession.updateGoalErrorMessage)
     }
 
     @Test func quickAddCreatesTodaysDayGoal() async throws {
@@ -38,31 +41,56 @@ struct TodayGoalsTasksTests {
     }
 
     @Test func paneShowsEmptySectionsQuickAddAndReadOnlyTasks() async throws {
+        let empty = try await makeFixture(empty: true)
+        defer { empty.host.close() }
+        #expect(await empty.waitUntilIdentifier("today-goals-empty"))
+        #expect(await empty.waitUntilIdentifier("today-tasks-empty"))
+
         let fixture = try await makeFixture()
         defer { fixture.host.close() }
+        let goal = try #require(fixture.session.goals.first { $0.title == "Ship pane" })
+        let task = try #require(fixture.tasks.first)
         #expect(await fixture.waitUntilIdentifier("today-quick-add"))
-        #expect(await fixture.waitUntilIdentifier("today-task-row"))
+        #expect(await fixture.waitUntilIdentifier("today-task-row-\(task.id.uuidString)"))
         #expect(fixture.measuredFrame("today-quick-add-button").map { $0.width >= 44 && $0.height >= 44 } == true)
         #expect(fixture.measuredFrame("today-goals-header") != nil)
         #expect(fixture.measuredFrame("today-tasks-header") != nil)
         #expect(fixture.measuredFrame("today-goals-card") != nil)
         #expect(fixture.measuredFrame("today-tasks-card") != nil)
-        #expect(fixture.measuredFrame("today-goal-status").map { $0.width >= 44 && $0.height >= 44 } == true)
-        #expect(fixture.measuredFrame("today-goal-progress").map { abs($0.height - 6) <= 1 } == true)
-        let task = try #require(fixture.measuredFrame("today-task-row"))
+        #expect(fixture.measuredFrame("today-goal-status-\(goal.id.uuidString)").map { $0.width >= 44 && $0.height >= 44 } == true)
+        #expect(fixture.measuredFrame("today-goal-progress-\(goal.id.uuidString)").map { abs($0.height - 6) <= 1 } == true)
+        let taskFrame = try #require(fixture.measuredFrame("today-task-row-\(task.id.uuidString)"))
         let card = try #require(fixture.measuredFrame("today-tasks-card"))
-        #expect(task.minX >= card.minX + 15)
-        #expect(TodayGoalsTasksPane.taskAccessibilityLabel(TaskItem(title: "Buy milk", status: .toDo)) == "Buy milk, task, status To Do")
+        #expect(taskFrame.minX >= card.minX + 15)
+        #expect(TodayGoalsTasksPane.taskAccessibilityLabel(task) == "Buy milk, task, status To Do")
+        let cancelled = try #require(fixture.session.goals.first { $0.status == .cancelled })
+        #expect(fixture.measuredFrame("today-goal-progress-\(cancelled.id.uuidString)") == nil)
     }
 
     @Test func paneUsesInjectedTodayRatherThanAWeekSpread() async throws {
         let day = try #require(PeriodKey(rawValue: "2026-04-15"))
         let week = try #require(PeriodKey(rawValue: "2026-W16"))
-        let fixture = try await makeFixture(day: day, extraGoals: [Goal(title: "Week goal", periodKey: week)])
-        defer { fixture.host.close() }
-        #expect(await fixture.waitUntilIdentifier("today-goal-row"))
-        #expect(Set(fixture.session.goals.map(\.title)) == ["Ship pane", "Cancelled walk"])
-        #expect(!fixture.session.goals.map(\.title).contains("Week goal"))
+        let now = try #require(day.dateInterval()?.start.addingTimeInterval(3_600))
+        let (goalRepo, container) = try makeGoalRepository()
+        defer { _ = container }
+        let dayGoal = Goal(title: "Ship pane", periodKey: day, status: .doing)
+        try await goalRepo.save(dayGoal)
+        try await goalRepo.save(Goal(title: "Week goal", periodKey: week))
+        let router = PlannerRouter(activeSpread: week)
+        let frames = TodayFrameBox()
+        let host = try HostedTodaySpread(size: CGSize(width: 669, height: 951)) {
+            RootShellView(router: router, postureOverride: .unfolded, now: now, timeZone: TimeZone(secondsFromGMT: 0)!)
+                .modelContainer(container)
+                .environment(\.horizontalSizeClass, .regular)
+                .onPreferenceChange(TodayFramePreferenceKey.self) { frames.values = $0 }
+        }
+        defer { host.close() }
+        #expect(router.activeSpread == week)
+        #expect(await waitUntil { frames.values["today-goal-row-\(dayGoal.id.uuidString)"] != nil })
+        #expect(frames.values["today-goal-row-\(dayGoal.id.uuidString)"] != nil)
+        let weekGoals = try await goalRepo.goals(for: week)
+        let weekID = try #require(weekGoals.first?.id)
+        #expect(frames.values["today-goal-row-\(weekID.uuidString)"] == nil)
         #expect(TodayHeaderView.dateText(period: day, locale: Locale(identifier: "en_US"), timeZone: TimeZone(secondsFromGMT: 0)!) == "Wednesday, Apr 15")
     }
 
@@ -72,12 +100,18 @@ struct TodayGoalsTasksTests {
         for domain in LifeDomain.allCases {
             extras.append(Goal(title: domain.rawValue, periodKey: .life, domain: domain))
         }
-        let fixture = try await makeFixture(day: day, extraGoals: extras, linkDayGoalsToLife: true)
+        let fixture = try await makeFixture(day: day, extraGoals: extras, linkDayGoalsToLife: true, seedLooseGoal: true)
         defer { fixture.host.close() }
         #expect(LifeDomain.allCases.count == 8)
-        #expect(await fixture.waitUntilIdentifier("today-goal-row"))
-        let unresolved = Goal(title: "Loose", periodKey: day)
-        #expect(GoalCascade.resolvedDomain(of: unresolved.id, in: [unresolved]) == nil)
+        for domain in LifeDomain.allCases {
+            let goal = try #require(fixture.session.goals.first { $0.title == "\(domain.rawValue) day" })
+            #expect(await fixture.waitUntilIdentifier("today-goal-domain-\(goal.id.uuidString)"))
+            #expect(GoalCascade.resolvedDomain(of: goal.id, in: fixture.session.catalog) == domain)
+        }
+        let loose = try #require(fixture.session.goals.first { $0.title == "Loose" })
+        #expect(await fixture.waitUntilIdentifier("today-goal-row-\(loose.id.uuidString)"))
+        #expect(fixture.measuredFrame("today-goal-domain-\(loose.id.uuidString)") == nil)
+        #expect(GoalCascade.resolvedDomain(of: loose.id, in: fixture.session.catalog) == nil)
     }
 
     @Test func cancelledGoalsAreExcludedFromRollupPercent() throws {
@@ -130,6 +164,7 @@ private struct PaneFixture {
     var session: SpreadSession
     var container: ModelContainer
     var frames: TodayFrameBox
+    var tasks: [TaskItem]
 
     func waitUntilIdentifier(_ identifier: String) async -> Bool {
         await waitUntil { self.frames.values[identifier] != nil }
@@ -150,6 +185,8 @@ private func makeFixture(
     day: PeriodKey = PeriodKey.day(containing: Date(), timeZone: .current),
     extraGoals: [Goal] = [],
     linkDayGoalsToLife: Bool = false,
+    seedLooseGoal: Bool = false,
+    empty: Bool = false,
     size: CGSize = CGSize(width: 669, height: 951),
     posture: DisplayPosture? = nil,
     typeSize: DynamicTypeSize = .large,
@@ -162,15 +199,25 @@ private func makeFixture(
         try await goalRepo.save(goal)
         if let domain = goal.domain { lifeIDs[domain] = goal.id }
     }
-    if linkDayGoalsToLife {
-        for domain in LifeDomain.allCases {
-            try await goalRepo.save(Goal(title: "\(domain.rawValue) day", periodKey: day, parentID: lifeIDs[domain]))
+    var seededTasks: [TaskItem] = []
+    if !empty {
+        if linkDayGoalsToLife {
+            for domain in LifeDomain.allCases {
+                try await goalRepo.save(Goal(title: "\(domain.rawValue) day", periodKey: day, parentID: lifeIDs[domain]))
+            }
+            if seedLooseGoal {
+                try await goalRepo.save(Goal(title: "Loose", periodKey: day))
+            }
+        } else {
+            let life = Goal(title: "Thriving Health", periodKey: .life, domain: .health)
+            try await goalRepo.save(life)
+            try await goalRepo.save(Goal(title: "Ship pane", periodKey: day, parentID: life.id, status: .doing))
+            try await goalRepo.save(Goal(title: "Cancelled walk", periodKey: day, status: .cancelled))
         }
-    } else {
-        try await goalRepo.save(Goal(title: "Ship pane", periodKey: day, status: .doing))
-        try await goalRepo.save(Goal(title: "Cancelled walk", periodKey: day, status: .cancelled))
+        let task = TaskItem(title: "Buy milk", status: .toDo, dueDate: day.dateInterval()?.start.addingTimeInterval(3_600))
+        try await taskRepo.save(task)
+        seededTasks = [task]
     }
-    try await taskRepo.save(TaskItem(title: "Buy milk", status: .toDo, dueDate: day.dateInterval()?.start.addingTimeInterval(3_600)))
     let session = SpreadSession(repository: goalRepo, calendar: StubCalendarEventProvider(status: .denied))
     await session.load(period: day)
     let resolved = posture ?? unfoldedLayout(size: size, division: nil)
@@ -180,8 +227,10 @@ private func makeFixture(
             if paneOnly {
                 TodayGoalsTasksPane(period: day, session: session, taskRepository: taskRepo)
                     .padding(.horizontal, 20)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(TabPlaceholderView.canvas)
             } else {
-                TodaySpreadView(period: day, session: session) {
+                TodaySpreadView(period: day) {
                     Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity)
                 } right: {
                     TodayGoalsTasksPane(period: day, session: session, taskRepository: taskRepo)
@@ -192,7 +241,7 @@ private func makeFixture(
         .environment(\.displayPosture, resolved)
         .environment(\.dynamicTypeSize, typeSize)
     }
-    return PaneFixture(host: host, session: session, container: container, frames: frames)
+    return PaneFixture(host: host, session: session, container: container, frames: frames, tasks: seededTasks)
 }
 
 @MainActor
@@ -209,4 +258,14 @@ private func makeGoalRepository() throws -> (SwiftDataGoalRepository, ModelConta
     let config = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
     let container = try ModelContainer(for: schema, migrationPlan: DuoPlannerMigrationPlan.self, configurations: config)
     return (SwiftDataGoalRepository(context: container.mainContext), container)
+}
+
+private actor FailingGoalRepository: GoalRepository {
+    func goals(for periodKey: PeriodKey) async throws -> [Goal] { [] }
+    func allGoals() async throws -> [Goal] { [] }
+    func goal(id: UUID) async throws -> Goal? { nil }
+    func descendants(of id: UUID) async throws -> [Goal] { [] }
+    func ancestors(of id: UUID) async throws -> [Goal] { [] }
+    func save(_ goal: Goal) async throws { throw GoalCascadeError.parentNotFound }
+    func delete(id: UUID) async throws {}
 }

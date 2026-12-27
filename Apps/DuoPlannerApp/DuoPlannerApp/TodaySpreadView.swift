@@ -3,13 +3,11 @@ import DuoPlannerCore
 
 struct TodaySpreadView<Left: View, Right: View>: View {
     var period: PeriodKey
-    var session: SpreadSession? = nil
     @ViewBuilder var left: () -> Left
     @ViewBuilder var right: () -> Right
     @Environment(\.displayPosture) private var posture
 
     var body: some View {
-        let _ = session?.goals
         TwoPageSpreadShell(header: {
             TodayHeaderView(period: period, twoPanes: posture != .folded)
                 .modifier(TodayPaneMargins(pane: .header))
