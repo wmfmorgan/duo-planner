@@ -53,9 +53,9 @@ struct TodayGoalsTasksPane: View {
                 .font(.body.weight(.semibold)).foregroundStyle(.white)
                 .frame(minWidth: 44, minHeight: 44).padding(.horizontal, 8)
                 .background(TodayInk.accent, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                .accessibilityIdentifier("today-quick-add-button")
+                .accessibilityIdentifier("today-quick-add-button").todayMeasured("today-quick-add-button")
         }
-        .padding(16).todayCard().accessibilityIdentifier("today-quick-add")
+        .padding(16).todayCard().accessibilityIdentifier("today-quick-add").todayMeasured("today-quick-add")
     }
 
     private var goalsSection: some View {
@@ -68,7 +68,7 @@ struct TodayGoalsTasksPane: View {
                     goalRow(goal)
                 }
             }
-            .padding(16).todayCard().accessibilityIdentifier("today-goals-card")
+            .padding(16).todayCard().accessibilityIdentifier("today-goals-card").todayMeasured("today-goals-card")
         }
     }
 
@@ -86,7 +86,7 @@ struct TodayGoalsTasksPane: View {
                     taskRow(task)
                 }
             }
-            .padding(16).todayCard().accessibilityIdentifier("today-tasks-card")
+            .padding(16).todayCard().accessibilityIdentifier("today-tasks-card").todayMeasured("today-tasks-card")
         }
     }
 
@@ -119,7 +119,7 @@ struct TodayGoalsTasksPane: View {
         .accessibilityAction(named: "Mark Doing") { Task { await apply(goal, .doing) } }
         .accessibilityAction(named: "Mark Done") { Task { await apply(goal, .done) } }
         .accessibilityAction(named: "Mark Cancelled") { Task { await apply(goal, .cancelled) } }
-        .accessibilityIdentifier("today-goal-row")
+        .accessibilityIdentifier("today-goal-row").todayMeasured("today-goal-row")
     }
 
     private func goalTitle(_ goal: Goal) -> some View {
@@ -140,7 +140,7 @@ struct TodayGoalsTasksPane: View {
         } primaryAction: {
             Task { await apply(goal, goal.status == .done || goal.status == .cancelled ? .toDo : .done) }
         }
-        .accessibilityIdentifier("today-goal-status")
+        .accessibilityIdentifier("today-goal-status").todayMeasured("today-goal-status")
     }
 
     @ViewBuilder private func domainPill(_ domain: LifeDomain?) -> some View {
@@ -159,7 +159,7 @@ struct TodayGoalsTasksPane: View {
                     .frame(width: max(0, proxy.size.width * progress))
             }
         }
-        .frame(height: 6).accessibilityIdentifier("today-goal-progress")
+        .frame(height: 6).accessibilityIdentifier("today-goal-progress").todayMeasured("today-goal-progress")
     }
 
     private func taskRow(_ task: TaskItem) -> some View {
@@ -175,8 +175,8 @@ struct TodayGoalsTasksPane: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 8)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(task.title), task, status \(TodayInk.statusName(task.status))")
-        .accessibilityIdentifier("today-task-row")
+        .accessibilityLabel(Self.taskAccessibilityLabel(task))
+        .accessibilityIdentifier("today-task-row").todayMeasured("today-task-row")
     }
 
     private func ancestorPath(_ goal: Goal) -> String? {
@@ -204,8 +204,13 @@ struct TodayGoalsTasksPane: View {
         tasks = (try? await taskRepository.tasks(matching: .today, today: period)) ?? []
     }
 
+    static func taskAccessibilityLabel(_ task: TaskItem) -> String {
+        "\(task.title), task, status \(TodayInk.statusName(task.status))"
+    }
+
     private func sectionHeader(_ text: String, id: String) -> some View {
-        Text(text).font(.caption.weight(.semibold)).tracking(0.7).foregroundStyle(TodayInk.secondary).accessibilityIdentifier(id)
+        Text(text).font(.caption.weight(.semibold)).tracking(0.7).foregroundStyle(TodayInk.secondary)
+            .accessibilityIdentifier(id).todayMeasured(id)
     }
 
     private func emptyCopy(_ text: String) -> some View { Text(text).font(.subheadline).foregroundStyle(TodayInk.secondary) }
@@ -247,9 +252,22 @@ private enum TodayInk {
     }
 }
 
+struct TodayFramePreferenceKey: PreferenceKey {
+    static var defaultValue: [String: CGRect] = [:]
+    static func reduce(value: inout [String: CGRect], nextValue: () -> [String: CGRect]) {
+        value.merge(nextValue(), uniquingKeysWith: { $1 })
+    }
+}
+
 private extension View {
     func todayCard() -> some View {
         background(Color.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(TodayInk.hairline, lineWidth: 1))
+    }
+
+    func todayMeasured(_ id: String) -> some View {
+        background(GeometryReader { proxy in
+            Color.clear.preference(key: TodayFramePreferenceKey.self, value: [id: proxy.frame(in: .global)])
+        })
     }
 }
