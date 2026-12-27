@@ -9,24 +9,29 @@ struct RootShellView: View {
     @State private var session: SpreadSession?
     @State private var taskRepository: SwiftDataTaskRepository?
     @State private var todayPeriod: PeriodKey
-    private let now: Date
+    @State private var currentNow: Date
+    private let nowOverride: Date?
     private let calendarProvider: any CalendarEventProvider
     #if DEBUG
     @State private var postureOverride: DisplayPostureOverride
 
-    init(router: PlannerRouter, postureOverride: DisplayPostureOverride = .automatic, now: Date = Date(), timeZone: TimeZone = .current, calendarProvider: any CalendarEventProvider = EventKitCalendarProvider()) {
+    init(router: PlannerRouter, postureOverride: DisplayPostureOverride = .automatic, now: Date? = nil, timeZone: TimeZone = .current, calendarProvider: any CalendarEventProvider = EventKitCalendarProvider()) {
         self.router = router
-        self.now = now
+        self.nowOverride = now
         self.calendarProvider = calendarProvider
+        let resolvedNow = now ?? Date()
         _postureOverride = State(initialValue: postureOverride)
-        _todayPeriod = State(initialValue: PeriodKey.day(containing: now, timeZone: timeZone))
+        _currentNow = State(initialValue: resolvedNow)
+        _todayPeriod = State(initialValue: PeriodKey.day(containing: resolvedNow, timeZone: timeZone))
     }
     #else
-    init(router: PlannerRouter, now: Date = Date(), timeZone: TimeZone = .current, calendarProvider: any CalendarEventProvider = EventKitCalendarProvider()) {
+    init(router: PlannerRouter, now: Date? = nil, timeZone: TimeZone = .current, calendarProvider: any CalendarEventProvider = EventKitCalendarProvider()) {
         self.router = router
-        self.now = now
+        self.nowOverride = now
         self.calendarProvider = calendarProvider
-        _todayPeriod = State(initialValue: PeriodKey.day(containing: now, timeZone: timeZone))
+        let resolvedNow = now ?? Date()
+        _currentNow = State(initialValue: resolvedNow)
+        _todayPeriod = State(initialValue: PeriodKey.day(containing: resolvedNow, timeZone: timeZone))
     }
     #endif
 
@@ -36,7 +41,7 @@ struct RootShellView: View {
         TabView(selection: $router.selectedTab) {
             Tab(PlannerTab.today.title, systemImage: PlannerTab.today.symbolName, value: PlannerTab.today) {
                 postured(.today) {
-                    TodaySpreadView(period: todayPeriod, router: router, session: currentSession, now: now) {
+                    TodaySpreadView(period: todayPeriod, router: router, session: currentSession, now: currentNow) {
                         leftPane(session: currentSession)
                     } right: {
                         rightPane(session: currentSession)
@@ -68,7 +73,8 @@ struct RootShellView: View {
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
-                let next = PeriodKey.day(containing: Date(), timeZone: .current)
+                currentNow = nowOverride ?? Date()
+                let next = PeriodKey.day(containing: currentNow, timeZone: .current)
                 if next == todayPeriod {
                     Task { await session?.load(period: todayPeriod) }
                 } else {
@@ -135,7 +141,7 @@ struct RootShellView: View {
     @ViewBuilder
     private func leftPane(session: SpreadSession?) -> some View {
         if let session {
-            TodayCalendarTimelinePane(period: todayPeriod, session: session, now: now)
+            TodayCalendarTimelinePane(period: todayPeriod, session: session, now: currentNow)
         }
     }
 

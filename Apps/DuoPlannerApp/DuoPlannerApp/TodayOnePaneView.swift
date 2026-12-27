@@ -44,7 +44,7 @@ struct TodayOnePaneView<Goals: View, Schedule: View>: View {
     }
 
     private var nextEvent: CalendarEventItem? {
-        guard let session, let day = period.dateInterval() else { return nil }
+        guard let session, let day = period.dateInterval(calendar: calendar) else { return nil }
         return TodayNextEvent.upcoming(
             events: session.events,
             authStatus: session.authStatus,
@@ -64,14 +64,14 @@ struct TodayOnePaneView<Goals: View, Schedule: View>: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Next on Apple Calendar (Read-only)")
                         .font(.caption)
-                        .foregroundStyle(TodayOnePaneInk.secondary)
+                        .foregroundStyle(CalendarInk.secondary)
                     Text(event.title)
                         .font(.subheadline.weight(.medium))
-                        .foregroundStyle(TodayOnePaneInk.primary)
+                        .foregroundStyle(CalendarInk.primary)
                     Text(TodayCalendarTimelinePane.timeText(event, calendar: calendar))
                         .font(.footnote)
                         .monospacedDigit()
-                        .foregroundStyle(TodayOnePaneInk.secondary)
+                        .foregroundStyle(CalendarInk.secondary)
                 }
                 Spacer(minLength: 0)
             }
@@ -93,17 +93,5 @@ struct TodayOnePaneView<Goals: View, Schedule: View>: View {
 
     static func openSchedule(on router: PlannerRouter) {
         router.todaySegment = .schedule
-    }
-}
-
-private enum TodayOnePaneInk {
-    static let primary = Color(red: 0x1C / 255, green: 0x19 / 255, blue: 0x17 / 255)
-    static let secondary = Color(red: 0x57 / 255, green: 0x53 / 255, blue: 0x4E / 255)
-}
-
-private extension CalendarEventItem {
-    var bar: Color {
-        let srgb = calendarColor ?? CalendarSRGB(red: 0x57 / 255, green: 0x53 / 255, blue: 0x4E / 255)
-        return Color(red: srgb.red, green: srgb.green, blue: srgb.blue)
     }
 }

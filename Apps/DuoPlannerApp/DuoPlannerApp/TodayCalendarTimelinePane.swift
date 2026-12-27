@@ -168,14 +168,14 @@ struct TodayCalendarTimelinePane: View {
     }
 }
 
-private enum CalendarInk {
+enum CalendarInk {
     static let primary = Color(red: 0x1C / 255, green: 0x19 / 255, blue: 0x17 / 255)
     static let secondary = Color(red: 0x57 / 255, green: 0x53 / 255, blue: 0x4E / 255)
     static let accent = Color(red: 0x1D / 255, green: 0x4E / 255, blue: 0xD8 / 255)
     static let hairline = Color(red: 0xE6 / 255, green: 0xE1 / 255, blue: 0xD8 / 255)
 }
 
-private extension CalendarEventItem {
+extension CalendarEventItem {
     var srgb: CalendarSRGB { calendarColor ?? CalendarSRGB(red: 0x57 / 255, green: 0x53 / 255, blue: 0x4E / 255) }
     var bar: Color { Color(red: srgb.red, green: srgb.green, blue: srgb.blue) }
     var fill: Color { Color(red: srgb.red * 0.12 + 0.88, green: srgb.green * 0.12 + 0.88, blue: srgb.blue * 0.12 + 0.88) }
