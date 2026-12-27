@@ -245,7 +245,7 @@ private func findAccessibilityMatch(
         return nil
     }
     guard let element = object as? NSObject else { return nil }
-    if element.accessibilityIdentifier == identifier {
+    if (object as? any UIAccessibilityIdentification)?.accessibilityIdentifier == identifier {
         let frame = window.convert(element.accessibilityFrame, from: nil)
         return (frame, element)
     }
