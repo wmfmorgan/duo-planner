@@ -1,0 +1,299 @@
+import SwiftData
+import SwiftUI
+import Testing
+import UIKit
+import DuoPlannerCore
+@testable import DuoPlannerApp
+
+@MainActor
+@Suite(.serialized)
+struct TodayCalendarTimelineTests {
+    @Test func srgbHelperConvertsRGBAndReturnsNilWhenMissing() {
+        let color = CGColor(srgbRed: 0.2, green: 0.4, blue: 0.6, alpha: 1)
+        let converted = EventKitCalendarProvider.srgb(from: color)
+        #expect(converted != nil)
+        #expect(abs((converted?.red ?? -1) - 0.2) < 0.02)
+        #expect(abs((converted?.green ?? -1) - 0.4) < 0.02)
+        #expect(abs((converted?.blue ?? -1) - 0.6) < 0.02)
+        #expect(EventKitCalendarProvider.srgb(from: nil) == nil)
+    }
+
+    @Test func notDeterminedPaneShowsConnectCalendarAndDoesNotRequestAccessOnLoad() async throws {
+        let fixture = try await makeFixture(status: .notDetermined)
+        defer { fixture.host.close() }
+        #expect(await fixture.waitUntilIdentifier("today-connect-calendar"))
+        #expect(fixture.measuredFrame("today-connect-calendar").map { $0.width >= 44 && $0.height >= 44 } == true)
+        #expect(fixture.measuredFrame("today-calendar-timeline") == nil)
+        #expect(await fixture.provider.requestCount == 0)
+        #expect(fixture.session.authStatus == .notDetermined)
+    }
+
+    @Test func connectCalendarButtonActionRequestsAccessOnceAndShowsEvents() async throws {
+        let day = try #require(PeriodKey(rawValue: "2026-04-15"))
+        let fixture = try await makeFixture(status: .notDetermined, events: sampleEvents(day: day))
+        defer { fixture.host.close() }
+        #expect(await fixture.waitUntilIdentifier("today-connect-calendar"))
+        #expect(fixture.measuredFrame("today-connect-calendar").map { $0.width >= 44 && $0.height >= 44 } == true)
+        #expect(await fixture.provider.requestCount == 0)
+        #expect(fixture.session.authStatus == .notDetermined)
+        await fixture.session.connectCalendar(period: day)
+        #expect(await fixture.provider.requestCount == 1)
+        #expect(fixture.session.authStatus == .authorized)
+        #expect(await fixture.waitUntilIdentifier("today-calendar-timeline"))
+        #expect(await fixture.waitUntilIdentifier("today-event-standup"))
+        #expect(fixture.session.events.map(\.id).contains("standup"))
+    }
+
+    @Test func deniedAndWriteOnlyShowOpenSettingsWithoutConnectCalendar() async throws {
+        for status in [CalendarAuthStatus.denied, .writeOnly] {
+            let fixture = try await makeFixture(status: status)
+            defer { fixture.host.close() }
+            #expect(await fixture.waitUntilIdentifier("today-open-settings"))
+            #expect(fixture.measuredFrame("today-connect-calendar") == nil)
+            #expect(await fixture.provider.requestCount == 0)
+        }
+    }
+
+    @Test func restrictedShowsExplanationWithoutOpenSettingsOrConnectCalendar() async throws {
+        let fixture = try await makeFixture(status: .restricted)
+        defer { fixture.host.close() }
+        #expect(await fixture.waitUntilIdentifier("today-calendar-restricted"))
+        #expect(fixture.measuredFrame("today-open-settings") == nil)
+        #expect(fixture.measuredFrame("today-connect-calendar") == nil)
+        #expect(await fixture.provider.requestCount == 0)
+    }
+
+    @Test func authorizedEmptyDayShowsNoEventsTodayAndHidesAllDayStrip() async throws {
+        let fixture = try await makeFixture(status: .authorized, events: [])
+        defer { fixture.host.close() }
+        #expect(await fixture.waitUntilIdentifier("today-calendar-empty"))
+        #expect(fixture.measuredFrame("today-all-day-strip") == nil)
+        #expect(await fixture.provider.requestCount == 0)
+    }
+
+    @Test func authorizedTimelineShowsAllDayStripTimedBlockAndNowLine() async throws {
+        let day = try #require(PeriodKey(rawValue: "2026-04-15"))
+        let events = sampleEvents(day: day)
+        let now = try #require(day.dateInterval()?.start.addingTimeInterval(10 * 3_600))
+        let fixture = try await makeFixture(status: .authorized, events: events, now: now)
+        defer { fixture.host.close() }
+        #expect(await fixture.waitUntilIdentifier("today-all-day-strip"))
+        #expect(await fixture.waitUntilIdentifier("today-event-standup"))
+        #expect(await fixture.waitUntilIdentifier("today-now-line"))
+        let block = try #require(fixture.measuredFrame("today-event-standup"))
+        #expect(block.height >= 50)
+        let standup = try #require(events.first { $0.id == "standup" })
+        #expect(TodayCalendarTimelinePane.accessibilityLabel(standup, calendar: gmtCalendar).contains("Work"))
+        #expect(TodayCalendarTimelinePane.accessibilityLabel(standup, calendar: gmtCalendar).contains("read-only Apple Calendar event"))
+    }
+
+    @Test func compactTimelineKeepsPaneWidthAt390() async throws {
+        let fixture = try await makeFixture(
+            status: .authorized,
+            events: sampleEvents(day: try #require(PeriodKey(rawValue: "2026-04-15"))),
+            size: CGSize(width: 390, height: 844),
+            posture: .folded,
+            paneOnly: true
+        )
+        defer { fixture.host.close() }
+        #expect(await fixture.waitUntilIdentifier("today-calendar-timeline"))
+        let timeline = try #require(fixture.measuredFrame("today-calendar-timeline"))
+        #expect(timeline.width <= 390)
+        #expect(timeline.maxX <= 390 + 1)
+    }
+
+    @Test func horizontalFoldPlacesCalendarInTheUpperPane() async throws {
+        let size = CGSize(width: 669, height: 951)
+        let fixture = try await makeFixture(
+            status: .authorized,
+            events: sampleEvents(day: try #require(PeriodKey(rawValue: "2026-04-15"))),
+            size: size,
+            posture: unfoldedLayout(size: size, division: CGRect(x: 0, y: 360, width: 669, height: 20))
+        )
+        defer { fixture.host.close() }
+        #expect(await fixture.waitUntilIdentifier("today-calendar-timeline"))
+        #expect(await fixture.waitUntilIdentifier("today-quick-add"))
+        let timeline = try #require(fixture.measuredFrame("today-calendar-timeline"))
+        let quickAdd = try #require(fixture.measuredFrame("today-quick-add"))
+        #expect(timeline.maxY <= 361)
+        #expect(quickAdd.minY >= 379)
+        #expect(timeline.maxY < quickAdd.minY)
+        #expect(timeline.minY < 360)
+    }
+
+    @Test func hostedShellDoesNotRequestCalendarAccessOnTodayOpen() async throws {
+        let day = try #require(PeriodKey(rawValue: "2026-04-15"))
+        let now = try #require(day.dateInterval()?.start.addingTimeInterval(3_600))
+        let provider = CountingCalendarEventProvider(status: .notDetermined)
+        let (_, container) = try makeGoalRepository()
+        defer { _ = container }
+        let router = PlannerRouter(activeSpread: day)
+        let frames = CalendarFrameBox()
+        let host = try HostedTodaySpread(size: CGSize(width: 669, height: 951)) {
+            RootShellView(
+                router: router,
+                postureOverride: .unfolded,
+                now: now,
+                timeZone: TimeZone(secondsFromGMT: 0)!,
+                calendarProvider: provider
+            )
+            .modelContainer(container)
+            .environment(\.horizontalSizeClass, .regular)
+            .onPreferenceChange(TodayFramePreferenceKey.self) { frames.values = $0 }
+        }
+        defer { host.close() }
+        #expect(await waitUntil { frames.values["today-connect-calendar"] != nil })
+        #expect(await provider.requestCount == 0)
+        #expect(await provider.status == .notDetermined)
+    }
+
+    @Test func todayCalendarScreenshotsCoverInnerPortraitLandscapeFoldAndCompact() async throws {
+        try await captureCalendarPNG(
+            size: CGSize(width: 669, height: 951),
+            posture: unfoldedLayout(size: CGSize(width: 669, height: 951), division: nil),
+            name: "duo-today-calendar-portrait.png"
+        )
+        try await captureCalendarPNG(
+            size: CGSize(width: 951, height: 669),
+            posture: unfoldedLayout(size: CGSize(width: 951, height: 669), division: nil),
+            name: "duo-today-calendar-landscape.png"
+        )
+        let fold = CGSize(width: 669, height: 951)
+        try await captureCalendarPNG(
+            size: fold,
+            posture: unfoldedLayout(size: fold, division: CGRect(x: 0, y: 360, width: 669, height: 20)),
+            name: "duo-today-calendar-horizontal-fold.png"
+        )
+        try await captureCalendarPNG(
+            size: CGSize(width: 390, height: 844),
+            posture: .folded,
+            name: "duo-today-calendar-compact.png",
+            paneOnly: true
+        )
+    }
+}
+
+private let gmtCalendar: Calendar = {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+    calendar.locale = Locale(identifier: "en_US")
+    return calendar
+}()
+
+private func sampleEvents(day: PeriodKey = PeriodKey(rawValue: "2026-04-15")!) -> [CalendarEventItem] {
+    let start = day.dateInterval()?.start ?? Date(timeIntervalSince1970: 1_776_211_200)
+    return [
+        CalendarEventItem(id: "offsite", title: "Offsite", start: start, end: start.addingTimeInterval(86_400), isAllDay: true, calendarName: "Home", calendarColor: CalendarSRGB(red: 0.1, green: 0.5, blue: 0.3)),
+        CalendarEventItem(id: "standup", title: "Standup", start: start.addingTimeInterval(9 * 3_600), end: start.addingTimeInterval(10 * 3_600), calendarName: "Work", calendarColor: CalendarSRGB(red: 0.11, green: 0.31, blue: 0.85)),
+    ]
+}
+
+@MainActor
+private struct CalendarFixture {
+    var host: HostedTodaySpread
+    var session: SpreadSession
+    var provider: CountingCalendarEventProvider
+    var frames: CalendarFrameBox
+    var container: ModelContainer
+
+    func waitUntilIdentifier(_ identifier: String) async -> Bool {
+        await waitUntil { self.frames.values[identifier] != nil }
+    }
+
+    func measuredFrame(_ identifier: String) -> CGRect? { frames.values[identifier] }
+}
+
+@MainActor
+private final class CalendarFrameBox {
+    var values: [String: CGRect] = [:]
+}
+
+private actor CountingCalendarEventProvider: CalendarEventProvider {
+    var status: CalendarAuthStatus
+    var storedEvents: [CalendarEventItem]
+    var requestCount = 0
+
+    init(status: CalendarAuthStatus, events: [CalendarEventItem] = []) {
+        self.status = status
+        self.storedEvents = events
+    }
+
+    var authStatus: CalendarAuthStatus { get async { status } }
+
+    func requestAccess() async -> CalendarAuthStatus {
+        requestCount += 1
+        if status == .notDetermined { status = .authorized }
+        return status
+    }
+
+    func events(from start: Date, to end: Date) async throws -> [CalendarEventItem] {
+        CalendarEventItem.displaySorted(storedEvents.filter { $0.start < end && $0.end > start })
+    }
+}
+
+@MainActor
+private func makeFixture(
+    status: CalendarAuthStatus,
+    events: [CalendarEventItem] = [],
+    now: Date? = nil,
+    size: CGSize = CGSize(width: 669, height: 951),
+    posture: DisplayPosture? = nil,
+    paneOnly: Bool = false
+) async throws -> CalendarFixture {
+    let day = try #require(PeriodKey(rawValue: "2026-04-15"))
+    let resolvedNow = now ?? day.dateInterval()?.start.addingTimeInterval(10 * 3_600) ?? Date()
+    let (goalRepo, container) = try makeGoalRepository()
+    let taskRepo = SwiftDataTaskRepository(context: container.mainContext)
+    let provider = CountingCalendarEventProvider(status: status, events: events)
+    let session = SpreadSession(repository: goalRepo, calendar: provider)
+    await session.load(period: day)
+    let frames = CalendarFrameBox()
+    let resolved = posture ?? unfoldedLayout(size: size, division: nil)
+    let host = try HostedTodaySpread(size: size) {
+        Group {
+            if paneOnly {
+                TodayCalendarTimelinePane(period: day, session: session, now: resolvedNow)
+                    .padding(.horizontal, 20)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(TabPlaceholderView.canvas)
+            } else {
+                TodaySpreadView(period: day) {
+                    TodayCalendarTimelinePane(period: day, session: session, now: resolvedNow)
+                } right: {
+                    TodayGoalsTasksPane(period: day, session: session, taskRepository: taskRepo)
+                }
+            }
+        }
+        .onPreferenceChange(TodayFramePreferenceKey.self) { frames.values = $0 }
+        .environment(\.displayPosture, resolved)
+    }
+    return CalendarFixture(host: host, session: session, provider: provider, frames: frames, container: container)
+}
+
+@MainActor
+private func captureCalendarPNG(size: CGSize, posture: DisplayPosture, name: String, paneOnly: Bool = false) async throws {
+    let day = try #require(PeriodKey(rawValue: "2026-04-15"))
+    let now = try #require(day.dateInterval()?.start.addingTimeInterval(10 * 3_600))
+    let fixture = try await makeFixture(status: .authorized, events: sampleEvents(day: day), now: now, size: size, posture: posture, paneOnly: paneOnly)
+    defer { fixture.host.close() }
+    #expect(await fixture.waitUntilIdentifier("today-calendar-timeline"))
+    #expect(await fixture.waitUntilIdentifier("today-event-standup"))
+    #expect(await fixture.waitUntilIdentifier("today-now-line"))
+    #expect(await waitUntil {
+        guard let standup = fixture.measuredFrame("today-event-standup"),
+              let nowLine = fixture.measuredFrame("today-now-line")
+        else { return false }
+        let bounds = fixture.host.window.bounds.insetBy(dx: -1, dy: -1)
+        return bounds.intersects(standup) && bounds.intersects(nowLine)
+    })
+    savePNG(try fixture.host.windowSnapshot(), named: name)
+}
+
+@MainActor
+private func makeGoalRepository() throws -> (SwiftDataGoalRepository, ModelContainer) {
+    let schema = Schema(versionedSchema: DuoPlannerSchemaV2.self)
+    let config = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
+    let container = try ModelContainer(for: schema, migrationPlan: DuoPlannerMigrationPlan.self, configurations: config)
+    return (SwiftDataGoalRepository(context: container.mainContext), container)
+}
+

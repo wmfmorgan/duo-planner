@@ -47,6 +47,8 @@
 		A100000000000000000000C2 /* TodayHeaderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000000000000000000C3 /* TodayHeaderTests.swift */; };
 		A100000000000000000000D0 /* TodayGoalsTasksPane.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000000000000000000D1 /* TodayGoalsTasksPane.swift */; };
 		A100000000000000000000D2 /* TodayGoalsTasksTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000000000000000000D3 /* TodayGoalsTasksTests.swift */; };
+		A100000000000000000000E0 /* TodayCalendarTimelinePane.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000000000000000000E1 /* TodayCalendarTimelinePane.swift */; };
+		A100000000000000000000E2 /* TodayCalendarTimelineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000000000000000000E3 /* TodayCalendarTimelineTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -109,6 +111,8 @@
 		A100000000000000000000C3 /* TodayHeaderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayHeaderTests.swift; sourceTree = "<group>"; };
 		A100000000000000000000D1 /* TodayGoalsTasksPane.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayGoalsTasksPane.swift; sourceTree = "<group>"; };
 		A100000000000000000000D3 /* TodayGoalsTasksTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayGoalsTasksTests.swift; sourceTree = "<group>"; };
+		A100000000000000000000E1 /* TodayCalendarTimelinePane.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayCalendarTimelinePane.swift; sourceTree = "<group>"; };
+		A100000000000000000000E3 /* TodayCalendarTimelineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayCalendarTimelineTests.swift; sourceTree = "<group>"; };
 		A10000000000000000000070 /* DuoPlannerApp-InfoAdditions.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "DuoPlannerApp-InfoAdditions.plist"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -159,6 +163,7 @@
 				A1000000000000000000002C /* TwoPageSpreadShell.swift */,
 				A100000000000000000000C1 /* TodaySpreadView.swift */,
 				A100000000000000000000D1 /* TodayGoalsTasksPane.swift */,
+				A100000000000000000000E1 /* TodayCalendarTimelinePane.swift */,
 				A1000000000000000000002E /* EventKitCalendarProvider.swift */,
 				A1000000000000000000002F /* DayWeekSpreadViews.swift */,
 				A1000000000000000000003F /* HigherLevelSpreadViews.swift */,
@@ -191,6 +196,7 @@
 				A100000000000000000000A7 /* SpreadShellTests.swift */,
 				A100000000000000000000C3 /* TodayHeaderTests.swift */,
 				A100000000000000000000D3 /* TodayGoalsTasksTests.swift */,
+				A100000000000000000000E3 /* TodayCalendarTimelineTests.swift */,
 			);
 			path = DuoPlannerAppTests;
 			sourceTree = "<group>";
@@ -373,6 +379,7 @@
 				A1000000000000000000001C /* TwoPageSpreadShell.swift in Sources */,
 				A100000000000000000000C0 /* TodaySpreadView.swift in Sources */,
 				A100000000000000000000D0 /* TodayGoalsTasksPane.swift in Sources */,
+				A100000000000000000000E0 /* TodayCalendarTimelinePane.swift in Sources */,
 				A1000000000000000000001E /* EventKitCalendarProvider.swift in Sources */,
 				A1000000000000000000001F /* DayWeekSpreadViews.swift in Sources */,
 				A1000000000000000000003E /* HigherLevelSpreadViews.swift in Sources */,
@@ -409,6 +416,7 @@
 				A100000000000000000000A6 /* SpreadShellTests.swift in Sources */,
 				A100000000000000000000C2 /* TodayHeaderTests.swift in Sources */,
 				A100000000000000000000D2 /* TodayGoalsTasksTests.swift in Sources */,
+				A100000000000000000000E2 /* TodayCalendarTimelineTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

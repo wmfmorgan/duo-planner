@@ -318,7 +318,7 @@ struct TodayFramePreferenceKey: PreferenceKey {
 }
 #endif
 
-private extension View {
+extension View {
     func todayCard() -> some View {
         background(Color.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(TodayInk.hairline, lineWidth: 1))

@@ -1,3 +1,4 @@
+import CoreGraphics
 import DuoPlannerCore
 import EventKit
 import Foundation
@@ -15,7 +16,11 @@ final class EventKitCalendarProvider: CalendarEventProvider {
     }
 
     func requestAccess() async -> CalendarAuthStatus {
-        _ = try? await store.requestFullAccessToEvents()
+        do {
+            _ = try await store.requestFullAccessToEvents()
+        } catch {
+            return await authStatus
+        }
         return await authStatus
     }
 
@@ -32,10 +37,24 @@ final class EventKitCalendarProvider: CalendarEventProvider {
                 title: event.title ?? "",
                 start: event.startDate,
                 end: event.endDate,
-                isAllDay: event.isAllDay
+                isAllDay: event.isAllDay,
+                calendarName: event.calendar?.title,
+                calendarColor: Self.srgb(from: event.calendar?.cgColor)
             )
         }
         return CalendarEventItem.displaySorted(items)
+    }
+
+    nonisolated static func srgb(from cgColor: CGColor?) -> CalendarSRGB? {
+        guard let cgColor else { return nil }
+        let converted = CGColorSpace(name: CGColorSpace.sRGB).flatMap {
+            cgColor.converted(to: $0, intent: .defaultIntent, options: nil)
+        } ?? cgColor
+        guard let components = converted.components, !components.isEmpty else { return nil }
+        if converted.numberOfComponents >= 3 {
+            return CalendarSRGB(red: Double(components[0]), green: Double(components[1]), blue: Double(components[2]))
+        }
+        return CalendarSRGB(red: Double(components[0]), green: Double(components[0]), blue: Double(components[0]))
     }
 
     nonisolated static func occurrenceID(eventIdentifier: String?, title: String?, startDate: Date) -> String {

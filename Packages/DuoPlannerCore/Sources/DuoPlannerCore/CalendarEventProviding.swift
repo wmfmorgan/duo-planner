@@ -4,19 +4,32 @@ public enum CalendarAuthStatus: String, Sendable {
     case notDetermined, authorized, denied, restricted, writeOnly
 }
 
+public struct CalendarSRGB: Hashable, Sendable {
+    public var red: Double
+    public var green: Double
+    public var blue: Double
+    public init(red: Double, green: Double, blue: Double) {
+        self.red = red; self.green = green; self.blue = blue
+    }
+}
+
 public struct CalendarEventItem: Identifiable, Hashable, Sendable {
     public var id: String
     public var title: String
     public var start: Date
     public var end: Date
     public var isAllDay: Bool
+    public var calendarName: String?
+    public var calendarColor: CalendarSRGB?
 
-    public init(id: String, title: String, start: Date, end: Date, isAllDay: Bool = false) {
+    public init(id: String, title: String, start: Date, end: Date, isAllDay: Bool = false, calendarName: String? = nil, calendarColor: CalendarSRGB? = nil) {
         self.id = id
         self.title = title
         self.start = start
         self.end = end
         self.isAllDay = isAllDay
+        self.calendarName = calendarName
+        self.calendarColor = calendarColor
     }
 }
 

@@ -12,6 +12,10 @@ import DuoPlannerCore
     #expect(EventKitCalendarProvider.map(.authorized) == .authorized)
 }
 
+@Test func srgbFromNilCGColorIsNil() {
+    #expect(EventKitCalendarProvider.srgb(from: nil) == nil)
+}
+
 @Test func occurrenceIDDistinguishesRecurringEventsWithSameIdentifier() {
     let first = Date(timeIntervalSince1970: 1_776_211_200)
     let second = first.addingTimeInterval(86_400)

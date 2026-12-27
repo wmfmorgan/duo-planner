@@ -9,17 +9,20 @@ struct RootShellView: View {
     @State private var session: SpreadSession?
     @State private var taskRepository: SwiftDataTaskRepository?
     @State private var todayPeriod: PeriodKey
+    private let calendarProvider: any CalendarEventProvider
     #if DEBUG
     @State private var postureOverride: DisplayPostureOverride
 
-    init(router: PlannerRouter, postureOverride: DisplayPostureOverride = .automatic, now: Date = Date(), timeZone: TimeZone = .current) {
+    init(router: PlannerRouter, postureOverride: DisplayPostureOverride = .automatic, now: Date = Date(), timeZone: TimeZone = .current, calendarProvider: any CalendarEventProvider = EventKitCalendarProvider()) {
         self.router = router
+        self.calendarProvider = calendarProvider
         _postureOverride = State(initialValue: postureOverride)
         _todayPeriod = State(initialValue: PeriodKey.day(containing: now, timeZone: timeZone))
     }
     #else
-    init(router: PlannerRouter, now: Date = Date(), timeZone: TimeZone = .current) {
+    init(router: PlannerRouter, now: Date = Date(), timeZone: TimeZone = .current, calendarProvider: any CalendarEventProvider = EventKitCalendarProvider()) {
         self.router = router
+        self.calendarProvider = calendarProvider
         _todayPeriod = State(initialValue: PeriodKey.day(containing: now, timeZone: timeZone))
     }
     #endif
@@ -31,7 +34,7 @@ struct RootShellView: View {
             Tab(PlannerTab.today.title, systemImage: PlannerTab.today.symbolName, value: PlannerTab.today) {
                 postured(.today) {
                     TodaySpreadView(period: todayPeriod) {
-                        ScrollView { leftPane(session: currentSession) }
+                        leftPane(session: currentSession)
                     } right: {
                         rightPane(session: currentSession)
                     }
@@ -55,13 +58,20 @@ struct RootShellView: View {
             if session == nil {
                 session = SpreadSession(
                     repository: SwiftDataGoalRepository(context: modelContext),
-                    calendar: EventKitCalendarProvider()
+                    calendar: calendarProvider
                 )
             }
             await session?.load(period: todayPeriod)
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { todayPeriod = PeriodKey.day(containing: Date(), timeZone: .current) }
+            if phase == .active {
+                let next = PeriodKey.day(containing: Date(), timeZone: .current)
+                if next == todayPeriod {
+                    Task { await session?.load(period: todayPeriod) }
+                } else {
+                    todayPeriod = next
+                }
+            }
         }
     }
 
@@ -122,7 +132,7 @@ struct RootShellView: View {
     @ViewBuilder
     private func leftPane(session: SpreadSession?) -> some View {
         if let session {
-            DayWeekLeftPane(period: todayPeriod, session: session, router: router)
+            TodayCalendarTimelinePane(period: todayPeriod, session: session)
         }
     }
 
