@@ -3,21 +3,34 @@ import DuoPlannerCore
 
 struct TodaySpreadView<Left: View, Right: View>: View {
     var period: PeriodKey
+    @Bindable var router: PlannerRouter
+    var session: SpreadSession? = nil
+    var now: Date = Date()
     @ViewBuilder var left: () -> Left
     @ViewBuilder var right: () -> Right
     @Environment(\.displayPosture) private var posture
 
     var body: some View {
-        TwoPageSpreadShell(header: {
-            TodayHeaderView(period: period, twoPanes: posture != .folded)
-                .modifier(TodayPaneMargins(pane: .header))
-        }, left: {
-            left()
-                .modifier(TodayPaneMargins(pane: .first))
-        }, right: {
-            right()
-                .modifier(TodayPaneMargins(pane: .second))
-        })
+        Group {
+            if posture == .folded {
+                TodayOnePaneView(period: period, router: router, session: session, now: now) {
+                    right()
+                } schedule: {
+                    left()
+                }
+            } else {
+                TwoPageSpreadShell(header: {
+                    TodayHeaderView(period: period, twoPanes: true)
+                        .modifier(TodayPaneMargins(pane: .header))
+                }, left: {
+                    left()
+                        .modifier(TodayPaneMargins(pane: .first))
+                }, right: {
+                    right()
+                        .modifier(TodayPaneMargins(pane: .second))
+                })
+            }
+        }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(TabPlaceholderView.canvas.ignoresSafeArea())
     }

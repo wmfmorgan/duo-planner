@@ -13,9 +13,23 @@ import Testing
     #expect(router.activeEditorID == nil)
     #expect(router.scrollAnchors.isEmpty)
     #expect(router.presentedSheet == nil)
+    #expect(router.todaySegment == .goalsAndTasks)
     for tab in PlannerTab.allCases {
         #expect(router.path(for: tab).isEmpty)
     }
+}
+
+@MainActor
+@Test func todaySegmentDefaultsAndSurvivesTabSwitches() {
+    let router = PlannerRouter()
+    #expect(router.todaySegment == .goalsAndTasks)
+    #expect(TodaySegment.allCases.map(\.title) == ["Goals & Tasks", "Schedule"])
+    router.todaySegment = .schedule
+    router.selectedTab = .goals
+    router.selectedTab = .today
+    #expect(router.todaySegment == .schedule)
+    let startedOnSchedule = PlannerRouter(todaySegment: .schedule)
+    #expect(startedOnSchedule.todaySegment == .schedule)
 }
 
 @Test func plannerTabOrderTitlesAndSymbolsAreLocked() {

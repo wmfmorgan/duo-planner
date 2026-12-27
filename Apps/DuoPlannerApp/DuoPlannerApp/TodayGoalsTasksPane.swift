@@ -248,7 +248,10 @@ struct TodayGoalsTasksPane: View {
             .accessibilityIdentifier(id).todayMeasured(id)
     }
 
-    private func emptyCopy(_ text: String) -> some View { Text(text).font(.subheadline).foregroundStyle(TodayInk.secondary) }
+    private func emptyCopy(_ text: String) -> some View {
+        Text(text).font(.subheadline).foregroundStyle(TodayInk.secondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
 }
 
 private enum TodayInk {

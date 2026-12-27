@@ -9,12 +9,14 @@ struct RootShellView: View {
     @State private var session: SpreadSession?
     @State private var taskRepository: SwiftDataTaskRepository?
     @State private var todayPeriod: PeriodKey
+    private let now: Date
     private let calendarProvider: any CalendarEventProvider
     #if DEBUG
     @State private var postureOverride: DisplayPostureOverride
 
     init(router: PlannerRouter, postureOverride: DisplayPostureOverride = .automatic, now: Date = Date(), timeZone: TimeZone = .current, calendarProvider: any CalendarEventProvider = EventKitCalendarProvider()) {
         self.router = router
+        self.now = now
         self.calendarProvider = calendarProvider
         _postureOverride = State(initialValue: postureOverride)
         _todayPeriod = State(initialValue: PeriodKey.day(containing: now, timeZone: timeZone))
@@ -22,6 +24,7 @@ struct RootShellView: View {
     #else
     init(router: PlannerRouter, now: Date = Date(), timeZone: TimeZone = .current, calendarProvider: any CalendarEventProvider = EventKitCalendarProvider()) {
         self.router = router
+        self.now = now
         self.calendarProvider = calendarProvider
         _todayPeriod = State(initialValue: PeriodKey.day(containing: now, timeZone: timeZone))
     }
@@ -33,7 +36,7 @@ struct RootShellView: View {
         TabView(selection: $router.selectedTab) {
             Tab(PlannerTab.today.title, systemImage: PlannerTab.today.symbolName, value: PlannerTab.today) {
                 postured(.today) {
-                    TodaySpreadView(period: todayPeriod) {
+                    TodaySpreadView(period: todayPeriod, router: router, session: currentSession, now: now) {
                         leftPane(session: currentSession)
                     } right: {
                         rightPane(session: currentSession)
@@ -132,7 +135,7 @@ struct RootShellView: View {
     @ViewBuilder
     private func leftPane(session: SpreadSession?) -> some View {
         if let session {
-            TodayCalendarTimelinePane(period: todayPeriod, session: session)
+            TodayCalendarTimelinePane(period: todayPeriod, session: session, now: now)
         }
     }
 
