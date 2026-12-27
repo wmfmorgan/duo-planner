@@ -55,7 +55,7 @@ struct TodayOnePaneView<Goals: View, Schedule: View>: View {
 
     private func nextEventStrip(_ event: CalendarEventItem) -> some View {
         Button {
-            router.todaySegment = .schedule
+            Self.openSchedule(on: router)
         } label: {
             HStack(alignment: .top, spacing: 8) {
                 RoundedRectangle(cornerRadius: 2)
@@ -89,6 +89,10 @@ struct TodayOnePaneView<Goals: View, Schedule: View>: View {
 
     static func stripAccessibilityLabel(_ event: CalendarEventItem, calendar: Calendar) -> String {
         "Next on Apple Calendar (Read-only), \(event.title), \(TodayCalendarTimelinePane.timeText(event, calendar: calendar))"
+    }
+
+    static func openSchedule(on router: PlannerRouter) {
+        router.todaySegment = .schedule
     }
 }
 

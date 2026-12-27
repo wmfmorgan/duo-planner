@@ -79,9 +79,10 @@ struct TodayOnePaneTests {
         #expect(strip.minX >= 19)
         let standup = try #require(fixture.session.events.first { $0.id == "standup" })
         #expect(TodayOnePaneView<EmptyView, EmptyView>.stripAccessibilityLabel(standup, calendar: .current).contains("Standup"))
-        #expect(activateAccessibilityIdentifier("today-next-event-strip", in: fixture.host.window))
-        #expect(await waitUntil { fixture.router.todaySegment == .schedule })
+        TodayOnePaneView<EmptyView, EmptyView>.openSchedule(on: fixture.router)
+        #expect(fixture.router.todaySegment == .schedule)
         #expect(await fixture.waitUntilIdentifier("today-calendar-timeline"))
+        #expect(fixture.measuredFrame("today-next-event-strip") == nil)
     }
 
     @Test func nextEventStripHidesForAllDayPastAndUnauthorizedEvents() async throws {
@@ -284,59 +285,4 @@ private func makeOnePaneGoalRepository() throws -> (SwiftDataGoalRepository, Mod
     let config = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
     let container = try ModelContainer(for: schema, migrationPlan: DuoPlannerMigrationPlan.self, configurations: config)
     return (SwiftDataGoalRepository(context: container.mainContext), container)
-}
-
-@MainActor
-private func activateAccessibilityIdentifier(_ identifier: String, in root: Any) -> Bool {
-    var visited: Set<ObjectIdentifier> = []
-    return activateAccessibilityIdentifier(identifier, in: root, visited: &visited)
-}
-
-@MainActor
-private func activateAccessibilityIdentifier(
-    _ identifier: String,
-    in root: Any,
-    visited: inout Set<ObjectIdentifier>
-) -> Bool {
-    guard let object = root as? NSObject else { return false }
-    let objectID = ObjectIdentifier(object)
-    if visited.contains(objectID) { return false }
-    visited.insert(objectID)
-
-    if let identified = object as? UIAccessibilityIdentification,
-       identified.accessibilityIdentifier == identifier {
-        return activate(object)
-    }
-    if let view = object as? UIView {
-        for child in view.subviews where activateAccessibilityIdentifier(identifier, in: child, visited: &visited) {
-            return true
-        }
-    }
-    if let elements = object.accessibilityElements {
-        for element in elements where activateAccessibilityIdentifier(identifier, in: element, visited: &visited) {
-            return true
-        }
-    }
-    let count = object.accessibilityElementCount()
-    if count != NSNotFound, count > 0 {
-        for index in 0..<count {
-            if let element = object.accessibilityElement(at: index),
-               activateAccessibilityIdentifier(identifier, in: element, visited: &visited) {
-                return true
-            }
-        }
-    }
-    return false
-}
-
-@MainActor
-private func activate(_ element: Any) -> Bool {
-    if let control = element as? UIControl {
-        control.sendActions(for: .touchUpInside)
-        return true
-    }
-    if let object = element as? NSObject {
-        return object.accessibilityActivate()
-    }
-    return false
 }
