@@ -130,43 +130,24 @@ final class DecodedWindowBitmap {
     }
 }
 
-func decodedWindowBitmapsMatch(_ lhs: DecodedWindowBitmap, _ rhs: DecodedWindowBitmap) throws -> Bool {
-    guard lhs.width == rhs.width, lhs.height == rhs.height else { return false }
-    let rowBytes = lhs.width * 4
-    return try lhs.withPixelBuffer { left, leftStride in
-        try rhs.withPixelBuffer { right, rightStride in
-            for row in 0..<lhs.height {
-                let leftRow = left.advanced(by: row * leftStride)
-                let rightRow = right.advanced(by: row * rightStride)
-                if memcmp(leftRow, rightRow, rowBytes) != 0 {
-                    return false
-                }
-            }
-            return true
-        }
-    }
-}
+private let stableWindowSnapshotMinimumWait: Duration = .milliseconds(500)
+private let stableWindowSnapshotPollInterval: Duration = .milliseconds(150)
+private let stableWindowSnapshotStableFramesRequired = 3
+private let stableWindowSnapshotTimeout: Duration = .seconds(10)
 
 @MainActor
-func waitForStableWindowSnapshot(
-    _ shell: HostedShell,
-    minimumWait: Duration = .milliseconds(500),
-    pollInterval: Duration = .milliseconds(150),
-    stableFramesRequired: Int = 3,
-    timeout: Duration = .seconds(10)
-) async throws -> Bool {
-    try await Task.sleep(for: minimumWait)
-    let deadline = ContinuousClock.now + timeout
-    var prior: DecodedWindowBitmap?
+func waitForStableWindowSnapshot(_ shell: HostedShell) async throws -> Bool {
+    try await Task.sleep(for: stableWindowSnapshotMinimumWait)
+    let deadline = ContinuousClock.now + stableWindowSnapshotTimeout
+    var priorPNG: Data?
     var identicalInARow = 0
 
     while ContinuousClock.now <= deadline {
         shell.window.layoutIfNeeded()
         let image = try shell.windowSnapshot()
-        let current = try DecodedWindowBitmap(image: image, contextLabel: "stable window snapshot")
-        if let prior {
-            let matches = try decodedWindowBitmapsMatch(prior, current)
-            if matches {
+        let currentPNG = try #require(image.pngData(), "stable window snapshot: missing pngData")
+        if let priorPNG {
+            if currentPNG == priorPNG {
                 identicalInARow += 1
             } else {
                 identicalInARow = 1
@@ -174,11 +155,11 @@ func waitForStableWindowSnapshot(
         } else {
             identicalInARow = 1
         }
-        if identicalInARow >= stableFramesRequired {
+        if identicalInARow >= stableWindowSnapshotStableFramesRequired {
             return true
         }
-        prior = current
-        try await Task.sleep(for: pollInterval)
+        priorPNG = currentPNG
+        try await Task.sleep(for: stableWindowSnapshotPollInterval)
     }
     return false
 }
@@ -247,15 +228,6 @@ func waitUntil(timeout: Duration = .seconds(5), _ condition: () -> Bool) async -
         try? await Task.sleep(for: .milliseconds(50))
     }
     return true
-}
-
-@MainActor
-func sampleContentRect(contentView: UIView, shell: HostedShell) throws -> CGRect {
-    let insets = contentView.safeAreaInsets
-    let safeInContent = contentView.bounds.inset(by: insets)
-    let safeRect = contentView.convert(safeInContent, to: shell.window)
-    #expect(!safeRect.isEmpty, "sample rect empty")
-    return safeRect
 }
 
 let tabBarPixelChannelThreshold: UInt8 = 24

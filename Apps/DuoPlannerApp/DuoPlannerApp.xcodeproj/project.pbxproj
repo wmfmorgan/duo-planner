@@ -42,10 +42,18 @@
 		A100000000000000000000A2 /* TabShellTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000000000000000000A3 /* TabShellTests.swift */; };
 		A100000000000000000000A4 /* ShellTestSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000000000000000000A5 /* ShellTestSupport.swift */; };
 		A100000000000000000000A6 /* SpreadShellTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000000000000000000A7 /* SpreadShellTests.swift */; };
+		A100000000000000000000B2 /* TabTapUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000000000000000000B0 /* TabTapUITests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
 		A10000000000000000000031 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A10000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A10000000000000000000002;
+			remoteInfo = DuoPlannerApp;
+		};
+		A100000000000000000000B3 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = A10000000000000000000001 /* Project object */;
 			proxyType = 1;
@@ -91,6 +99,8 @@
 		A100000000000000000000A3 /* TabShellTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TabShellTests.swift; sourceTree = "<group>"; };
 		A100000000000000000000A5 /* ShellTestSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShellTestSupport.swift; sourceTree = "<group>"; };
 		A100000000000000000000A7 /* SpreadShellTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpreadShellTests.swift; sourceTree = "<group>"; };
+		A100000000000000000000B0 /* TabTapUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TabTapUITests.swift; sourceTree = "<group>"; };
+		A100000000000000000000B1 /* DuoPlannerAppUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = DuoPlannerAppUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		A10000000000000000000070 /* DuoPlannerApp-InfoAdditions.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "DuoPlannerApp-InfoAdditions.plist"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -111,6 +121,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A100000000000000000000B8 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -119,6 +136,7 @@
 			children = (
 				A10000000000000000000062 /* DuoPlannerApp */,
 				A10000000000000000000063 /* DuoPlannerAppTests */,
+				A100000000000000000000BC /* DuoPlannerAppUITests */,
 				A10000000000000000000064 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -165,11 +183,20 @@
 			path = DuoPlannerAppTests;
 			sourceTree = "<group>";
 		};
+		A100000000000000000000BC /* DuoPlannerAppUITests */ = {
+			isa = PBXGroup;
+			children = (
+				A100000000000000000000B0 /* TabTapUITests.swift */,
+			);
+			path = DuoPlannerAppUITests;
+			sourceTree = "<group>";
+		};
 		A10000000000000000000064 /* Products */ = {
 			isa = PBXGroup;
 			children = (
 				A10000000000000000000020 /* DuoPlannerApp.app */,
 				A10000000000000000000028 /* DuoPlannerAppTests.xctest */,
+				A100000000000000000000B1 /* DuoPlannerAppUITests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -233,6 +260,24 @@
 			productReference = A10000000000000000000028 /* DuoPlannerAppTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
 		};
+		A100000000000000000000B5 /* DuoPlannerAppUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A100000000000000000000B9 /* Build configuration list for PBXNativeTarget "DuoPlannerAppUITests" */;
+			buildPhases = (
+				A100000000000000000000B6 /* Sources */,
+				A100000000000000000000B8 /* Frameworks */,
+				A100000000000000000000B7 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				A100000000000000000000B4 /* PBXTargetDependency */,
+			);
+			name = DuoPlannerAppUITests;
+			productName = DuoPlannerAppUITests;
+			productReference = A100000000000000000000B1 /* DuoPlannerAppUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -247,6 +292,10 @@
 						CreatedOnToolsVersion = 16.0;
 					};
 					A10000000000000000000003 = {
+						CreatedOnToolsVersion = 16.0;
+						TestTargetID = A10000000000000000000002;
+					};
+					A100000000000000000000B5 = {
 						CreatedOnToolsVersion = 16.0;
 						TestTargetID = A10000000000000000000002;
 					};
@@ -270,6 +319,7 @@
 			targets = (
 				A10000000000000000000002 /* DuoPlannerApp */,
 				A10000000000000000000003 /* DuoPlannerAppTests */,
+				A100000000000000000000B5 /* DuoPlannerAppUITests */,
 			);
 		};
 /* End PBXProject section */
@@ -284,6 +334,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		A10000000000000000000084 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A100000000000000000000B7 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -339,6 +396,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A100000000000000000000B6 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A100000000000000000000B2 /* TabTapUITests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -346,6 +411,11 @@
 			isa = PBXTargetDependency;
 			target = A10000000000000000000002 /* DuoPlannerApp */;
 			targetProxy = A10000000000000000000031 /* PBXContainerItemProxy */;
+		};
+		A100000000000000000000B4 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A10000000000000000000002 /* DuoPlannerApp */;
+			targetProxy = A100000000000000000000B3 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -486,6 +556,42 @@
 			};
 			name = Release;
 		};
+		A100000000000000000000BA /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.wmfmorgan.DuoPlannerAppUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = DuoPlannerApp;
+			};
+			name = Debug;
+		};
+		A100000000000000000000BB /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.wmfmorgan.DuoPlannerAppUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = DuoPlannerApp;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -512,6 +618,15 @@
 			buildConfigurations = (
 				A10000000000000000000095 /* Debug */,
 				A10000000000000000000096 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A100000000000000000000B9 /* Build configuration list for PBXNativeTarget "DuoPlannerAppUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A100000000000000000000BA /* Debug */,
+				A100000000000000000000BB /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
