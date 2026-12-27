@@ -289,7 +289,9 @@ private func activateIdentifier(_ identifier: String, in root: UIView) -> Bool {
     if let elements = root.accessibilityElements {
         for element in elements {
             if let view = element as? UIView, activateIdentifier(identifier, in: view) { return true }
-            if let object = element as? NSObject, object.accessibilityIdentifier == identifier {
+            if let identified = element as? UIAccessibilityIdentification,
+               identified.accessibilityIdentifier == identifier,
+               let object = element as? NSObject {
                 return object.accessibilityActivate()
             }
         }

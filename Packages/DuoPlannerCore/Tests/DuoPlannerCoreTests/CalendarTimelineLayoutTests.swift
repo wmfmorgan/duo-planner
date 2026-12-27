@@ -158,7 +158,8 @@ private actor CountingCalendarEventProvider: CalendarEventProvider {
 @MainActor
 @Test func loadDoesNotRequestCalendarAccessAndConnectCalendarRequestsOnce() async throws {
     let period = try #require(PeriodKey(rawValue: "2026-04-15"))
-    let range = try #require(period.dateInterval(calendar: gmt))
+    // SpreadSession.load uses PeriodKey.dateInterval() in TimeZone.current.
+    let range = try #require(period.dateInterval())
     let provider = CountingCalendarEventProvider(
         status: .notDetermined,
         events: [CalendarEventItem(id: "meet", title: "Meet", start: range.start.addingTimeInterval(3_600), end: range.start.addingTimeInterval(7_200))]
