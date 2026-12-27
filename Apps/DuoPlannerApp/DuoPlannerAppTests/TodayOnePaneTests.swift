@@ -118,14 +118,14 @@ struct TodayOnePaneTests {
     }
 
     @Test func emptyGoalsAndTasksCardsSpanTheFoldedPane() async throws {
-        let fixture = try await makeOnePaneFixture(empty: true, events: [])
+        let fixture = try await makeOnePaneFixture(events: [], empty: true)
         defer { fixture.host.close() }
         #expect(await fixture.waitUntilIdentifier("today-goals-empty"))
         #expect(await fixture.waitUntilIdentifier("today-tasks-empty"))
-        let goalsEmpty = try #require(fixture.measuredFrame("today-goals-empty"))
-        let goalsCard = try #require(fixture.measuredFrame("today-goals-card"))
-        let tasksEmpty = try #require(fixture.measuredFrame("today-tasks-empty"))
-        let tasksCard = try #require(fixture.measuredFrame("today-tasks-card"))
+        let goalsEmpty = #require(fixture.measuredFrame("today-goals-empty"))
+        let goalsCard = #require(fixture.measuredFrame("today-goals-card"))
+        let tasksEmpty = #require(fixture.measuredFrame("today-tasks-empty"))
+        let tasksCard = #require(fixture.measuredFrame("today-tasks-card"))
         #expect(goalsEmpty.width >= goalsCard.width - 34)
         #expect(tasksEmpty.width >= tasksCard.width - 34)
         #expect(goalsCard.width >= fixture.size.width - 42)
@@ -286,7 +286,7 @@ private func makeOnePaneGoalRepository() throws -> (SwiftDataGoalRepository, Mod
 @MainActor
 private func activateAccessibilityIdentifier(_ identifier: String, in root: UIView) -> Bool {
     if root.accessibilityIdentifier == identifier {
-        return root.accessibilityActivate()
+        return activate(root)
     }
     for child in root.subviews where activateAccessibilityIdentifier(identifier, in: child) {
         return true
@@ -296,10 +296,23 @@ private func activateAccessibilityIdentifier(_ identifier: String, in root: UIVi
             if let view = element as? UIView, activateAccessibilityIdentifier(identifier, in: view) {
                 return true
             }
-            if let object = element as? NSObject, object.accessibilityIdentifier == identifier {
-                return object.accessibilityActivate()
+            if let identified = element as? UIAccessibilityIdentification,
+               identified.accessibilityIdentifier == identifier {
+                return activate(element)
             }
         }
+    }
+    return false
+}
+
+@MainActor
+private func activate(_ element: Any) -> Bool {
+    if let control = element as? UIControl {
+        control.sendActions(for: .touchUpInside)
+        return true
+    }
+    if let object = element as? NSObject {
+        return object.accessibilityActivate()
     }
     return false
 }
