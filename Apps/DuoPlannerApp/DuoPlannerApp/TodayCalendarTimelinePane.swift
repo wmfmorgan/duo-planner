@@ -7,7 +7,6 @@ struct TodayCalendarTimelinePane: View {
     var session: SpreadSession
     var now: Date = Date()
     var calendar: Calendar = .gregorianLocal
-    @State private var didScroll = false
 
     var body: some View {
         Group {
@@ -49,7 +48,7 @@ struct TodayCalendarTimelinePane: View {
                     hourGrid(range: range, placed: placed)
                 }
             }
-            .onAppear { scrollIfNeeded(proxy, range) }
+            .task(id: session.events.map(\.id)) { await scrollToNow(proxy, range) }
         }
         .accessibilityIdentifier("today-calendar-timeline").calendarMeasured("today-calendar-timeline")
     }
@@ -140,12 +139,10 @@ struct TodayCalendarTimelinePane: View {
         .accessibilityIdentifier("today-calendar-card").calendarMeasured("today-calendar-card")
     }
 
-    private func scrollIfNeeded(_ proxy: ScrollViewProxy, _ range: CalendarTimelineLayout.HourRange) {
-        guard !didScroll else { return }
-        didScroll = true
-        if CalendarTimelineLayout.opensScrolledToNow(status: session.authStatus, events: session.events, now: now, range: range) {
-            proxy.scrollTo("today-now-line", anchor: .center)
-        }
+    private func scrollToNow(_ proxy: ScrollViewProxy, _ range: CalendarTimelineLayout.HourRange) async {
+        guard CalendarTimelineLayout.opensScrolledToNow(status: session.authStatus, events: session.events, now: now, range: range) else { return }
+        await Task.yield()
+        proxy.scrollTo("today-now-line", anchor: .center)
     }
 
     static func accessibilityLabel(_ event: CalendarEventItem, calendar: Calendar) -> String {

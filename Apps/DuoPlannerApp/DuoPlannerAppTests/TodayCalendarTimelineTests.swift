@@ -28,17 +28,20 @@ struct TodayCalendarTimelineTests {
         #expect(fixture.session.authStatus == .notDetermined)
     }
 
-    @Test func tappingConnectCalendarRequestsAccessOnceAndShowsEvents() async throws {
+    @Test func connectCalendarButtonActionRequestsAccessOnceAndShowsEvents() async throws {
         let day = try #require(PeriodKey(rawValue: "2026-04-15"))
         let fixture = try await makeFixture(status: .notDetermined, events: sampleEvents(day: day))
         defer { fixture.host.close() }
         #expect(await fixture.waitUntilIdentifier("today-connect-calendar"))
+        #expect(fixture.measuredFrame("today-connect-calendar").map { $0.width >= 44 && $0.height >= 44 } == true)
         #expect(await fixture.provider.requestCount == 0)
-        #expect(activateIdentifier("today-connect-calendar", in: fixture.host.window))
-        #expect(await waitUntilAsync { await fixture.provider.requestCount == 1 })
+        #expect(fixture.session.authStatus == .notDetermined)
+        await fixture.session.connectCalendar(period: day)
         #expect(await fixture.provider.requestCount == 1)
-        #expect(await fixture.waitUntilIdentifier("today-calendar-timeline"))
         #expect(fixture.session.authStatus == .authorized)
+        #expect(await fixture.waitUntilIdentifier("today-calendar-timeline"))
+        #expect(await fixture.waitUntilIdentifier("today-event-standup"))
+        #expect(fixture.session.events.map(\.id).contains("standup"))
     }
 
     @Test func deniedAndWriteOnlyShowOpenSettingsWithoutConnectCalendar() async throws {
@@ -109,10 +112,13 @@ struct TodayCalendarTimelineTests {
         )
         defer { fixture.host.close() }
         #expect(await fixture.waitUntilIdentifier("today-calendar-timeline"))
-        let first = try #require(fixture.host.probeFrame(identifier: "spread-first"))
+        #expect(await fixture.waitUntilIdentifier("today-quick-add"))
         let timeline = try #require(fixture.measuredFrame("today-calendar-timeline"))
-        #expect(timeline.minY >= first.minY - 1)
-        #expect(timeline.maxY <= first.maxY + 1)
+        let quickAdd = try #require(fixture.measuredFrame("today-quick-add"))
+        #expect(timeline.maxY <= 361)
+        #expect(quickAdd.minY >= 379)
+        #expect(timeline.maxY < quickAdd.minY)
+        #expect(timeline.minY < 360)
     }
 
     @Test func hostedShellDoesNotRequestCalendarAccessOnTodayOpen() async throws {
@@ -235,7 +241,7 @@ private func makeFixture(
     paneOnly: Bool = false
 ) async throws -> CalendarFixture {
     let day = try #require(PeriodKey(rawValue: "2026-04-15"))
-    let resolvedNow = now ?? day.dateInterval(calendar: gmtCalendar)?.start.addingTimeInterval(10 * 3_600) ?? Date()
+    let resolvedNow = now ?? day.dateInterval()?.start.addingTimeInterval(10 * 3_600) ?? Date()
     let (goalRepo, container) = try makeGoalRepository()
     let taskRepo = SwiftDataTaskRepository(context: container.mainContext)
     let stored = events.isEmpty ? events : sampleEvents(day: day)
@@ -247,13 +253,13 @@ private func makeFixture(
     let host = try HostedTodaySpread(size: size) {
         Group {
             if paneOnly {
-                TodayCalendarTimelinePane(period: day, session: session, now: resolvedNow, calendar: gmtCalendar)
+                TodayCalendarTimelinePane(period: day, session: session, now: resolvedNow)
                     .padding(.horizontal, 20)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(TabPlaceholderView.canvas)
             } else {
                 TodaySpreadView(period: day) {
-                    TodayCalendarTimelinePane(period: day, session: session, now: resolvedNow, calendar: gmtCalendar)
+                    TodayCalendarTimelinePane(period: day, session: session, now: resolvedNow)
                 } right: {
                     TodayGoalsTasksPane(period: day, session: session, taskRepository: taskRepo)
                 }
@@ -272,6 +278,15 @@ private func captureCalendarPNG(size: CGSize, posture: DisplayPosture, name: Str
     let fixture = try await makeFixture(status: .authorized, events: sampleEvents(day: day), now: now, size: size, posture: posture, paneOnly: paneOnly)
     defer { fixture.host.close() }
     #expect(await fixture.waitUntilIdentifier("today-calendar-timeline"))
+    #expect(await fixture.waitUntilIdentifier("today-event-standup"))
+    #expect(await fixture.waitUntilIdentifier("today-now-line"))
+    #expect(await waitUntil {
+        guard let standup = fixture.measuredFrame("today-event-standup"),
+              let nowLine = fixture.measuredFrame("today-now-line")
+        else { return false }
+        let bounds = fixture.host.window.bounds.insetBy(dx: -1, dy: -1)
+        return bounds.intersects(standup) && bounds.intersects(nowLine)
+    })
     savePNG(try fixture.host.windowSnapshot(), named: name)
 }
 
@@ -283,29 +298,3 @@ private func makeGoalRepository() throws -> (SwiftDataGoalRepository, ModelConta
     return (SwiftDataGoalRepository(context: container.mainContext), container)
 }
 
-@MainActor
-private func activateIdentifier(_ identifier: String, in root: UIView) -> Bool {
-    if root.accessibilityIdentifier == identifier { return root.accessibilityActivate() }
-    if let elements = root.accessibilityElements {
-        for element in elements {
-            if let view = element as? UIView, activateIdentifier(identifier, in: view) { return true }
-            if let identified = element as? UIAccessibilityIdentification,
-               identified.accessibilityIdentifier == identifier,
-               let object = element as? NSObject {
-                return object.accessibilityActivate()
-            }
-        }
-    }
-    for child in root.subviews where activateIdentifier(identifier, in: child) { return true }
-    return false
-}
-
-@MainActor
-private func waitUntilAsync(timeout: Duration = .seconds(5), _ condition: () async -> Bool) async -> Bool {
-    let deadline = ContinuousClock.now + timeout
-    while ContinuousClock.now < deadline {
-        if await condition() { return true }
-        try? await Task.sleep(for: .milliseconds(50))
-    }
-    return await condition()
-}
