@@ -34,6 +34,20 @@
                ReferencedContainer = "container:DuoPlannerApp.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
+         <BuildActionEntry
+            buildForTesting = "YES"
+            buildForRunning = "NO"
+            buildForProfiling = "NO"
+            buildForArchiving = "NO"
+            buildForAnalyzing = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "A100000000000000000000B5"
+               BuildableName = "DuoPlannerAppUITests.xctest"
+               BlueprintName = "DuoPlannerAppUITests"
+               ReferencedContainer = "container:DuoPlannerApp.xcodeproj">
+            </BuildableReference>
+         </BuildActionEntry>
       </BuildActionEntries>
    </BuildAction>
    <TestAction
@@ -51,6 +65,17 @@
                BlueprintIdentifier = "A10000000000000000000003"
                BuildableName = "DuoPlannerAppTests.xctest"
                BlueprintName = "DuoPlannerAppTests"
+               ReferencedContainer = "container:DuoPlannerApp.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
+         <TestableReference
+            skipped = "NO"
+            parallelizable = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "A100000000000000000000B5"
+               BuildableName = "DuoPlannerAppUITests.xctest"
+               BlueprintName = "DuoPlannerAppUITests"
                ReferencedContainer = "container:DuoPlannerApp.xcodeproj">
             </BuildableReference>
          </TestableReference>
