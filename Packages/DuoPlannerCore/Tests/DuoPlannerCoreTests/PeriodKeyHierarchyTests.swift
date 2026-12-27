@@ -116,6 +116,26 @@ private func goal(
     #expect(!GoalCascade.parentCandidates(for: year, in: catalog).map(\.title).contains("Month"))
     #expect(!GoalCascade.parentCandidates(for: month, in: catalog).map(\.title).contains("Archived"))
 
+    var dayWithParent = day
+    dayWithParent.parentID = otherYear.id
+    let mismatchedParentCount = GoalCascade.parentCandidates(for: dayWithParent, in: catalog)
+        .filter { $0.id == otherYear.id }
+        .count
+    #expect(mismatchedParentCount == 1)
+
+    var cancelledParent = quarter
+    cancelledParent.status = .cancelled
+    var childOfCancelled = day
+    childOfCancelled.parentID = quarter.id
+    let withCancelled = catalog.map { $0.id == cancelledParent.id ? cancelledParent : $0 }
+    let cancelledParentCount = GoalCascade.parentCandidates(for: childOfCancelled, in: withCancelled)
+        .filter { $0.id == quarter.id }
+        .count
+    #expect(cancelledParentCount == 1)
+    #expect(
+        !GoalCascade.parentCandidates(for: childOfCancelled, in: withCancelled).map(\.title).contains("Other")
+    )
+
     var inverted = year
     inverted.parentID = month.id
     #expect(throws: GoalCascadeError.invalidLevel) {
@@ -212,7 +232,8 @@ private actor MemoryGoalRepository: GoalRepository {
     func save(_ goal: Goal) async throws {
         var snapshot = stored.values.filter { $0.id != goal.id }
         snapshot.append(goal)
-        try GoalCascade.validate(goal, in: Array(snapshot))
+        let prior = stored[goal.id]
+        try GoalCascade.validateSave(goal, replacing: prior, in: Array(snapshot))
         stored[goal.id] = goal
     }
     func delete(id: UUID) async throws { stored.removeValue(forKey: id) }

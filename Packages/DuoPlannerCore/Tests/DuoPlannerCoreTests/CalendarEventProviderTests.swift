@@ -230,7 +230,8 @@ private actor MemoryGoalRepository: GoalRepository {
     func save(_ goal: Goal) async throws {
         var snapshot = stored.values.filter { $0.id != goal.id }
         snapshot.append(goal)
-        try GoalCascade.validate(goal, in: Array(snapshot))
+        let prior = stored[goal.id]
+        try GoalCascade.validateSave(goal, replacing: prior, in: Array(snapshot))
         stored[goal.id] = goal
     }
 

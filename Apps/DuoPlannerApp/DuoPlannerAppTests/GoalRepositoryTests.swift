@@ -150,6 +150,54 @@ final class GoalRepositoryTests: XCTestCase {
         XCTAssertEqual(descendants.map(\.id), [quarter.id])
     }
 
+    func testRolledApartParentChildCanStillBeMarkedDone() async throws {
+        let (repo, container) = try makeRepository()
+        defer { _ = container }
+        let day1 = try XCTUnwrap(PeriodKey(rawValue: "2026-04-01"))
+        let day2 = try XCTUnwrap(PeriodKey(rawValue: "2026-04-02"))
+        let day3 = try XCTUnwrap(PeriodKey(rawValue: "2026-04-03"))
+        let parent = Goal(title: "Parent", periodKey: day1, status: .doing)
+        let child = Goal(title: "Child", periodKey: day1, parentID: parent.id, status: .doing)
+        try await repo.save(parent)
+        try await repo.save(child)
+
+        let rolloverStore = SwiftDataRolloverStore(context: container.mainContext)
+        var moves = RolloverPlanner.movedWithDayDescendants(parent, to: day2, in: [parent, child])
+        try await rolloverStore.applyPeriodMoves(moves)
+        let rolledParent = try await rolloverStore.goal(id: parent.id)
+        let rolledChild = try await rolloverStore.goal(id: child.id)
+        let storedParent = try XCTUnwrap(rolledParent)
+        let storedChild = try XCTUnwrap(rolledChild)
+        XCTAssertEqual(storedChild.periodKey, day2)
+
+        var doneParent = storedParent
+        doneParent.status = .done
+        try await repo.save(doneParent)
+        let persistedParentOptional = try await repo.goal(id: parent.id)
+        let persistedParent = try XCTUnwrap(persistedParentOptional)
+        let persistedChildOptional = try await rolloverStore.goal(id: child.id)
+        let persistedChild = try XCTUnwrap(persistedChildOptional)
+        moves = RolloverPlanner.moves(
+            for: .tomorrow, goal: persistedChild, today: day2, in: [persistedParent, persistedChild]
+        )
+        try await rolloverStore.applyPeriodMoves(moves)
+
+        let splitChildOptional = try await rolloverStore.goal(id: child.id)
+        let splitChild = try XCTUnwrap(splitChildOptional)
+        XCTAssertEqual(splitChild.periodKey, day3)
+        var doneChild = splitChild
+        doneChild.status = .done
+        try await repo.save(doneChild)
+
+        let savedParent = try await repo.goal(id: parent.id)
+        let savedChild = try await repo.goal(id: child.id)
+        let unwrappedParent = try XCTUnwrap(savedParent)
+        let unwrappedChild = try XCTUnwrap(savedChild)
+        XCTAssertEqual(unwrappedParent.status, .done)
+        XCTAssertEqual(unwrappedChild.status, .done)
+        XCTAssertEqual(unwrappedChild.parentID, parent.id)
+    }
+
     func testInvalidCascadeIsRejectedOnSave() async throws {
         let (repo, container) = try makeRepository()
         defer { _ = container }
