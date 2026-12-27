@@ -54,8 +54,9 @@ struct TodayOnePaneTests {
         #expect(fixture.router.todaySegment == .schedule)
 
         fixture.posture.current = .folded
+        #expect(await fixture.waitUntilIdentifier("today-segment-picker"))
+        #expect(await waitUntil { fixture.measuredFrame("today-quick-add") == nil })
         #expect(await fixture.waitUntilIdentifier("today-calendar-timeline"))
-        #expect(fixture.measuredFrame("today-quick-add") == nil)
         #expect(fixture.router.todaySegment == .schedule)
 
         let shell = try HostedShell(postureOverride: .folded)
@@ -74,7 +75,7 @@ struct TodayOnePaneTests {
         defer { fixture.host.close() }
         #expect(await fixture.waitUntilIdentifier("today-next-event-strip"))
         let strip = try #require(fixture.measuredFrame("today-next-event-strip"))
-        #expect(strip.height >= 44)
+        #expect(strip.height >= 44 && strip.height <= 140)
         #expect(strip.minX >= 19)
         let standup = try #require(fixture.session.events.first { $0.id == "standup" })
         #expect(TodayOnePaneView<EmptyView, EmptyView>.stripAccessibilityLabel(standup, calendar: .current).contains("Standup"))
@@ -138,10 +139,11 @@ struct TodayOnePaneTests {
         #expect(await goals.waitUntilIdentifier("today-quick-add"))
         savePNG(try goals.host.windowSnapshot(), named: "duo-today-folded-goals.png")
 
-        goals.router.todaySegment = .schedule
-        #expect(await goals.waitUntilIdentifier("today-calendar-timeline"))
-        #expect(await goals.waitUntilIdentifier("today-event-standup"))
-        savePNG(try goals.host.windowSnapshot(), named: "duo-today-folded-schedule.png")
+        let schedule = try await makeOnePaneFixture(initialSegment: .schedule)
+        defer { schedule.host.close() }
+        #expect(await schedule.waitUntilIdentifier("today-calendar-timeline"))
+        #expect(await schedule.waitUntilIdentifier("today-event-standup"))
+        savePNG(try schedule.host.windowSnapshot(), named: "duo-today-folded-schedule.png")
     }
 }
 
@@ -215,7 +217,8 @@ private func localSampleEvents(day: LocalToday) -> [CalendarEventItem] {
 private func makeOnePaneFixture(
     status: CalendarAuthStatus = .authorized,
     events: [CalendarEventItem]? = nil,
-    empty: Bool = false
+    empty: Bool = false,
+    initialSegment: TodaySegment = .goalsAndTasks
 ) async throws -> OnePaneFixture {
     let day = localToday()
     let size = CGSize(width: 390, height: 844)
@@ -230,7 +233,7 @@ private func makeOnePaneFixture(
     )
     await session.load(period: day.key)
     let taskRepo = SwiftDataTaskRepository(context: container.mainContext)
-    let router = PlannerRouter(activeSpread: day.key)
+    let router = PlannerRouter(activeSpread: day.key, todaySegment: initialSegment)
     let frames = OnePaneFrameBox()
     let posture = PostureBox(.folded)
     let host = try HostedTodaySpread(size: size) {
@@ -284,21 +287,42 @@ private func makeOnePaneGoalRepository() throws -> (SwiftDataGoalRepository, Mod
 }
 
 @MainActor
-private func activateAccessibilityIdentifier(_ identifier: String, in root: UIView) -> Bool {
-    if root.accessibilityIdentifier == identifier {
-        return activate(root)
+private func activateAccessibilityIdentifier(_ identifier: String, in root: Any) -> Bool {
+    var visited: Set<ObjectIdentifier> = []
+    return activateAccessibilityIdentifier(identifier, in: root, visited: &visited)
+}
+
+@MainActor
+private func activateAccessibilityIdentifier(
+    _ identifier: String,
+    in root: Any,
+    visited: inout Set<ObjectIdentifier>
+) -> Bool {
+    guard let object = root as? NSObject else { return false }
+    let objectID = ObjectIdentifier(object)
+    if visited.contains(objectID) { return false }
+    visited.insert(objectID)
+
+    if let identified = object as? UIAccessibilityIdentification,
+       identified.accessibilityIdentifier == identifier {
+        return activate(object)
     }
-    for child in root.subviews where activateAccessibilityIdentifier(identifier, in: child) {
-        return true
+    if let view = object as? UIView {
+        for child in view.subviews where activateAccessibilityIdentifier(identifier, in: child, visited: &visited) {
+            return true
+        }
     }
-    if let elements = root.accessibilityElements {
-        for element in elements {
-            if let view = element as? UIView, activateAccessibilityIdentifier(identifier, in: view) {
+    if let elements = object.accessibilityElements {
+        for element in elements where activateAccessibilityIdentifier(identifier, in: element, visited: &visited) {
+            return true
+        }
+    }
+    let count = object.accessibilityElementCount()
+    if count != NSNotFound, count > 0 {
+        for index in 0..<count {
+            if let element = object.accessibilityElement(at: index),
+               activateAccessibilityIdentifier(identifier, in: element, visited: &visited) {
                 return true
-            }
-            if let identified = element as? UIAccessibilityIdentification,
-               identified.accessibilityIdentifier == identifier {
-                return activate(element)
             }
         }
     }

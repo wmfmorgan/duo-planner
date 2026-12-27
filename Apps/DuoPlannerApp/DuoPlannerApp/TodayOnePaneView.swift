@@ -20,11 +20,11 @@ struct TodayOnePaneView<Goals: View, Schedule: View>: View {
                 }
             }
             .pickerStyle(.segmented)
+            .todayMeasured("today-segment-picker")
             .padding(.horizontal, 20)
             .padding(.top, 12)
             .padding(.bottom, 12)
             .accessibilityIdentifier("today-segment-picker")
-            .todayMeasured("today-segment-picker")
             Group {
                 if router.todaySegment == .goalsAndTasks {
                     VStack(alignment: .leading, spacing: 12) {
@@ -58,7 +58,9 @@ struct TodayOnePaneView<Goals: View, Schedule: View>: View {
             router.todaySegment = .schedule
         } label: {
             HStack(alignment: .top, spacing: 8) {
-                event.bar.frame(width: 4)
+                RoundedRectangle(cornerRadius: 2)
+                    .fill(event.bar)
+                    .frame(width: 4)
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Next on Apple Calendar (Read-only)")
                         .font(.caption)
@@ -73,6 +75,7 @@ struct TodayOnePaneView<Goals: View, Schedule: View>: View {
                 }
                 Spacer(minLength: 0)
             }
+            .fixedSize(horizontal: false, vertical: true)
             .padding(16)
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
             .todayCard()
