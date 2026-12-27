@@ -65,8 +65,12 @@ struct RootShellView: View {
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
-                todayPeriod = PeriodKey.day(containing: Date(), timeZone: .current)
-                Task { await session?.load(period: todayPeriod) }
+                let next = PeriodKey.day(containing: Date(), timeZone: .current)
+                if next == todayPeriod {
+                    Task { await session?.load(period: todayPeriod) }
+                } else {
+                    todayPeriod = next
+                }
             }
         }
     }

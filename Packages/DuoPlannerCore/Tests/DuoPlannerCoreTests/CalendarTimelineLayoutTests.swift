@@ -132,6 +132,27 @@ private func timed(
     #expect(placed[2].columnCount == 1)
 }
 
+@Test func connectedOverlapClusterSharesOneColumnCountWithoutHorizontalCollision() {
+    let events = [
+        timed("a", startHour: 9, endHour: 10),
+        timed("b", startHour: 9, endHour: 11),
+        timed("c", startHour: 10.5, endHour: 11),
+        timed("d", startHour: 10.5, endHour: 11),
+    ]
+    let range = CalendarTimelineLayout.hourRange(events: events, day: day, calendar: gmt)
+    let placed = CalendarTimelineLayout.placements(events: events, day: day, range: range)
+    #expect(placed.map(\.id) == ["a", "b", "c", "d"])
+    #expect(placed.map(\.column) == [0, 1, 0, 2])
+    #expect(placed.allSatisfy { $0.columnCount == 3 })
+    for (index, left) in placed.enumerated() {
+        for right in placed[(index + 1)...] where left.start < right.end && right.start < left.end {
+            let leftEnd = Double(left.column + 1) / Double(left.columnCount)
+            let rightStart = Double(right.column) / Double(right.columnCount)
+            #expect(leftEnd <= rightStart || Double(right.column + 1) / Double(right.columnCount) <= Double(left.column) / Double(left.columnCount))
+        }
+    }
+}
+
 private actor CountingCalendarEventProvider: CalendarEventProvider {
     var status: CalendarAuthStatus
     var storedEvents: [CalendarEventItem]

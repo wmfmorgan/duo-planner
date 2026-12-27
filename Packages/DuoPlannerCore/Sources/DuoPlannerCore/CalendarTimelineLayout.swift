@@ -59,14 +59,26 @@ public enum CalendarTimelineLayout {
             if column == columnEnds.count { columnEnds.append(event.end) } else { columnEnds[column] = event.end }
             assigned.append((event, column))
         }
-        return assigned.map { event, column in
-            let columnCount = (assigned.filter { $0.0.start < event.end && event.start < $0.0.end }.map(\.1).max() ?? 0) + 1
-            return TimedPlacement(
-                id: event.id, start: event.start, end: event.end, column: column, columnCount: columnCount,
-                y: event.start.timeIntervalSince(range.start) / 3_600 * hourHeight,
-                height: max(event.end.timeIntervalSince(event.start) / 3_600 * hourHeight, 1)
-            )
+        var placed: [TimedPlacement] = []
+        var index = 0
+        while index < assigned.count {
+            var clusterEnd = assigned[index].0.end
+            var next = index + 1
+            while next < assigned.count, assigned[next].0.start < clusterEnd {
+                clusterEnd = max(clusterEnd, assigned[next].0.end)
+                next += 1
+            }
+            let columnCount = (assigned[index..<next].map(\.1).max() ?? 0) + 1
+            for (event, column) in assigned[index..<next] {
+                placed.append(TimedPlacement(
+                    id: event.id, start: event.start, end: event.end, column: column, columnCount: columnCount,
+                    y: event.start.timeIntervalSince(range.start) / 3_600 * hourHeight,
+                    height: max(event.end.timeIntervalSince(event.start) / 3_600 * hourHeight, 1)
+                ))
+            }
+            index = next
         }
+        return placed
     }
 
     public static func nowOffset(now: Date, range: HourRange, hourHeight: Double = hourHeight) -> Double? {

@@ -57,7 +57,7 @@ struct TodayCalendarTimelineTests {
     @Test func restrictedShowsExplanationWithoutOpenSettingsOrConnectCalendar() async throws {
         let fixture = try await makeFixture(status: .restricted)
         defer { fixture.host.close() }
-        #expect(await fixture.waitUntilIdentifier("today-calendar-card"))
+        #expect(await fixture.waitUntilIdentifier("today-calendar-restricted"))
         #expect(fixture.measuredFrame("today-open-settings") == nil)
         #expect(fixture.measuredFrame("today-connect-calendar") == nil)
         #expect(await fixture.provider.requestCount == 0)
@@ -244,8 +244,7 @@ private func makeFixture(
     let resolvedNow = now ?? day.dateInterval()?.start.addingTimeInterval(10 * 3_600) ?? Date()
     let (goalRepo, container) = try makeGoalRepository()
     let taskRepo = SwiftDataTaskRepository(context: container.mainContext)
-    let stored = events.isEmpty ? events : sampleEvents(day: day)
-    let provider = CountingCalendarEventProvider(status: status, events: stored)
+    let provider = CountingCalendarEventProvider(status: status, events: events)
     let session = SpreadSession(repository: goalRepo, calendar: provider)
     await session.load(period: day)
     let frames = CalendarFrameBox()
