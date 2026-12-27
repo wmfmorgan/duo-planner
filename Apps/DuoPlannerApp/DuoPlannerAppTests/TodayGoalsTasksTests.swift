@@ -41,17 +41,19 @@ struct TodayGoalsTasksTests {
         let fixture = try await makeFixture()
         defer { fixture.host.close() }
         #expect(await fixture.host.waitUntilIdentifier("today-quick-add"))
-        #expect(fixture.host.probeFrame(identifier: "today-quick-add-button").map { $0.width >= 44 && $0.height >= 44 } == true)
-        #expect(fixture.host.probeFrame(identifier: "today-goals-header") != nil)
-        #expect(fixture.host.probeFrame(identifier: "today-tasks-header") != nil)
-        #expect(fixture.host.probeFrame(identifier: "today-goals-card") != nil)
-        #expect(fixture.host.probeFrame(identifier: "today-tasks-card") != nil)
-        #expect(fixture.host.probeFrame(identifier: "today-goal-status").map { $0.width >= 44 && $0.height >= 44 } == true)
-        #expect(fixture.host.probeFrame(identifier: "today-goal-progress").map { abs($0.height - 6) <= 1 } == true)
-        #expect(fixture.host.probeFrame(identifier: "today-task-row") != nil)
-        let task = try #require(fixture.host.probeFrame(identifier: "today-task-row"))
-        let card = try #require(fixture.host.probeFrame(identifier: "today-tasks-card"))
-        #expect(task.minX >= card.minX + 15)
+        #expect(await fixture.host.waitUntilIdentifier("today-task-row"))
+        #expect(fixture.host.accessibilityFrame(identifier: "today-quick-add-button").map { $0.width >= 44 && $0.height >= 44 } == true)
+        #expect(fixture.host.accessibilityFrame(identifier: "today-goals-header") != nil)
+        #expect(fixture.host.accessibilityFrame(identifier: "today-tasks-header") != nil)
+        #expect(fixture.host.accessibilityFrame(identifier: "today-goals-card") != nil)
+        #expect(fixture.host.accessibilityFrame(identifier: "today-tasks-card") != nil)
+        #expect(fixture.host.accessibilityFrame(identifier: "today-goal-status").map { $0.width >= 44 && $0.height >= 44 } == true)
+        #expect(fixture.host.accessibilityFrame(identifier: "today-goal-progress").map { abs($0.height - 6) <= 1 } == true)
+        let taskMatch = try #require(fixture.host.accessibilityMatch(identifier: "today-task-row"))
+        let card = try #require(fixture.host.accessibilityFrame(identifier: "today-tasks-card"))
+        #expect(taskMatch.frame.minX >= card.minX + 15)
+        #expect(taskMatch.element.accessibilityLabel == "Buy milk, task, status To Do")
+        #expect(!taskMatch.element.accessibilityTraits.contains(.button))
     }
 
     @Test func paneUsesInjectedTodayRatherThanAWeekSpread() async throws {
@@ -60,7 +62,8 @@ struct TodayGoalsTasksTests {
         let fixture = try await makeFixture(day: day, extraGoals: [Goal(title: "Week goal", periodKey: week)])
         defer { fixture.host.close() }
         #expect(await fixture.host.waitUntilIdentifier("today-goal-row"))
-        #expect(fixture.session.goals.map(\.title) == ["Ship pane"])
+        #expect(Set(fixture.session.goals.map(\.title)) == ["Ship pane", "Cancelled walk"])
+        #expect(!fixture.session.goals.map(\.title).contains("Week goal"))
         #expect(TodayHeaderView.dateText(period: day, locale: Locale(identifier: "en_US"), timeZone: TimeZone(secondsFromGMT: 0)!) == "Wednesday, Apr 15")
     }
 
@@ -91,7 +94,7 @@ struct TodayGoalsTasksTests {
         let fixture = try await makeFixture(size: CGSize(width: 390, height: 844), posture: .folded, typeSize: .accessibility3, paneOnly: true)
         defer { fixture.host.close() }
         #expect(await fixture.host.waitUntilIdentifier("today-goals-card"))
-        let card = try #require(fixture.host.probeFrame(identifier: "today-goals-card"))
+        let card = try #require(fixture.host.accessibilityFrame(identifier: "today-goals-card"))
         #expect(card.width <= 390)
         #expect(card.maxX <= 390 + 1)
     }
@@ -126,6 +129,7 @@ struct TodayGoalsTasksTests {
 private struct PaneFixture {
     var host: HostedTodaySpread
     var session: SpreadSession
+    var container: ModelContainer
 }
 
 @MainActor
@@ -173,7 +177,7 @@ private func makeFixture(
         .environment(\.displayPosture, resolved)
         .environment(\.dynamicTypeSize, typeSize)
     }
-    return PaneFixture(host: host, session: session)
+    return PaneFixture(host: host, session: session, container: container)
 }
 
 @MainActor
@@ -194,6 +198,73 @@ private func makeGoalRepository() throws -> (SwiftDataGoalRepository, ModelConta
 
 private extension HostedTodaySpread {
     func waitUntilIdentifier(_ identifier: String) async -> Bool {
-        await waitUntil { self.probeFrame(identifier: identifier) != nil }
+        await waitUntil { self.accessibilityFrame(identifier: identifier) != nil }
     }
+
+    func accessibilityFrame(identifier: String) -> CGRect? {
+        accessibilityMatch(identifier: identifier)?.frame
+    }
+
+    func accessibilityMatch(identifier: String) -> (frame: CGRect, element: NSObject)? {
+        findAccessibilityMatch(identifier: identifier, in: window, window: window)
+    }
+}
+
+@MainActor
+private func findAccessibilityMatch(
+    identifier: String,
+    in object: Any,
+    window: UIWindow
+) -> (frame: CGRect, element: NSObject)? {
+    if let view = object as? UIView {
+        if view.accessibilityIdentifier == identifier {
+            return (view.convert(view.bounds, to: window), view)
+        }
+        for subview in view.subviews {
+            if let match = findAccessibilityMatch(identifier: identifier, in: subview, window: window) {
+                return match
+            }
+        }
+        if let elements = view.accessibilityElements {
+            for element in elements {
+                if let match = findAccessibilityMatch(identifier: identifier, in: element, window: window) {
+                    return match
+                }
+            }
+        } else {
+            let count = view.accessibilityElementCount()
+            if count != NSNotFound, count > 0 {
+                for index in 0..<count {
+                    if let element = view.accessibilityElement(at: index),
+                       let match = findAccessibilityMatch(identifier: identifier, in: element, window: window) {
+                        return match
+                    }
+                }
+            }
+        }
+        return nil
+    }
+    guard let element = object as? NSObject else { return nil }
+    if element.accessibilityIdentifier == identifier {
+        let frame = window.convert(element.accessibilityFrame, from: nil)
+        return (frame, element)
+    }
+    if let elements = element.accessibilityElements {
+        for child in elements {
+            if let match = findAccessibilityMatch(identifier: identifier, in: child, window: window) {
+                return match
+            }
+        }
+    } else {
+        let count = element.accessibilityElementCount()
+        if count != NSNotFound, count > 0 {
+            for index in 0..<count {
+                if let child = element.accessibilityElement(at: index),
+                   let match = findAccessibilityMatch(identifier: identifier, in: child, window: window) {
+                    return match
+                }
+            }
+        }
+    }
+    return nil
 }

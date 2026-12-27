@@ -40,18 +40,18 @@ struct TodayGoalsTasksPane: View {
     }
 
     private var quickAdd: some View {
-        HStack(spacing: 8) {
-            HStack(spacing: 8) {
+        HStack(spacing: 6) {
+            HStack(spacing: 6) {
                 Image(systemName: "plus").foregroundStyle(TodayInk.tertiary)
                 TextField("Add today's goal…", text: Bindable(session).draftTitle)
                     .onSubmit { Task { await session.addGoal(period: period) } }
                     .accessibilityIdentifier("today-quick-add-field")
             }
-            .padding(.horizontal, 10).frame(minHeight: 44)
+            .padding(.horizontal, 6).frame(minHeight: 44).frame(maxWidth: .infinity, alignment: .leading)
             .background(Color.white, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             Button("Add") { Task { await session.addGoal(period: period) } }
                 .font(.body.weight(.semibold)).foregroundStyle(.white)
-                .frame(minWidth: 44, minHeight: 44).padding(.horizontal, 12)
+                .frame(minWidth: 44, minHeight: 44).padding(.horizontal, 8)
                 .background(TodayInk.accent, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 .accessibilityIdentifier("today-quick-add-button")
         }
@@ -113,7 +113,7 @@ struct TodayGoalsTasksPane: View {
             }
         }
         .padding(.vertical, 8)
-        .accessibilityElement(children: .ignore)
+        .accessibilityElement(children: .contain)
         .accessibilityLabel(goalLabel(goal, progress: progress, domain: domain))
         .accessibilityAction(named: "Mark To Do") { Task { await apply(goal, .toDo) } }
         .accessibilityAction(named: "Mark Doing") { Task { await apply(goal, .doing) } }
