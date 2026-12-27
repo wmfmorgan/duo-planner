@@ -109,6 +109,19 @@ public final class SpreadSession {
         }
     }
 
+    public func setStatus(_ goal: Goal, to status: GoalStatus, period: PeriodKey) async {
+        var updated = goal
+        updated.status = status
+        updated.updatedAt = Date()
+        do {
+            try await repository.save(updated)
+            lastErrorMessage = nil
+            await load(period: period)
+        } catch {
+            lastErrorMessage = Self.updateGoalErrorMessage
+        }
+    }
+
     public func parentCandidates(for goal: Goal) -> [Goal] {
         GoalCascade.parentCandidates(for: goal, in: catalog)
     }

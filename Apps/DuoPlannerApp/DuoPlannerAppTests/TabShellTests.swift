@@ -37,6 +37,7 @@ struct TabShellTests {
         shell.router.showOnSpread(goalID: UUID(), periodKey: week)
         #expect(shell.router.activeSpread == week)
         #expect(await shell.waitForSelectedTab(.today))
+        #expect(PeriodKey.day(containing: Date(), timeZone: .current).level == .day)
     }
 
     @Test func appLaunchOpensTodayOnLocalDayPeriod() throws {

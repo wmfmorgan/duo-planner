@@ -224,8 +224,10 @@ final class HostedTodaySpread {
         try self.init(size: size) {
             TodaySpreadView(period: day) {
                 PaneProbe(slot: "left", tracker: probeTracker)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             } right: {
                 PaneProbe(slot: "right", tracker: probeTracker)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             .environment(\.displayPosture, posture)
             .environment(\.layoutDirection, layoutDirection)
