@@ -84,7 +84,7 @@ final class TaskRepositoryTests: XCTestCase {
         let interval = try XCTUnwrap(today.dateInterval())
         let day = insertDayGoal(in: container.mainContext, periodKey: "2026-04-04")
         let otherDay = insertDayGoal(in: container.mainContext, periodKey: "2026-04-03")
-        let week = DuoPlannerSchemaV2.GoalRecord()
+        let week = DuoPlannerSchemaV3.GoalRecord()
         week.title = "Week"
         week.levelRaw = TimeframeLevel.week.rawValue
         week.periodKey = "2026-W14"
@@ -150,17 +150,17 @@ final class TaskRepositoryTests: XCTestCase {
             XCTAssertEqual(error, .missingGoal)
         }
 
-        let before = try container.mainContext.fetch(FetchDescriptor<DuoPlannerSchemaV2.TaskRecord>())
+        let before = try container.mainContext.fetch(FetchDescriptor<DuoPlannerSchemaV3.TaskRecord>())
         XCTAssertEqual(before.count, 0)
         try container.mainContext.save()
-        let after = try container.mainContext.fetch(FetchDescriptor<DuoPlannerSchemaV2.TaskRecord>())
+        let after = try container.mainContext.fetch(FetchDescriptor<DuoPlannerSchemaV3.TaskRecord>())
         XCTAssertEqual(after.count, 0)
     }
 
     func testInvalidStatusRawThrows() async throws {
         let (repo, container) = try makeRepository()
         defer { _ = container }
-        let record = DuoPlannerSchemaV2.TaskRecord()
+        let record = DuoPlannerSchemaV3.TaskRecord()
         record.title = "Broken"
         record.statusRaw = "nope"
         container.mainContext.insert(record)
@@ -177,7 +177,7 @@ final class TaskRepositoryTests: XCTestCase {
     func testLegacyStatusRawMapsOnReadAndRewritesOnSave() async throws {
         let (repo, container) = try makeRepository()
         defer { _ = container }
-        let record = DuoPlannerSchemaV2.TaskRecord()
+        let record = DuoPlannerSchemaV3.TaskRecord()
         record.title = "Legacy"
         record.statusRaw = "completed"
         container.mainContext.insert(record)
@@ -190,8 +190,8 @@ final class TaskRepositoryTests: XCTestCase {
         XCTAssertEqual(record.statusRaw, "done")
     }
 
-    private func insertDayGoal(in context: ModelContext, periodKey: String) -> DuoPlannerSchemaV2.GoalRecord {
-        let goal = DuoPlannerSchemaV2.GoalRecord()
+    private func insertDayGoal(in context: ModelContext, periodKey: String) -> DuoPlannerSchemaV3.GoalRecord {
+        let goal = DuoPlannerSchemaV3.GoalRecord()
         goal.title = "Day \(periodKey)"
         goal.levelRaw = TimeframeLevel.day.rawValue
         goal.periodKey = periodKey
@@ -200,7 +200,7 @@ final class TaskRepositoryTests: XCTestCase {
     }
 
     private func makeRepository() throws -> (SwiftDataTaskRepository, ModelContainer) {
-        let schema = Schema(versionedSchema: DuoPlannerSchemaV2.self)
+        let schema = Schema(versionedSchema: DuoPlannerSchemaV3.self)
         let config = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
         let container = try ModelContainer(
             for: schema,

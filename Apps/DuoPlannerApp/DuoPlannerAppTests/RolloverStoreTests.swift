@@ -28,8 +28,10 @@ final class RolloverStoreTests: XCTestCase {
         let moved = try XCTUnwrap(fetchedPast)
         XCTAssertEqual(moved.periodKey, today)
         XCTAssertEqual(moved.rolledOverFromPeriodKey?.rawValue, "2026-04-03")
+        XCTAssertEqual(moved.rolloverReviewDay, today)
         let untouched = try await goals.goal(id: done.id)
         XCTAssertEqual(untouched?.periodKey.rawValue, "2026-04-03")
+        XCTAssertNil(untouched?.rolloverReviewDay)
 
         let second = try await service.runRollover(today: today)
         XCTAssertTrue(second.isEmpty)
@@ -49,10 +51,13 @@ final class RolloverStoreTests: XCTestCase {
         try await goals.save(past)
         _ = try await service.runRollover(today: today)
 
+        let rolled = try await goals.goal(id: past.id)
+        XCTAssertEqual(rolled?.rolloverReviewDay, today)
         try await service.apply(.tomorrow, to: past.id, today: today)
         let tomorrow = try await goals.goal(id: past.id)
         XCTAssertEqual(tomorrow?.periodKey.rawValue, "2026-04-05")
         XCTAssertEqual(tomorrow?.rolledOverFromPeriodKey?.rawValue, "2026-04-03")
+        XCTAssertNil(tomorrow?.rolloverReviewDay)
 
         try await service.apply(.cancel, to: past.id, today: today)
         let cancelled = try await goals.goal(id: past.id)
@@ -76,6 +81,8 @@ final class RolloverStoreTests: XCTestCase {
         XCTAssertEqual(storedParent?.periodKey, today)
         XCTAssertEqual(storedChild?.periodKey, today)
         XCTAssertEqual(storedChild?.rolledOverFromPeriodKey, yesterday)
+        XCTAssertEqual(storedParent?.rolloverReviewDay, today)
+        XCTAssertNil(storedChild?.rolloverReviewDay)
     }
 
     func testRolloverAcrossParentBoundaryStillSaves() async throws {
@@ -119,7 +126,7 @@ final class RolloverStoreTests: XCTestCase {
     private func makeStack() throws -> (
         SwiftDataGoalRepository, SwiftDataRolloverStore, DefaultRolloverService, ModelContainer
     ) {
-        let schema = Schema(versionedSchema: DuoPlannerSchemaV2.self)
+        let schema = Schema(versionedSchema: DuoPlannerSchemaV3.self)
         let config = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
         let container = try ModelContainer(
             for: schema,

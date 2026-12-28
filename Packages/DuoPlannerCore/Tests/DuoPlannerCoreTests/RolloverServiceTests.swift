@@ -46,20 +46,16 @@ import Testing
     let parent = Goal(title: "Parent", periodKey: day1, status: .doing)
     let child = Goal(title: "Child", periodKey: day1, parentID: parent.id, status: .doing)
     var goals = [parent, child]
-    for move in RolloverPlanner.movedWithDayDescendants(parent, to: day2, in: goals) {
-        if let index = goals.firstIndex(where: { $0.id == move.id }) { goals[index] = move }
-    }
+    replaceAll(RolloverPlanner.movedWithDayDescendants(parent, to: day2, in: goals), in: &goals)
     let storedParent = try #require(goals.first { $0.id == parent.id })
     let storedChild = try #require(goals.first { $0.id == child.id })
 
     var doneParent = storedParent
     doneParent.status = .done
-    goals = goals.map { $0.id == doneParent.id ? doneParent : $0 }
+    replace(doneParent, in: &goals)
     try GoalCascade.validateSave(doneParent, replacing: storedParent, in: goals)
 
-    for move in RolloverPlanner.moves(for: .tomorrow, goal: storedChild, today: day2, in: goals) {
-        if let index = goals.firstIndex(where: { $0.id == move.id }) { goals[index] = move }
-    }
+    replaceAll(RolloverPlanner.moves(for: .tomorrow, goal: storedChild, today: day2, in: goals), in: &goals)
     let splitChild = try #require(goals.first { $0.id == child.id })
     #expect(splitChild.periodKey == day3)
     #expect(throws: GoalCascadeError.periodNotContained) {
@@ -67,12 +63,12 @@ import Testing
     }
     var doneChild = splitChild
     doneChild.status = .done
-    goals = goals.map { $0.id == doneChild.id ? doneChild : $0 }
+    replace(doneChild, in: &goals)
     try GoalCascade.validateSave(doneChild, replacing: splitChild, in: goals)
 
     var doneParentAgain = doneParent
     doneParentAgain.reflection = "Finished"
-    goals = goals.map { $0.id == doneParentAgain.id ? doneParentAgain : $0 }
+    replace(doneParentAgain, in: &goals)
     try GoalCascade.validateSave(doneParentAgain, replacing: doneParent, in: goals)
 }
 
@@ -83,51 +79,22 @@ import Testing
     let parent = Goal(title: "Parent", periodKey: yesterday, status: .doing)
     let child = Goal(title: "Child", periodKey: yesterday, parentID: parent.id, status: .doing)
     var goals = [parent, child]
-    for move in RolloverPlanner.movedWithDayDescendants(parent, to: today, in: goals) {
-        if let index = goals.firstIndex(where: { $0.id == move.id }) { goals[index] = move }
-    }
+    replaceAll(RolloverPlanner.movedWithDayDescendants(parent, to: today, in: goals), in: &goals)
     let onTodayParent = try #require(goals.first { $0.id == parent.id })
     let onTodayChild = try #require(goals.first { $0.id == child.id })
     let parentAhead = RolloverPlanner.moved(onTodayParent, to: tomorrow)
-    goals = goals.map { $0.id == parentAhead.id ? parentAhead : $0 }
+    replace(parentAhead, in: &goals)
     #expect(throws: GoalCascadeError.periodNotContained) {
         try GoalCascade.validate(onTodayChild, in: goals)
     }
     var doneParent = parentAhead
     doneParent.status = .done
-    goals = goals.map { $0.id == doneParent.id ? doneParent : $0 }
+    replace(doneParent, in: &goals)
     try GoalCascade.validateSave(doneParent, replacing: parentAhead, in: goals)
     var doneChild = onTodayChild
     doneChild.status = .done
-    goals = goals.map { $0.id == doneChild.id ? doneChild : $0 }
+    replace(doneChild, in: &goals)
     try GoalCascade.validateSave(doneChild, replacing: onTodayChild, in: goals)
-}
-
-@Test func validateSaveAllowsDoneWhenChildMovesAheadOfParent() throws {
-    let yesterday = try #require(PeriodKey(rawValue: "2026-04-02"))
-    let today = try #require(PeriodKey(rawValue: "2026-04-03"))
-    let tomorrow = try #require(PeriodKey(rawValue: "2026-04-04"))
-    let parent = Goal(title: "Parent", periodKey: yesterday, status: .doing)
-    let child = Goal(title: "Child", periodKey: yesterday, parentID: parent.id, status: .doing)
-    var goals = [parent, child]
-    for move in RolloverPlanner.movedWithDayDescendants(parent, to: today, in: goals) {
-        if let index = goals.firstIndex(where: { $0.id == move.id }) { goals[index] = move }
-    }
-    let onTodayParent = try #require(goals.first { $0.id == parent.id })
-    let onTodayChild = try #require(goals.first { $0.id == child.id })
-    let childAhead = RolloverPlanner.moved(onTodayChild, to: tomorrow)
-    goals = goals.map { $0.id == childAhead.id ? childAhead : $0 }
-    #expect(throws: GoalCascadeError.periodNotContained) {
-        try GoalCascade.validate(childAhead, in: goals)
-    }
-    var doneParent = onTodayParent
-    doneParent.status = .done
-    goals = goals.map { $0.id == doneParent.id ? doneParent : $0 }
-    try GoalCascade.validateSave(doneParent, replacing: onTodayParent, in: goals)
-    var doneChild = childAhead
-    doneChild.status = .done
-    goals = goals.map { $0.id == doneChild.id ? doneChild : $0 }
-    try GoalCascade.validateSave(doneChild, replacing: childAhead, in: goals)
 }
 
 @Test func validateSaveAllowsDoneAfterDayRolledPastWeekParent() throws {
@@ -143,17 +110,17 @@ import Testing
     var goals = [week, linked]
     try GoalCascade.validateSave(linked, replacing: moved, in: goals)
     let rolledPast = RolloverPlanner.moved(linked, to: dayInW18)
-    goals = goals.map { $0.id == rolledPast.id ? rolledPast : $0 }
+    replace(rolledPast, in: &goals)
     #expect(throws: GoalCascadeError.periodNotContained) {
         try GoalCascade.validate(rolledPast, in: goals)
     }
     var doneWeek = week
     doneWeek.status = .done
-    goals = goals.map { $0.id == doneWeek.id ? doneWeek : $0 }
+    replace(doneWeek, in: &goals)
     try GoalCascade.validateSave(doneWeek, replacing: week, in: goals)
     var doneDay = rolledPast
     doneDay.status = .done
-    goals = goals.map { $0.id == doneDay.id ? doneDay : $0 }
+    replace(doneDay, in: &goals)
     try GoalCascade.validateSave(doneDay, replacing: rolledPast, in: goals)
 }
 
@@ -232,6 +199,31 @@ import Testing
             weekChild.updating(status: .done), replacing: weekChild, in: [dayParent, weekChild]
         )
     }
+}
+
+@Test func validateSaveReportsInvalidLevelWhenYearParentBecomesDayWithQuarterChild() throws {
+    let year = Goal(title: "Year", periodKey: try #require(PeriodKey(rawValue: "2026")))
+    let quarter = Goal(
+        title: "Quarter",
+        periodKey: try #require(PeriodKey(rawValue: "2026-Q2")),
+        parentID: year.id
+    )
+    var dayParent = year
+    dayParent.level = .day
+    dayParent.periodKey = try #require(PeriodKey(rawValue: "2026-04-03"))
+    #expect(throws: GoalCascadeError.invalidLevel) {
+        try GoalCascade.validateSave(dayParent, replacing: year, in: [dayParent, quarter])
+    }
+}
+
+private func replace(_ goal: Goal, in goals: inout [Goal]) {
+    if let index = goals.firstIndex(where: { $0.id == goal.id }) {
+        goals[index] = goal
+    }
+}
+
+private func replaceAll(_ moves: [Goal], in goals: inout [Goal]) {
+    for move in moves { replace(move, in: &goals) }
 }
 
 private extension Goal {

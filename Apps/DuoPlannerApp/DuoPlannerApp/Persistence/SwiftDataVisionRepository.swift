@@ -6,7 +6,7 @@ enum VisionRecordMappingError: Error, Equatable, Sendable {
     case invalidRecord
 }
 
-private typealias V2VisionRecord = DuoPlannerSchemaV2.VisionEntryRecord
+private typealias V3VisionRecord = DuoPlannerSchemaV3.VisionEntryRecord
 
 @MainActor
 final class SwiftDataVisionRepository: VisionRepository {
@@ -33,32 +33,32 @@ final class SwiftDataVisionRepository: VisionRepository {
         try context.save()
     }
 
-    private func records() throws -> [V2VisionRecord] {
-        try context.fetch(FetchDescriptor<V2VisionRecord>())
+    private func records() throws -> [V3VisionRecord] {
+        try context.fetch(FetchDescriptor<V3VisionRecord>())
     }
 
-    private func records(for kind: VisionKind) throws -> [V2VisionRecord] {
+    private func records(for kind: VisionKind) throws -> [V3VisionRecord] {
         try records().filter { $0.kindRaw == kind.rawValue }
             .sorted { $0.updatedAt > $1.updatedAt }
     }
 
-    private func latestRecord(for kind: VisionKind) throws -> V2VisionRecord? {
+    private func latestRecord(for kind: VisionKind) throws -> V3VisionRecord? {
         try records(for: kind).first
     }
 
-    private func insertRecord() -> V2VisionRecord {
-        let stored = V2VisionRecord()
+    private func insertRecord() -> V3VisionRecord {
+        let stored = V3VisionRecord()
         context.insert(stored)
         return stored
     }
 
-    private func mapped(_ record: V2VisionRecord) throws -> VisionEntry {
+    private func mapped(_ record: V3VisionRecord) throws -> VisionEntry {
         guard let entry = record.asVisionEntry() else { throw VisionRecordMappingError.invalidRecord }
         return entry
     }
 }
 
-extension DuoPlannerSchemaV2.VisionEntryRecord {
+extension DuoPlannerSchemaV3.VisionEntryRecord {
     func apply(_ entry: VisionEntry) {
         id = entry.id
         kindRaw = entry.kind.rawValue

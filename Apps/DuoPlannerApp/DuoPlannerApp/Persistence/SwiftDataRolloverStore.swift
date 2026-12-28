@@ -30,8 +30,8 @@ final class SwiftDataRolloverStore: RolloverStore {
         try mappedGoals()
     }
 
-    private func records() throws -> [DuoPlannerSchemaV2.GoalRecord] {
-        try context.fetch(FetchDescriptor<DuoPlannerSchemaV2.GoalRecord>())
+    private func records() throws -> [DuoPlannerSchemaV3.GoalRecord] {
+        try context.fetch(FetchDescriptor<DuoPlannerSchemaV3.GoalRecord>())
     }
 
     private func mappedGoals() throws -> [Goal] {

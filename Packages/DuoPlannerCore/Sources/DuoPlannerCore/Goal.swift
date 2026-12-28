@@ -16,6 +16,7 @@ public struct Goal: Identifiable, Hashable, Sendable {
     public var tags: [String]
     public var sortOrder: Int
     public var rolledOverFromPeriodKey: PeriodKey?
+    public var rolloverReviewDay: PeriodKey? = nil
     public var updatedAt: Date
 
     public init(
@@ -23,7 +24,8 @@ public struct Goal: Identifiable, Hashable, Sendable {
         parentID: UUID? = nil, status: GoalStatus = .toDo, goalDescription: String? = nil,
         motivation: String? = nil, futureMe: String? = nil, reflection: String? = nil,
         dueDate: Date? = nil, domain: LifeDomain? = nil, tags: [String] = [], sortOrder: Int = 0,
-        rolledOverFromPeriodKey: PeriodKey? = nil, updatedAt: Date = Date()
+        rolledOverFromPeriodKey: PeriodKey? = nil, rolloverReviewDay: PeriodKey? = nil,
+        updatedAt: Date = Date()
     ) {
         let level = level ?? periodKey.level
         precondition(level == periodKey.level)
@@ -42,6 +44,7 @@ public struct Goal: Identifiable, Hashable, Sendable {
         self.tags = tags
         self.sortOrder = sortOrder
         self.rolledOverFromPeriodKey = rolledOverFromPeriodKey
+        self.rolloverReviewDay = rolloverReviewDay
         self.updatedAt = updatedAt
     }
 }

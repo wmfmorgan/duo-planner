@@ -11,25 +11,39 @@ public enum RolloverPlanner: Sendable {
         }.sorted(by: GoalCascade.ordered)
     }
 
+    public static func pendingReview(in goals: [Goal], today: PeriodKey) -> [Goal] {
+        guard today.level == .day else { return [] }
+        return goals.filter {
+            $0.level == .day && ($0.status == .toDo || $0.status == .doing)
+                && $0.periodKey == today && $0.rolloverReviewDay == today
+        }.sorted(by: GoalCascade.ordered)
+    }
+
     public static func plan(goals: [Goal], today: PeriodKey) -> [Goal] {
         var byID: [UUID: Goal] = [:]
         for candidate in candidates(in: goals, today: today) {
             for item in movedWithDayDescendants(candidate, to: today, in: goals) {
-                byID[item.id] = item
+                var next = item
+                if next.status == .toDo || next.status == .doing {
+                    next.rolloverReviewDay = today
+                }
+                byID[item.id] = next
             }
         }
         return byID.values.sorted(by: GoalCascade.ordered)
     }
 
     public static func apply(_ choice: RolloverChoice, to goal: Goal, today: PeriodKey) -> Goal {
+        var next: Goal
         switch choice {
-        case .keepToday: return moved(goal, to: today)
-        case .tomorrow: return moved(goal, to: day(after: today) ?? today)
+        case .keepToday: next = moved(goal, to: today)
+        case .tomorrow: next = moved(goal, to: day(after: today) ?? today)
         case .cancel:
-            var next = goal
+            next = goal
             next.status = .cancelled
-            return next
         }
+        next.rolloverReviewDay = nil
+        return next
     }
 
     public static func moves(
@@ -37,8 +51,9 @@ public enum RolloverPlanner: Sendable {
     ) -> [Goal] {
         switch choice {
         case .cancel: return [apply(.cancel, to: goal, today: today)]
-        case .keepToday: return movedWithDayDescendants(goal, to: today, in: goals)
-        case .tomorrow: return movedWithDayDescendants(goal, to: day(after: today) ?? today, in: goals)
+        case .keepToday: return clearingReview(movedWithDayDescendants(goal, to: today, in: goals))
+        case .tomorrow:
+            return clearingReview(movedWithDayDescendants(goal, to: day(after: today) ?? today, in: goals))
         }
     }
 
@@ -59,6 +74,14 @@ public enum RolloverPlanner: Sendable {
         next.periodKey = day
         if next.dueDate != nil { next.dueDate = day.dateInterval()?.start }
         return next
+    }
+
+    private static func clearingReview(_ goals: [Goal]) -> [Goal] {
+        goals.map { goal in
+            var next = goal
+            next.rolloverReviewDay = nil
+            return next
+        }
     }
 
     private static func day(after today: PeriodKey) -> PeriodKey? {

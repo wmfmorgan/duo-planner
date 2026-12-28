@@ -64,6 +64,7 @@ final class GoalRepositoryTests: XCTestCase {
         XCTAssertEqual(fetched?.domain, .health)
         XCTAssertEqual(fetched?.tags, ["focus"])
         XCTAssertEqual(fetched?.rolledOverFromPeriodKey, origin)
+        XCTAssertNil(fetched?.rolloverReviewDay)
         XCTAssertEqual(fetched?.status, .toDo)
 
         let child = Goal(
@@ -76,7 +77,7 @@ final class GoalRepositoryTests: XCTestCase {
         let fetchedChild = try await repo.goal(id: child.id)
         let storedChild = try XCTUnwrap(fetchedChild)
         XCTAssertNil(storedChild.domain)
-        let records = try container.mainContext.fetch(FetchDescriptor<DuoPlannerSchemaV2.GoalRecord>())
+        let records = try container.mainContext.fetch(FetchDescriptor<DuoPlannerSchemaV3.GoalRecord>())
         XCTAssertNil(records.first { $0.id == child.id }?.domainRaw)
         XCTAssertEqual(records.first { $0.id == root.id }?.statusRaw, "toDo")
     }
@@ -85,7 +86,7 @@ final class GoalRepositoryTests: XCTestCase {
         let (repo, container) = try makeRepository()
         defer { _ = container }
         let context = container.mainContext
-        let record = DuoPlannerSchemaV2.GoalRecord()
+        let record = DuoPlannerSchemaV3.GoalRecord()
         record.title = "Legacy"
         record.levelRaw = "month"
         record.periodKey = "2026-04"
@@ -113,9 +114,9 @@ final class GoalRepositoryTests: XCTestCase {
         try await repo.save(day)
 
         let context = container.mainContext
-        let goals = try context.fetch(FetchDescriptor<DuoPlannerSchemaV2.GoalRecord>())
+        let goals = try context.fetch(FetchDescriptor<DuoPlannerSchemaV3.GoalRecord>())
         let dayRecord = try XCTUnwrap(goals.first { $0.id == day.id })
-        let task = DuoPlannerSchemaV2.TaskRecord()
+        let task = DuoPlannerSchemaV3.TaskRecord()
         task.title = "Keep me"
         task.goal = dayRecord
         context.insert(task)
@@ -123,7 +124,7 @@ final class GoalRepositoryTests: XCTestCase {
 
         try await repo.deleteSubtree(id: week.id)
         XCTAssertTrue(try repo.all().isEmpty)
-        let surviving = try context.fetch(FetchDescriptor<DuoPlannerSchemaV2.TaskRecord>())
+        let surviving = try context.fetch(FetchDescriptor<DuoPlannerSchemaV3.TaskRecord>())
         XCTAssertEqual(surviving.map(\.title), ["Keep me"])
         XCTAssertNil(surviving.first?.goal)
     }
@@ -198,6 +199,40 @@ final class GoalRepositoryTests: XCTestCase {
         XCTAssertEqual(unwrappedChild.parentID, parent.id)
     }
 
+    func testRolloverReviewDayRoundTripAndManualDateChangeClearsIt() async throws {
+        let (repo, container) = try makeRepository()
+        defer { _ = container }
+        let today = try XCTUnwrap(PeriodKey(rawValue: "2026-04-04"))
+        let tomorrow = try XCTUnwrap(PeriodKey(rawValue: "2026-04-05"))
+        let origin = try XCTUnwrap(PeriodKey(rawValue: "2026-04-03"))
+        var goal = Goal(
+            title: "Review me",
+            periodKey: today,
+            status: .doing,
+            rolledOverFromPeriodKey: origin,
+            rolloverReviewDay: today
+        )
+        try await repo.save(goal)
+        let stored = try await repo.goal(id: goal.id)
+        XCTAssertEqual(stored?.rolloverReviewDay, today)
+        XCTAssertEqual(stored?.rolledOverFromPeriodKey, origin)
+
+        goal.title = "Still reviewing"
+        try await repo.save(goal)
+        let unchangedPeriod = try await repo.goal(id: goal.id)
+        XCTAssertEqual(unchangedPeriod?.rolloverReviewDay, today)
+
+        goal.periodKey = tomorrow
+        try await repo.save(goal)
+        let moved = try await repo.goal(id: goal.id)
+        XCTAssertEqual(moved?.periodKey, tomorrow)
+        XCTAssertNil(moved?.rolloverReviewDay)
+        XCTAssertEqual(moved?.rolledOverFromPeriodKey, origin)
+        let records = try container.mainContext.fetch(FetchDescriptor<DuoPlannerSchemaV3.GoalRecord>())
+        XCTAssertNil(records.first { $0.id == goal.id }?.rolloverReviewDay)
+        XCTAssertEqual(records.first { $0.id == goal.id }?.rolledOverFromPeriodKey, origin.rawValue)
+    }
+
     func testInvalidCascadeIsRejectedOnSave() async throws {
         let (repo, container) = try makeRepository()
         defer { _ = container }
@@ -233,7 +268,7 @@ final class GoalRepositoryTests: XCTestCase {
     }
 
     private func makeRepository() throws -> (SwiftDataGoalRepository, ModelContainer) {
-        let schema = Schema(versionedSchema: DuoPlannerSchemaV2.self)
+        let schema = Schema(versionedSchema: DuoPlannerSchemaV3.self)
         let config = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
         let container = try ModelContainer(
             for: schema,
