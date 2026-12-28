@@ -23,7 +23,7 @@ final class SchemaV1toV2MigrationTests: XCTestCase {
             archivedID: archivedID
         )
 
-        let schema = Schema(versionedSchema: DuoPlannerSchemaV2.self)
+        let schema = Schema(versionedSchema: DuoPlannerSchemaV3.self)
         let config = ModelConfiguration(schema: schema, url: url)
         let container = try ModelContainer(
             for: schema,
@@ -31,7 +31,7 @@ final class SchemaV1toV2MigrationTests: XCTestCase {
             configurations: config
         )
         let context = container.mainContext
-        let records = try context.fetch(FetchDescriptor<DuoPlannerSchemaV2.GoalRecord>())
+        let records = try context.fetch(FetchDescriptor<DuoPlannerSchemaV3.GoalRecord>())
         XCTAssertEqual(records.count, 4)
 
         let parent = try XCTUnwrap(records.first { $0.id == parentID })
@@ -49,6 +49,7 @@ final class SchemaV1toV2MigrationTests: XCTestCase {
         XCTAssertNil(parent.domainRaw)
         XCTAssertEqual(parent.tags, [])
         XCTAssertNil(parent.rolledOverFromPeriodKey)
+        XCTAssertNil(parent.rolloverReviewDay)
         XCTAssertEqual(parent.tasks ?? [], [])
 
         let repo = SwiftDataGoalRepository(context: context)
@@ -63,6 +64,7 @@ final class SchemaV1toV2MigrationTests: XCTestCase {
         XCTAssertEqual(mappedArchived.status, .cancelled)
         XCTAssertEqual(mappedParent.tags, [])
         XCTAssertNil(mappedParent.goalDescription)
+        XCTAssertNil(mappedParent.rolloverReviewDay)
 
         try await repo.save(mappedParent)
         try await repo.save(mappedDone)

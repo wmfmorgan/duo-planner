@@ -19,7 +19,7 @@ final class HostedShell {
     ) throws {
         let day = try #require(PeriodKey(rawValue: "2026-04-15"))
         router = PlannerRouter(activeSpread: day)
-        let schema = Schema(versionedSchema: DuoPlannerSchemaV2.self)
+        let schema = Schema(versionedSchema: DuoPlannerSchemaV3.self)
         let config = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
         container = try ModelContainer(for: schema, migrationPlan: DuoPlannerMigrationPlan.self, configurations: config)
         scene = try activeScene()

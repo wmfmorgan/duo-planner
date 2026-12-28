@@ -53,7 +53,7 @@ final class VisionRepositoryTests: XCTestCase {
         XCTAssertEqual(loaded.id, first.id)
         XCTAssertEqual(loaded.vision, "Revised")
         XCTAssertEqual(loaded.gaps, "Focus")
-        let records = try container.mainContext.fetch(FetchDescriptor<DuoPlannerSchemaV2.VisionEntryRecord>())
+        let records = try container.mainContext.fetch(FetchDescriptor<DuoPlannerSchemaV3.VisionEntryRecord>())
         XCTAssertEqual(records.filter { $0.kindRaw == VisionKind.fiveYear.rawValue }.count, 1)
     }
 
@@ -61,15 +61,15 @@ final class VisionRepositoryTests: XCTestCase {
         let (repo, container) = try makeRepository()
         defer { _ = container }
         let context = container.mainContext
-        let older = DuoPlannerSchemaV2.VisionEntryRecord()
+        let older = DuoPlannerSchemaV3.VisionEntryRecord()
         older.kindRaw = VisionKind.idealSelf.rawValue
         older.success = "Old"
         older.updatedAt = Date(timeIntervalSince1970: 100)
-        let newer = DuoPlannerSchemaV2.VisionEntryRecord()
+        let newer = DuoPlannerSchemaV3.VisionEntryRecord()
         newer.kindRaw = VisionKind.idealSelf.rawValue
         newer.success = "Mid"
         newer.updatedAt = Date(timeIntervalSince1970: 200)
-        let otherKind = DuoPlannerSchemaV2.VisionEntryRecord()
+        let otherKind = DuoPlannerSchemaV3.VisionEntryRecord()
         otherKind.kindRaw = VisionKind.oneYear.rawValue
         otherKind.vision = "Year untouched"
         otherKind.updatedAt = Date(timeIntervalSince1970: 50)
@@ -81,7 +81,7 @@ final class VisionRepositoryTests: XCTestCase {
 
         try await repo.save(VisionEntry(kind: .idealSelf, success: "Fresh"))
 
-        let records = try context.fetch(FetchDescriptor<DuoPlannerSchemaV2.VisionEntryRecord>())
+        let records = try context.fetch(FetchDescriptor<DuoPlannerSchemaV3.VisionEntryRecord>())
         let idealRows = records.filter { $0.kindRaw == VisionKind.idealSelf.rawValue }
         XCTAssertEqual(idealRows.count, 1)
         XCTAssertEqual(idealRows[0].id, keptRowID)
@@ -103,12 +103,12 @@ final class VisionRepositoryTests: XCTestCase {
         let ideal = try XCTUnwrap(idealValue)
         XCTAssertEqual(year.vision, "Year 2")
         XCTAssertEqual(ideal.success, "Self")
-        let records = try container.mainContext.fetch(FetchDescriptor<DuoPlannerSchemaV2.VisionEntryRecord>())
+        let records = try container.mainContext.fetch(FetchDescriptor<DuoPlannerSchemaV3.VisionEntryRecord>())
         XCTAssertEqual(records.count, 2)
     }
 
     private func makeRepository() throws -> (SwiftDataVisionRepository, ModelContainer) {
-        let schema = Schema(versionedSchema: DuoPlannerSchemaV2.self)
+        let schema = Schema(versionedSchema: DuoPlannerSchemaV3.self)
         let config = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
         let container = try ModelContainer(
             for: schema,

@@ -16,13 +16,12 @@ public enum GoalCascade: Sendable {
 
     public static func validateSave(_ goal: Goal, replacing stored: Goal?, in goals: [Goal]) throws {
         try validateStructure(goal, in: goals)
-        if stored == nil || goal.parentID != stored?.parentID || goal.periodKey != stored?.periodKey {
+        let periodChanged = goal.periodKey != stored?.periodKey
+        if stored == nil || goal.parentID != stored?.parentID || periodChanged {
             try validatePeriod(goal, in: goals)
         }
         let directChildren = goals.filter { $0.parentID == goal.id }
-        let checkChildPeriods =
-            (stored != nil && goal.periodKey != stored?.periodKey)
-            || (stored == nil && !directChildren.isEmpty)
+        let checkChildPeriods = periodChanged || (stored == nil && !directChildren.isEmpty)
         for child in directChildren {
             try validateStructure(child, in: goals)
             if checkChildPeriods {

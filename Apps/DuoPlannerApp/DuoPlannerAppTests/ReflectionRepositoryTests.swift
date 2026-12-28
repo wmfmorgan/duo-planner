@@ -23,7 +23,7 @@ final class ReflectionRepositoryTests: XCTestCase {
         XCTAssertEqual(history.last?.improvements, "Sleep")
         XCTAssertEqual(history.last?.createdAt, firstStamp)
 
-        let records = try container.mainContext.fetch(FetchDescriptor<DuoPlannerSchemaV2.ReflectionRecord>())
+        let records = try container.mainContext.fetch(FetchDescriptor<DuoPlannerSchemaV3.ReflectionRecord>())
         XCTAssertEqual(records.count, 2)
         XCTAssertEqual(records.first { $0.id == first.id }?.wins, "Shipped")
     }
@@ -75,7 +75,7 @@ final class ReflectionRepositoryTests: XCTestCase {
     }
 
     private func makeRepository() throws -> (SwiftDataReflectionRepository, ModelContainer) {
-        let schema = Schema(versionedSchema: DuoPlannerSchemaV2.self)
+        let schema = Schema(versionedSchema: DuoPlannerSchemaV3.self)
         let config = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
         let container = try ModelContainer(
             for: schema,

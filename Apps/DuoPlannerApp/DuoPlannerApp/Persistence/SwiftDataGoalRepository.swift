@@ -6,7 +6,7 @@ enum GoalRecordMappingError: Error, Equatable, Sendable {
     case invalidRecord
 }
 
-private typealias V2GoalRecord = DuoPlannerSchemaV2.GoalRecord
+private typealias V3GoalRecord = DuoPlannerSchemaV3.GoalRecord
 
 @MainActor
 final class SwiftDataGoalRepository: GoalRepository {
@@ -50,8 +50,12 @@ final class SwiftDataGoalRepository: GoalRepository {
         snapshot.append(goal)
         let prior = try storedRecords.first { $0.id == goal.id }.flatMap { try mapped($0) }
         try GoalCascade.validateSave(goal, replacing: prior, in: snapshot)
+        var persisted = goal
+        if prior != nil && goal.periodKey != prior?.periodKey {
+            persisted.rolloverReviewDay = nil
+        }
         let stored = storedRecords.first { $0.id == goal.id } ?? insertRecord()
-        stored.apply(goal)
+        stored.apply(persisted)
         stored.parent = goal.parentID.flatMap { parentID in storedRecords.first { $0.id == parentID } }
         try context.save()
     }
@@ -67,7 +71,7 @@ final class SwiftDataGoalRepository: GoalRepository {
         let subtree = GoalCascade.subtree(of: id, in: try all())
         guard !subtree.isEmpty else { return }
         let ids = Set(subtree.map(\.id))
-        for task in try context.fetch(FetchDescriptor<DuoPlannerSchemaV2.TaskRecord>())
+        for task in try context.fetch(FetchDescriptor<DuoPlannerSchemaV3.TaskRecord>())
         where task.goal.map({ ids.contains($0.id) }) == true {
             task.goal = nil
         }
@@ -78,27 +82,27 @@ final class SwiftDataGoalRepository: GoalRepository {
         try context.save()
     }
 
-    private func records() throws -> [V2GoalRecord] {
-        try context.fetch(FetchDescriptor<V2GoalRecord>())
+    private func records() throws -> [V3GoalRecord] {
+        try context.fetch(FetchDescriptor<V3GoalRecord>())
     }
 
-    private func record(id: UUID) throws -> V2GoalRecord? {
+    private func record(id: UUID) throws -> V3GoalRecord? {
         try records().first { $0.id == id }
     }
 
-    private func insertRecord() -> V2GoalRecord {
-        let stored = V2GoalRecord()
+    private func insertRecord() -> V3GoalRecord {
+        let stored = V3GoalRecord()
         context.insert(stored)
         return stored
     }
 
-    private func mapped(_ record: V2GoalRecord) throws -> Goal {
+    private func mapped(_ record: V3GoalRecord) throws -> Goal {
         guard let goal = record.asGoal() else { throw GoalRecordMappingError.invalidRecord }
         return goal
     }
 }
 
-extension DuoPlannerSchemaV2.GoalRecord {
+extension DuoPlannerSchemaV3.GoalRecord {
     func apply(_ goal: Goal) {
         id = goal.id
         title = goal.title
@@ -115,6 +119,7 @@ extension DuoPlannerSchemaV2.GoalRecord {
         domainRaw = goal.parentID == nil ? goal.domain?.rawValue : nil
         tags = goal.tags
         rolledOverFromPeriodKey = goal.rolledOverFromPeriodKey?.rawValue
+        rolloverReviewDay = goal.rolloverReviewDay?.rawValue
     }
 
     func asGoal() -> Goal? {
@@ -128,6 +133,7 @@ extension DuoPlannerSchemaV2.GoalRecord {
             reflection: reflectionNote, dueDate: dueDate,
             domain: domainRaw.flatMap(LifeDomain.init(rawValue:)), tags: tags, sortOrder: sortOrder,
             rolledOverFromPeriodKey: rolledOverFromPeriodKey.flatMap(PeriodKey.init(rawValue:)),
+            rolloverReviewDay: rolloverReviewDay.flatMap(PeriodKey.init(rawValue:)),
             updatedAt: updatedAt
         )
     }

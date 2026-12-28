@@ -51,6 +51,8 @@
 		A100000000000000000000E2 /* TodayCalendarTimelineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000000000000000000E3 /* TodayCalendarTimelineTests.swift */; };
 		A100000000000000000000E4 /* TodayOnePaneView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000000000000000000E5 /* TodayOnePaneView.swift */; };
 		A100000000000000000000E6 /* TodayOnePaneTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000000000000000000E7 /* TodayOnePaneTests.swift */; };
+		A100000000000000000000E8 /* DuoPlannerSchemaV3.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000000000000000000E9 /* DuoPlannerSchemaV3.swift */; };
+		A100000000000000000000EA /* SchemaV2toV3MigrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000000000000000000EB /* SchemaV2toV3MigrationTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -117,6 +119,8 @@
 		A100000000000000000000E3 /* TodayCalendarTimelineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayCalendarTimelineTests.swift; sourceTree = "<group>"; };
 		A100000000000000000000E5 /* TodayOnePaneView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayOnePaneView.swift; sourceTree = "<group>"; };
 		A100000000000000000000E7 /* TodayOnePaneTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayOnePaneTests.swift; sourceTree = "<group>"; };
+		A100000000000000000000E9 /* DuoPlannerSchemaV3.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DuoPlannerSchemaV3.swift; sourceTree = "<group>"; };
+		A100000000000000000000EB /* SchemaV2toV3MigrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SchemaV2toV3MigrationTests.swift; sourceTree = "<group>"; };
 		A10000000000000000000070 /* DuoPlannerApp-InfoAdditions.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "DuoPlannerApp-InfoAdditions.plist"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -186,6 +190,7 @@
 				A10000000000000000000027 /* SchemaSmokeTests.swift */,
 				A1000000000000000000004F /* SchemaV2SmokeTests.swift */,
 				A10000000000000000000059 /* SchemaV1toV2MigrationTests.swift */,
+				A100000000000000000000EB /* SchemaV2toV3MigrationTests.swift */,
 				A1000000000000000000002A /* GoalRepositoryTests.swift */,
 				A1000000000000000000005B /* RolloverStoreTests.swift */,
 				A10000000000000000000069 /* TaskRepositoryTests.swift */,
@@ -231,6 +236,7 @@
 				A10000000000000000000023 /* GoalRecord.swift */,
 				A10000000000000000000024 /* DuoPlannerSchemaV1.swift */,
 				A1000000000000000000004D /* DuoPlannerSchemaV2.swift */,
+				A100000000000000000000E9 /* DuoPlannerSchemaV3.swift */,
 				A10000000000000000000029 /* SwiftDataGoalRepository.swift */,
 				A10000000000000000000057 /* SwiftDataRolloverStore.swift */,
 				A1000000000000000000005D /* SwiftDataTaskRepository.swift */,
@@ -393,6 +399,7 @@
 				A10000000000000000000013 /* GoalRecord.swift in Sources */,
 				A10000000000000000000014 /* DuoPlannerSchemaV1.swift in Sources */,
 				A1000000000000000000004C /* DuoPlannerSchemaV2.swift in Sources */,
+				A100000000000000000000E8 /* DuoPlannerSchemaV3.swift in Sources */,
 				A10000000000000000000018 /* SwiftDataGoalRepository.swift in Sources */,
 				A10000000000000000000056 /* SwiftDataRolloverStore.swift in Sources */,
 				A1000000000000000000005C /* SwiftDataTaskRepository.swift in Sources */,
@@ -408,6 +415,7 @@
 				A10000000000000000000017 /* SchemaSmokeTests.swift in Sources */,
 				A1000000000000000000004E /* SchemaV2SmokeTests.swift in Sources */,
 				A10000000000000000000058 /* SchemaV1toV2MigrationTests.swift in Sources */,
+				A100000000000000000000EA /* SchemaV2toV3MigrationTests.swift in Sources */,
 				A10000000000000000000019 /* GoalRepositoryTests.swift in Sources */,
 				A1000000000000000000005A /* RolloverStoreTests.swift in Sources */,
 				A10000000000000000000068 /* TaskRepositoryTests.swift in Sources */,

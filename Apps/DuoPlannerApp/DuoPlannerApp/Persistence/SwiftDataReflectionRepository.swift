@@ -7,7 +7,7 @@ enum ReflectionRecordMappingError: Error, Equatable, Sendable {
     case duplicateID
 }
 
-private typealias V2ReflectionRecord = DuoPlannerSchemaV2.ReflectionRecord
+private typealias V3ReflectionRecord = DuoPlannerSchemaV3.ReflectionRecord
 
 @MainActor
 final class SwiftDataReflectionRepository: ReflectionRepository {
@@ -19,7 +19,7 @@ final class SwiftDataReflectionRepository: ReflectionRepository {
 
     func append(_ reflection: Reflection) async throws {
         if try record(id: reflection.id) != nil { throw ReflectionRecordMappingError.duplicateID }
-        let stored = V2ReflectionRecord()
+        let stored = V3ReflectionRecord()
         stored.apply(reflection)
         context.insert(stored)
         try context.save()
@@ -35,15 +35,15 @@ final class SwiftDataReflectionRepository: ReflectionRepository {
             .sorted { $0.createdAt > $1.createdAt }
     }
 
-    private func records() throws -> [V2ReflectionRecord] {
-        try context.fetch(FetchDescriptor<V2ReflectionRecord>())
+    private func records() throws -> [V3ReflectionRecord] {
+        try context.fetch(FetchDescriptor<V3ReflectionRecord>())
     }
 
-    private func record(id: UUID) throws -> V2ReflectionRecord? {
+    private func record(id: UUID) throws -> V3ReflectionRecord? {
         try records().first { $0.id == id }
     }
 
-    private func mapped(_ record: V2ReflectionRecord) throws -> Reflection {
+    private func mapped(_ record: V3ReflectionRecord) throws -> Reflection {
         guard let reflection = record.asReflection() else {
             throw ReflectionRecordMappingError.invalidRecord
         }
@@ -51,7 +51,7 @@ final class SwiftDataReflectionRepository: ReflectionRepository {
     }
 }
 
-extension DuoPlannerSchemaV2.ReflectionRecord {
+extension DuoPlannerSchemaV3.ReflectionRecord {
     func apply(_ reflection: Reflection) {
         id = reflection.id
         levelRaw = reflection.level.rawValue

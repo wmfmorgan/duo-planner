@@ -6,11 +6,7 @@ final class SchemaV2SmokeTests: XCTestCase {
     func testInMemoryV2ContainerInsertsAndFetchesAllModels() throws {
         let schema = Schema(versionedSchema: DuoPlannerSchemaV2.self)
         let config = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
-        let container = try ModelContainer(
-            for: schema,
-            migrationPlan: DuoPlannerMigrationPlan.self,
-            configurations: config
-        )
+        let container = try ModelContainer(for: schema, configurations: config)
         XCTAssertEqual(DuoPlannerSchemaV2.versionIdentifier, Schema.Version(2, 0, 0))
         XCTAssertNotNil(container)
 

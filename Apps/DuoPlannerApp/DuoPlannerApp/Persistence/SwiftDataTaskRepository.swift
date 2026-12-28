@@ -7,8 +7,8 @@ enum TaskRecordMappingError: Error, Equatable, Sendable {
     case missingGoal
 }
 
-private typealias V2TaskRecord = DuoPlannerSchemaV2.TaskRecord
-private typealias V2GoalRecord = DuoPlannerSchemaV2.GoalRecord
+private typealias V3TaskRecord = DuoPlannerSchemaV3.TaskRecord
+private typealias V3GoalRecord = DuoPlannerSchemaV3.GoalRecord
 
 @MainActor
 final class SwiftDataTaskRepository: TaskRepository {
@@ -22,7 +22,7 @@ final class SwiftDataTaskRepository: TaskRepository {
         if filter == .today {
             guard let today, today.level == .day else { return [] }
         }
-        var goals: [UUID: V2GoalRecord] = [:]
+        var goals: [UUID: V3GoalRecord] = [:]
         if filter == .today {
             for goal in try goalRecords() { goals[goal.id] = goal }
         }
@@ -56,7 +56,7 @@ final class SwiftDataTaskRepository: TaskRepository {
     }
 
     private func matches(
-        _ task: TaskItem, filter: TaskListFilter, today: PeriodKey?, goals: [UUID: V2GoalRecord]
+        _ task: TaskItem, filter: TaskListFilter, today: PeriodKey?, goals: [UUID: V3GoalRecord]
     ) -> Bool {
         switch filter {
         case .all: true
@@ -74,30 +74,30 @@ final class SwiftDataTaskRepository: TaskRepository {
         return dueDate >= interval.start && dueDate < interval.end
     }
 
-    private func linkedDayGoal(_ goalID: UUID?, today: PeriodKey?, goals: [UUID: V2GoalRecord]) -> Bool {
+    private func linkedDayGoal(_ goalID: UUID?, today: PeriodKey?, goals: [UUID: V3GoalRecord]) -> Bool {
         guard let goalID, let today, let goal = goals[goalID] else { return false }
         return goal.levelRaw == TimeframeLevel.day.rawValue && goal.periodKey == today.rawValue
     }
 
-    private func records() throws -> [V2TaskRecord] {
-        try context.fetch(FetchDescriptor<V2TaskRecord>())
+    private func records() throws -> [V3TaskRecord] {
+        try context.fetch(FetchDescriptor<V3TaskRecord>())
     }
 
-    private func goalRecords() throws -> [V2GoalRecord] {
-        try context.fetch(FetchDescriptor<V2GoalRecord>())
+    private func goalRecords() throws -> [V3GoalRecord] {
+        try context.fetch(FetchDescriptor<V3GoalRecord>())
     }
 
-    private func record(id: UUID) throws -> V2TaskRecord? {
+    private func record(id: UUID) throws -> V3TaskRecord? {
         try records().first { $0.id == id }
     }
 
-    private func insertRecord() -> V2TaskRecord {
-        let stored = V2TaskRecord()
+    private func insertRecord() -> V3TaskRecord {
+        let stored = V3TaskRecord()
         context.insert(stored)
         return stored
     }
 
-    private func goalRecord(_ id: UUID?) throws -> V2GoalRecord? {
+    private func goalRecord(_ id: UUID?) throws -> V3GoalRecord? {
         guard let id else { return nil }
         guard let goal = try goalRecords().first(where: { $0.id == id }) else {
             throw TaskRecordMappingError.missingGoal
@@ -105,13 +105,13 @@ final class SwiftDataTaskRepository: TaskRepository {
         return goal
     }
 
-    private func mapped(_ record: V2TaskRecord) throws -> TaskItem {
+    private func mapped(_ record: V3TaskRecord) throws -> TaskItem {
         guard let task = record.asTaskItem() else { throw TaskRecordMappingError.invalidRecord }
         return task
     }
 }
 
-extension DuoPlannerSchemaV2.TaskRecord {
+extension DuoPlannerSchemaV3.TaskRecord {
     func apply(_ task: TaskItem) {
         id = task.id
         title = task.title

@@ -364,7 +364,7 @@ private func scrollViews(in view: UIView) -> [UIScrollView] {
 
 @MainActor
 private func makeOnePaneGoalRepository() throws -> (SwiftDataGoalRepository, ModelContainer) {
-    let schema = Schema(versionedSchema: DuoPlannerSchemaV2.self)
+    let schema = Schema(versionedSchema: DuoPlannerSchemaV3.self)
     let config = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
     let container = try ModelContainer(for: schema, migrationPlan: DuoPlannerMigrationPlan.self, configurations: config)
     return (SwiftDataGoalRepository(context: container.mainContext), container)

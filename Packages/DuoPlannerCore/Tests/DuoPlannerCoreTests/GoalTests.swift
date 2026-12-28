@@ -25,4 +25,5 @@ import Testing
     #expect(goal.goalDescription == nil)
     #expect(goal.tags.isEmpty)
     #expect(goal.domain == nil)
+    #expect(goal.rolloverReviewDay == nil)
 }
