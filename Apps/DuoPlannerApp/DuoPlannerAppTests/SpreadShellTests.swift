@@ -290,22 +290,16 @@ final class HostedSpread {
 }
 
 @MainActor
-func uiAccessibilityView(identifier: String, in root: UIView) -> UIView? {
+func uiViewFrame(identifier: String, in root: UIView) -> CGRect? {
     if root.accessibilityIdentifier == identifier {
-        return root
+        return root.convert(root.bounds, to: root.window)
     }
     for subview in root.subviews {
-        if let match = uiAccessibilityView(identifier: identifier, in: subview) {
-            return match
+        if let frame = uiViewFrame(identifier: identifier, in: subview) {
+            return frame
         }
     }
     return nil
-}
-
-@MainActor
-func uiViewFrame(identifier: String, in root: UIView) -> CGRect? {
-    guard let view = uiAccessibilityView(identifier: identifier, in: root) else { return nil }
-    return view.convert(view.bounds, to: view.window)
 }
 
 struct GutterBand {

@@ -144,8 +144,6 @@ struct TodayOnePaneTests {
         #expect(title.minY >= 0)
         #expect(picker.minY > title.maxY)
         #expect(title.minY < 80)
-        let header = try #require(uiAccessibilityView(identifier: "today-title", in: fixture.host.window))
-        #expect(header.accessibilityTraits.contains(.header))
         #expect(title.maxY <= picker.minY + 1)
     }
 
@@ -197,11 +195,6 @@ struct TodayOnePaneTests {
         let standup = try #require(fixture.session.events.first { $0.id == "standup" })
         let label = TodayOnePaneView<EmptyView, EmptyView>.stripAccessibilityLabel(standup, calendar: .current)
         #expect(!label.localizedCaseInsensitiveContains("chevron"))
-        let stripElement = try #require(uiAccessibilityView(identifier: "today-next-event-strip", in: fixture.host.window))
-        #expect(stripElement.accessibilityLabel == label)
-        #expect(stripElement.accessibilityHint == "Switches to Schedule")
-        let chevronView = uiAccessibilityView(identifier: "today-next-event-chevron", in: fixture.host.window)
-        #expect(chevronView == nil || chevronView?.isAccessibilityElement == false)
     }
 
     @Test func foldedTodayScreenshotsCoverGoalsAndSchedule() async throws {

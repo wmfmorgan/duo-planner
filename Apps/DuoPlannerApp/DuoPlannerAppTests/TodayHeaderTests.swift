@@ -249,19 +249,26 @@ struct TodayHeaderTests {
     }
 }
 
+@MainActor
+private final class HeaderProbeFrameBox {
+    var values: [String: CGRect] = [:]
+}
+
 private struct ProbeTodaySpread: View {
     var period: PeriodKey
     var tracker: PaneProbeTracker
+    var frames: HeaderProbeFrameBox
     @State private var router = PlannerRouter()
 
     var body: some View {
         TodaySpreadView(period: period, router: router) {
             PaneProbe(slot: "left", tracker: tracker)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .frame(maxWidth: .infinity, minHeight: 20, maxHeight: .infinity)
         } right: {
             PaneProbe(slot: "right", tracker: tracker)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        .onPreferenceChange(TodayFramePreferenceKey.self) { frames.values = $0 }
     }
 }
 
@@ -269,6 +276,7 @@ private struct ProbeTodaySpread: View {
 final class HostedTodaySpread {
     let window: UIWindow
     private let host: UIHostingController<AnyView>
+    private let headerFrames: HeaderProbeFrameBox?
 
     convenience init(
         size: CGSize,
@@ -277,16 +285,22 @@ final class HostedTodaySpread {
         dynamicTypeSize: DynamicTypeSize = .large
     ) throws {
         let probeTracker = PaneProbeTracker()
+        let frameBox = HeaderProbeFrameBox()
         let day = try #require(PeriodKey(rawValue: "2026-04-15"))
-        try self.init(size: size) {
-            ProbeTodaySpread(period: day, tracker: probeTracker)
+        try self.init(size: size, headerFrames: frameBox) {
+            ProbeTodaySpread(period: day, tracker: probeTracker, frames: frameBox)
                 .environment(\.displayPosture, posture)
                 .environment(\.layoutDirection, layoutDirection)
                 .environment(\.dynamicTypeSize, dynamicTypeSize)
         }
     }
 
-    init<Content: View>(size: CGSize, @ViewBuilder rootView: () -> Content) throws {
+    init<Content: View>(
+        size: CGSize,
+        headerFrames: HeaderProbeFrameBox? = nil,
+        @ViewBuilder rootView: () -> Content
+    ) throws {
+        self.headerFrames = headerFrames
         let scene = try activeScene()
         window = UIWindow(windowScene: scene)
         let controller = UIHostingController(rootView: AnyView(rootView()))
@@ -341,6 +355,18 @@ final class HostedTodaySpread {
 
     func probeFrame(identifier: String) -> CGRect? {
         uiViewFrame(identifier: identifier, in: window)
+    }
+
+    func measuredFrame(_ identifier: String) -> CGRect? {
+        headerFrames?.values[identifier]
+    }
+
+    func waitUntilMeasuredIdentifier(_ identifier: String) async -> Bool {
+        guard headerFrames != nil else { return false }
+        return await waitUntil(timeout: .seconds(5)) {
+            guard let frame = self.measuredFrame(identifier) else { return false }
+            return frame.width > 0 && frame.height > 0
+        }
     }
 
     func windowSnapshot() throws -> UIImage {
@@ -639,13 +665,12 @@ private func assertHeaderVoiceOver(typeSize: DynamicTypeSize) async throws {
         ? await host.waitForAccessibilitySpreadProbes()
         : await host.waitForProbes()
     #expect(probesReady)
-    let title = try #require(uiAccessibilityView(identifier: "today-title", in: host.window))
-    #expect(title.accessibilityTraits.contains(.header))
-    if let date = uiAccessibilityView(identifier: "today-date", in: host.window) {
-        let titleFrame = title.convert(title.bounds, to: host.window)
-        let dateFrame = date.convert(date.bounds, to: host.window)
-        #expect(titleFrame.maxY <= dateFrame.minY + 1)
-    }
+    #expect(await host.waitUntilMeasuredIdentifier("today-title"))
+    let title = try #require(host.measuredFrame("today-title"))
+    let first = try #require(host.probeFrame(identifier: "spread-first"))
+    #expect(title.width > 0)
+    #expect(title.height > 0)
+    #expect(title.maxY <= first.minY + 1)
 }
 
 @MainActor

@@ -72,6 +72,7 @@ final class TabTapUITests: XCTestCase {
     private func launchNormalLayout() {
         app.launch()
         waitForActiveTabScreen(.today)
+        assertTodayHeaderAccessibilityReadingOrder()
     }
 
     private func launchHorizontalFoldLayout() {
@@ -126,6 +127,18 @@ final class TabTapUITests: XCTestCase {
 
     private func tabScreen(_ tab: Tab) -> XCUIElement {
         app.descendants(matching: .any).matching(identifier: tab.screenIdentifier).firstMatch
+    }
+
+    private func assertTodayHeaderAccessibilityReadingOrder() {
+        let title = app.staticTexts["today-title"]
+        let date = app.staticTexts["today-date"]
+        XCTAssertTrue(title.waitForExistence(timeout: 10), "Today title accessibility element missing")
+        XCTAssertTrue(date.waitForExistence(timeout: 10), "Today date accessibility element missing")
+        XCTAssertLessThanOrEqual(
+            title.frame.maxY,
+            date.frame.minY + 1,
+            "Title should precede date in VoiceOver reading order"
+        )
     }
 
     private func waitForActiveTabScreen(_ tab: Tab, file: StaticString = #filePath, line: UInt = #line) {
