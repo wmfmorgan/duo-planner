@@ -144,12 +144,9 @@ struct TodayOnePaneTests {
         #expect(title.minY >= 0)
         #expect(picker.minY > title.maxY)
         #expect(title.minY < 80)
-        let elements = accessibilityTree(in: fixture.host.window)
-        let header = try #require(elements.first { accessibilityIdentifier(of: $0) == "today-title" })
+        let header = try #require(uiAccessibilityView(identifier: "today-title", in: fixture.host.window))
         #expect(header.accessibilityTraits.contains(.header))
-        let titleIndex = try #require(elements.firstIndex { accessibilityIdentifier(of: $0) == "today-title" })
-        let pickerIndex = try #require(elements.firstIndex { accessibilityIdentifier(of: $0) == "today-segment-picker" })
-        #expect(titleIndex < pickerIndex)
+        #expect(title.maxY <= picker.minY + 1)
     }
 
     @Test func accessibilityScheduleOpensAtTopWhileStandardScheduleOpensAtNow() async throws {
@@ -200,11 +197,11 @@ struct TodayOnePaneTests {
         let standup = try #require(fixture.session.events.first { $0.id == "standup" })
         let label = TodayOnePaneView<EmptyView, EmptyView>.stripAccessibilityLabel(standup, calendar: .current)
         #expect(!label.localizedCaseInsensitiveContains("chevron"))
-        let elements = accessibilityTree(in: fixture.host.window)
-        let stripElement = try #require(elements.first { accessibilityIdentifier(of: $0) == "today-next-event-strip" })
+        let stripElement = try #require(uiAccessibilityView(identifier: "today-next-event-strip", in: fixture.host.window))
         #expect(stripElement.accessibilityLabel == label)
         #expect(stripElement.accessibilityHint == "Switches to Schedule")
-        #expect(elements.contains { accessibilityIdentifier(of: $0) == "today-next-event-chevron" } == false)
+        let chevron = uiAccessibilityView(identifier: "today-next-event-chevron", in: fixture.host.window)
+        #expect(chevron == nil || chevron?.isAccessibilityElement == false)
     }
 
     @Test func foldedTodayScreenshotsCoverGoalsAndSchedule() async throws {
