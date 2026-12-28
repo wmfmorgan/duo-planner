@@ -362,6 +362,7 @@ private func verticalScrollIndicatorsHidden(in root: UIView) -> Bool {
     return scrolls.allSatisfy { !$0.showsVerticalScrollIndicator }
 }
 
+@MainActor
 private func scrollViews(in view: UIView) -> [UIScrollView] {
     var found: [UIScrollView] = []
     if let scroll = view as? UIScrollView { found.append(scroll) }

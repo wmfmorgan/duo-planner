@@ -625,6 +625,7 @@ private func assertHeaderVoiceOver(typeSize: DynamicTypeSize) async throws {
     }
 }
 
+@MainActor
 func accessibilityTree(in root: NSObject) -> [NSObject] {
     var result: [NSObject] = []
     func walk(_ node: NSObject) {
@@ -645,6 +646,7 @@ func accessibilityTree(in root: NSObject) -> [NSObject] {
     return result
 }
 
+@MainActor
 func accessibilityIdentifier(of element: NSObject) -> String? {
     (element as? UIAccessibilityIdentification)?.accessibilityIdentifier
 }
