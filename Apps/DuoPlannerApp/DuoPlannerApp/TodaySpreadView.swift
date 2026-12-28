@@ -34,13 +34,11 @@ struct TodaySpreadView<Left: View, Right: View>: View {
                 TwoPageSpreadShell {
                     accessibilityFirstPane
                 } right: {
-                    right()
-                        .modifier(TodayPaneMargins(pane: .second))
+                    accessibilityRightPane
                 }
             } else {
                 TwoPageSpreadShell(header: {
-                    TodayHeaderView(period: period, twoPanes: true)
-                        .modifier(TodayPaneMargins(pane: .header))
+                    standardHeader
                 }, left: {
                     left()
                         .modifier(TodayPaneMargins(pane: .first))
@@ -54,12 +52,55 @@ struct TodaySpreadView<Left: View, Right: View>: View {
         .background(TabPlaceholderView.canvas.ignoresSafeArea())
     }
 
+    private var pendingReviewCount: Int { session?.pendingReviewCount ?? 0 }
+
+    private var stacked: Bool {
+        if case .unfolded(let layout) = posture { return layout.axis == .stacked }
+        return false
+    }
+
+    @ViewBuilder private var standardHeader: some View {
+        let header = TodayHeaderView(
+            period: period,
+            twoPanes: true,
+            pendingReviewCount: pendingReviewCount,
+            spansBothPanes: !stacked
+        )
+        if stacked {
+            header.modifier(TodayPaneMargins(pane: .header))
+        } else {
+            header
+        }
+    }
+
+    @ViewBuilder private var accessibilityRightPane: some View {
+        if stacked {
+            right()
+                .modifier(TodayPaneMargins(pane: .second))
+        } else {
+            ScrollView {
+                VStack(alignment: .trailing, spacing: 12) {
+                    TodayRolloverCountLabel(count: pendingReviewCount)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                    right()
+                }
+            }
+            .environment(\.todayEmbedsInParentScroll, true)
+            .modifier(TodayPaneMargins(pane: .second))
+        }
+    }
+
     private var accessibilityFirstPane: some View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    TodayHeaderView(period: period, twoPanes: true)
-                        .modifier(TodayPaneMargins(pane: .header))
+                    TodayHeaderView(
+                        period: period,
+                        twoPanes: true,
+                        pendingReviewCount: pendingReviewCount,
+                        rolloverBelowDate: stacked
+                    )
+                    .modifier(TodayPaneMargins(pane: .header))
                     left()
                         .modifier(TodayPaneMargins(pane: .first))
                 }
@@ -88,8 +129,45 @@ struct TodaySpreadView<Left: View, Right: View>: View {
 struct TodayHeaderView: View {
     var period: PeriodKey
     var twoPanes: Bool
+    var pendingReviewCount: Int = 0
+    var spansBothPanes: Bool = false
+    var rolloverBelowDate: Bool = false
+    @Environment(\.displayPosture) private var posture
+    @Environment(\.layoutDirection) private var layoutDirection
 
     var body: some View {
+        Group {
+            if spansBothPanes, case .unfolded(let layout) = posture, layout.axis == .sideBySide {
+                spanningHeader(layout)
+            } else if rolloverBelowDate {
+                VStack(alignment: .leading, spacing: 0) {
+                    titleRow(showsRollover: false)
+                    TodayRolloverCountLabel(count: pendingReviewCount)
+                }
+            } else {
+                titleRow(showsRollover: true)
+            }
+        }
+        .padding(.vertical, 12)
+    }
+
+    private func spanningHeader(_ layout: SpreadLayout) -> some View {
+        let rtl = layoutDirection == .rightToLeft
+        return HStack(alignment: .center, spacing: 0) {
+            titleRow(showsRollover: false)
+                .padding(.leading, rtl ? 16 : 24)
+                .padding(.trailing, rtl ? 24 : 16)
+                .frame(width: layout.first.width, alignment: .leading)
+            Color.clear.frame(width: layout.gutter.width)
+            TodayRolloverCountLabel(count: pendingReviewCount)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+                .padding(.leading, rtl ? 24 : 16)
+                .padding(.trailing, rtl ? 16 : 24)
+                .frame(width: layout.second.width)
+        }
+    }
+
+    private func titleRow(showsRollover: Bool) -> some View {
         HStack(alignment: .center, spacing: 12) {
             Image(systemName: "calendar.day.timeline.left")
                 .foregroundStyle(Self.accent)
@@ -107,10 +185,11 @@ struct TodayHeaderView: View {
                     .foregroundStyle(Self.dateInk)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("today-date")
+                    .todayMeasured("today-date")
             }
             Spacer(minLength: 0)
+            if showsRollover { TodayRolloverCountLabel(count: pendingReviewCount) }
         }
-        .padding(.vertical, 12)
     }
 
     static func dateText(

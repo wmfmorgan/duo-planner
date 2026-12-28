@@ -17,11 +17,11 @@ struct TodayGoalsTasksPane: View {
     var body: some View {
         Group {
             if embedsInParentScroll {
-                VStack(alignment: .leading, spacing: 12) { quickAdd; sections }
+                VStack(alignment: .leading, spacing: 12) { paneLead; sections }
             } else if stacked {
-                VStack(alignment: .leading, spacing: 12) { quickAdd; ScrollView { sections } }
+                VStack(alignment: .leading, spacing: 12) { paneLead; ScrollView { sections } }
             } else {
-                ScrollView { VStack(alignment: .leading, spacing: 12) { quickAdd; sections } }
+                ScrollView { VStack(alignment: .leading, spacing: 12) { paneLead; sections } }
                     .scrollIndicators(posture == .folded ? .hidden : .automatic)
             }
         }
@@ -33,6 +33,15 @@ struct TodayGoalsTasksPane: View {
     private var stacked: Bool {
         if case .unfolded(let layout) = posture { return layout.axis == .stacked }
         return false
+    }
+
+    private var showsRolloverBanner: Bool {
+        posture != .folded && session.pendingReviewCount > 0
+    }
+
+    @ViewBuilder private var paneLead: some View {
+        if showsRolloverBanner { TodayRolloverBanner(count: session.pendingReviewCount) }
+        quickAdd
     }
 
     private var sections: some View {

@@ -75,8 +75,9 @@ private struct SpreadPaneLayout: Layout {
         let firstIndex = hasHeader ? 1 : 0
         var placed = layout
         if hasHeader {
+            let headerWidth = layout.axis == .sideBySide ? bounds.width : layout.first.width
             let headerHeight = subviews[0].sizeThatFits(
-                ProposedViewSize(width: layout.first.width, height: nil)
+                ProposedViewSize(width: headerWidth, height: nil)
             ).height
             placed = layout.insetBelowHeader(headerHeight)
             let clippedHeaderHeight = min(max(headerHeight, 0), layout.first.height)
@@ -85,7 +86,7 @@ private struct SpreadPaneLayout: Layout {
                 rect: CGRect(
                     x: layout.first.minX,
                     y: layout.first.minY,
-                    width: layout.first.width,
+                    width: headerWidth,
                     height: clippedHeaderHeight
                 ),
                 in: bounds

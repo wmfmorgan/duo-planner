@@ -53,6 +53,8 @@
 		A100000000000000000000E6 /* TodayOnePaneTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000000000000000000E7 /* TodayOnePaneTests.swift */; };
 		A100000000000000000000E8 /* DuoPlannerSchemaV3.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000000000000000000E9 /* DuoPlannerSchemaV3.swift */; };
 		A100000000000000000000EA /* SchemaV2toV3MigrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000000000000000000EB /* SchemaV2toV3MigrationTests.swift */; };
+		A100000000000000000000EC /* TodayRolloverViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000000000000000000ED /* TodayRolloverViews.swift */; };
+		A100000000000000000000EE /* TodayRolloverTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000000000000000000EF /* TodayRolloverTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -121,6 +123,8 @@
 		A100000000000000000000E7 /* TodayOnePaneTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayOnePaneTests.swift; sourceTree = "<group>"; };
 		A100000000000000000000E9 /* DuoPlannerSchemaV3.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DuoPlannerSchemaV3.swift; sourceTree = "<group>"; };
 		A100000000000000000000EB /* SchemaV2toV3MigrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SchemaV2toV3MigrationTests.swift; sourceTree = "<group>"; };
+		A100000000000000000000ED /* TodayRolloverViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayRolloverViews.swift; sourceTree = "<group>"; };
+		A100000000000000000000EF /* TodayRolloverTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayRolloverTests.swift; sourceTree = "<group>"; };
 		A10000000000000000000070 /* DuoPlannerApp-InfoAdditions.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "DuoPlannerApp-InfoAdditions.plist"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -173,6 +177,7 @@
 				A100000000000000000000D1 /* TodayGoalsTasksPane.swift */,
 				A100000000000000000000E1 /* TodayCalendarTimelinePane.swift */,
 				A100000000000000000000E5 /* TodayOnePaneView.swift */,
+				A100000000000000000000ED /* TodayRolloverViews.swift */,
 				A1000000000000000000002E /* EventKitCalendarProvider.swift */,
 				A1000000000000000000002F /* DayWeekSpreadViews.swift */,
 				A1000000000000000000003F /* HigherLevelSpreadViews.swift */,
@@ -208,6 +213,7 @@
 				A100000000000000000000D3 /* TodayGoalsTasksTests.swift */,
 				A100000000000000000000E3 /* TodayCalendarTimelineTests.swift */,
 				A100000000000000000000E7 /* TodayOnePaneTests.swift */,
+				A100000000000000000000EF /* TodayRolloverTests.swift */,
 			);
 			path = DuoPlannerAppTests;
 			sourceTree = "<group>";
@@ -393,6 +399,7 @@
 				A100000000000000000000D0 /* TodayGoalsTasksPane.swift in Sources */,
 				A100000000000000000000E0 /* TodayCalendarTimelinePane.swift in Sources */,
 				A100000000000000000000E4 /* TodayOnePaneView.swift in Sources */,
+				A100000000000000000000EC /* TodayRolloverViews.swift in Sources */,
 				A1000000000000000000001E /* EventKitCalendarProvider.swift in Sources */,
 				A1000000000000000000001F /* DayWeekSpreadViews.swift in Sources */,
 				A1000000000000000000003E /* HigherLevelSpreadViews.swift in Sources */,
@@ -433,6 +440,7 @@
 				A100000000000000000000D2 /* TodayGoalsTasksTests.swift in Sources */,
 				A100000000000000000000E2 /* TodayCalendarTimelineTests.swift in Sources */,
 				A100000000000000000000E6 /* TodayOnePaneTests.swift in Sources */,
+				A100000000000000000000EE /* TodayRolloverTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

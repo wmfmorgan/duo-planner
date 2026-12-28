@@ -33,19 +33,31 @@ public final class SpreadSession {
     public var draftTitle = ""
     public var lastErrorMessage: String?
     public private(set) var catalog: [Goal] = []
+    public private(set) var pendingReviewCount = 0
+    public private(set) var lastRolloverCheckAt: Date?
 
     private let repository: any GoalRepository
     private let calendar: any CalendarEventProvider
+    private let rollover: (any RolloverService)?
     private var loadGeneration = 0
 
-    public init(repository: any GoalRepository, calendar: any CalendarEventProvider) {
+    public init(
+        repository: any GoalRepository,
+        calendar: any CalendarEventProvider,
+        rollover: (any RolloverService)? = nil
+    ) {
         self.repository = repository
         self.calendar = calendar
+        self.rollover = rollover
     }
 
     public func load(period: PeriodKey) async {
         loadGeneration += 1
         let generation = loadGeneration
+        if period.level == .day, let rollover {
+            do { _ = try await rollover.runRollover(today: period) } catch {}
+            lastRolloverCheckAt = Date()
+        }
         do {
             let loadedCatalog = try await repository.allGoals()
             let loadedGoals = loadedCatalog.filter { $0.periodKey == period }.sorted(by: GoalCascade.ordered)
@@ -70,6 +82,8 @@ public final class SpreadSession {
             cascadeGoals = pinned
             authStatus = status
             events = loadedEvents
+            pendingReviewCount = period.level == .day
+                ? RolloverPlanner.pendingReview(in: loadedCatalog, today: period).count : 0
             lastErrorMessage = nil
         } catch {
             guard loadGeneration == generation, !Task.isCancelled else { return }
