@@ -200,8 +200,8 @@ struct TodayOnePaneTests {
         let stripElement = try #require(uiAccessibilityView(identifier: "today-next-event-strip", in: fixture.host.window))
         #expect(stripElement.accessibilityLabel == label)
         #expect(stripElement.accessibilityHint == "Switches to Schedule")
-        let chevron = uiAccessibilityView(identifier: "today-next-event-chevron", in: fixture.host.window)
-        #expect(chevron == nil || chevron?.isAccessibilityElement == false)
+        let chevronView = uiAccessibilityView(identifier: "today-next-event-chevron", in: fixture.host.window)
+        #expect(chevronView == nil || chevronView?.isAccessibilityElement == false)
     }
 
     @Test func foldedTodayScreenshotsCoverGoalsAndSchedule() async throws {
