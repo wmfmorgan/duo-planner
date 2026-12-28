@@ -7,6 +7,9 @@ struct TodayCalendarTimelinePane: View {
     var session: SpreadSession
     var now: Date = Date()
     var calendar: Calendar = .gregorianLocal
+    @Environment(\.todayEmbedsInParentScroll) private var embedsInParentScroll
+    @Environment(\.displayPosture) private var posture
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         Group {
@@ -25,7 +28,7 @@ struct TodayCalendarTimelinePane: View {
                 timeline
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .frame(maxWidth: .infinity, maxHeight: embedsInParentScroll ? nil : .infinity, alignment: .topLeading)
     }
 
     private var timeline: some View {
@@ -33,18 +36,23 @@ struct TodayCalendarTimelinePane: View {
         let range = CalendarTimelineLayout.hourRange(events: session.events, day: day, calendar: calendar)
         let placed = CalendarTimelineLayout.placements(events: session.events, day: day, range: range)
         let allDay = session.events.filter(\.isAllDay)
-        return ScrollViewReader { proxy in
-            ScrollView {
-                VStack(alignment: .leading, spacing: 8) {
-                    if session.events.isEmpty {
-                        Text("No events today").font(.footnote).foregroundStyle(CalendarInk.secondary)
-                            .accessibilityIdentifier("today-calendar-empty").todayMeasured("today-calendar-empty")
-                    } else if !allDay.isEmpty { allDayStrip(allDay) }
-                    hourGrid(range: range, placed: placed)
+        let content = VStack(alignment: .leading, spacing: 8) {
+            if session.events.isEmpty {
+                Text("No events today").font(.footnote).foregroundStyle(CalendarInk.secondary)
+                    .accessibilityIdentifier("today-calendar-empty").todayMeasured("today-calendar-empty")
+            } else if !allDay.isEmpty { allDayStrip(allDay) }
+            hourGrid(range: range, placed: placed)
+        }
+        .padding(16)
+        return Group {
+            if embedsInParentScroll {
+                content
+            } else {
+                ScrollViewReader { proxy in
+                    ScrollView { content }
+                        .task(id: session.events.map(\.id)) { await scrollToNow(proxy, range) }
                 }
-                .padding(16)
             }
-            .task(id: session.events.map(\.id)) { await scrollToNow(proxy, range) }
         }
         .todayCard()
         .accessibilityIdentifier("today-calendar-timeline").todayMeasured("today-calendar-timeline")
@@ -143,6 +151,7 @@ struct TodayCalendarTimelinePane: View {
     }
 
     private func scrollToNow(_ proxy: ScrollViewProxy, _ range: CalendarTimelineLayout.HourRange) async {
+        if posture == .folded && dynamicTypeSize.isAccessibilitySize { return }
         guard CalendarTimelineLayout.opensScrolledToNow(status: session.authStatus, events: session.events, now: now, range: range) else { return }
         await Task.yield()
         proxy.scrollTo("today-now-line", anchor: .center)
@@ -171,6 +180,7 @@ struct TodayCalendarTimelinePane: View {
 enum CalendarInk {
     static let primary = Color(red: 0x1C / 255, green: 0x19 / 255, blue: 0x17 / 255)
     static let secondary = Color(red: 0x57 / 255, green: 0x53 / 255, blue: 0x4E / 255)
+    static let tertiary = Color(red: 0x6B / 255, green: 0x65 / 255, blue: 0x5F / 255)
     static let accent = Color(red: 0x1D / 255, green: 0x4E / 255, blue: 0xD8 / 255)
     static let hairline = Color(red: 0xE6 / 255, green: 0xE1 / 255, blue: 0xD8 / 255)
 }

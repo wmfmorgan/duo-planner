@@ -84,6 +84,10 @@ struct TodayHeaderTests {
     }
 
     @Test func todayHeaderIsClippedToAShortFirstPane() async throws {
+        try await assertShortFirstPaneHeaderClip(typeSize: .xxxLarge)
+    }
+
+    @Test func todayAccessibilityHeaderScrollsInsideAShortFirstPane() async throws {
         let size = CGSize(width: 466, height: 678)
         let division = CGRect(x: 0, y: 120, width: 466, height: 20)
         let host = try HostedTodaySpread(
@@ -94,18 +98,51 @@ struct TodayHeaderTests {
         defer { host.close() }
         let secondReady = await host.waitForStableProbe(identifier: "spread-second")
         #expect(secondReady)
+        let first = try #require(host.probeFrame(identifier: "spread-first"))
         let snapshot = try host.windowSnapshot()
         let inkMatch = try inkBoundingBox(in: snapshot, searchRect: host.window.bounds)
         let ink = try #require(inkMatch)
-        let layout = DisplayPosture.spreadLayout(
-            contentBounds: CGRect(origin: .zero, size: size),
-            division: division
+        #expect(ink.minY >= first.minY - 1)
+        #expect(ink.maxY <= first.maxY + 1)
+        #expect(ink.minY <= first.minY + 24)
+    }
+
+    @Test func todayAccessibilitySideBySideHeaderIsInFirstPaneAndGutterRunsFullHeight() async throws {
+        try await assertAccessibilitySideBySideHeader(division: nil)
+        let size = CGSize(width: 951, height: 669)
+        try await assertAccessibilitySideBySideHeader(
+            division: CGRect(x: 360, y: 0, width: 20, height: 669),
+            size: size
         )
-        let clipTolerance: CGFloat = 1
-        let firstPaneMaxY = layout.first.maxY
-        let inkBottomLimit = firstPaneMaxY + clipTolerance
-        let inkClippedToFirstPane = ink.maxY <= inkBottomLimit
-        #expect(inkClippedToFirstPane)
+    }
+
+    @Test func todayAccessibilityHorizontalFoldKeepsHeaderInUpperPane() async throws {
+        let size = CGSize(width: 669, height: 951)
+        let division = CGRect(x: 0, y: 360, width: 669, height: 20)
+        let host = try HostedTodaySpread(
+            size: size,
+            posture: unfoldedLayout(size: size, division: division),
+            dynamicTypeSize: .accessibility3
+        )
+        defer { host.close() }
+        #expect(await host.waitForProbes())
+        let first = try #require(host.probeFrame(identifier: "spread-first"))
+        let second = try #require(host.probeFrame(identifier: "spread-second"))
+        let snapshot = try host.windowSnapshot()
+        let inkMatch = try inkBoundingBox(in: snapshot, searchRect: host.window.bounds)
+        let ink = try #require(inkMatch)
+        #expect(ink.minY >= first.minY - 1)
+        #expect(ink.maxY <= first.maxY + 1)
+        #expect(ink.maxY < second.minY)
+        let match = try findGutterBand(in: snapshot, safeRect: host.window.bounds, axis: .stacked)
+        let band = try #require(match)
+        #expect(ink.maxY <= band.start + 1)
+        #expect(abs((second.minY - band.end) - 16) <= 1)
+    }
+
+    @Test func todayHeaderKeepsHeaderTraitAndLeadsReadingOrder() async throws {
+        try await assertHeaderVoiceOver(typeSize: .large)
+        try await assertHeaderVoiceOver(typeSize: .accessibility3)
     }
 
     @Test func todayGutterTopMeetsFirstProbeTopOnFlatAndVerticalFold() async throws {
@@ -517,6 +554,102 @@ private func assertGutterTopMeetsFirstProbe(
 }
 
 @MainActor
+private func assertShortFirstPaneHeaderClip(typeSize: DynamicTypeSize) async throws {
+    let size = CGSize(width: 466, height: 678)
+    let division = CGRect(x: 0, y: 120, width: 466, height: 20)
+    let host = try HostedTodaySpread(
+        size: size,
+        posture: unfoldedLayout(size: size, division: division),
+        dynamicTypeSize: typeSize
+    )
+    defer { host.close() }
+    let secondReady = await host.waitForStableProbe(identifier: "spread-second")
+    #expect(secondReady)
+    let snapshot = try host.windowSnapshot()
+    let inkMatch = try inkBoundingBox(in: snapshot, searchRect: host.window.bounds)
+    let ink = try #require(inkMatch)
+    let layout = DisplayPosture.spreadLayout(
+        contentBounds: CGRect(origin: .zero, size: size),
+        division: division
+    )
+    #expect(ink.maxY <= layout.first.maxY + 1)
+}
+
+@MainActor
+private func assertAccessibilitySideBySideHeader(
+    division: CGRect?,
+    size: CGSize = CGSize(width: 951, height: 669)
+) async throws {
+    let host = try HostedTodaySpread(
+        size: size,
+        posture: unfoldedLayout(size: size, division: division),
+        dynamicTypeSize: .accessibility3
+    )
+    defer { host.close() }
+    #expect(await host.waitForProbes())
+    let first = try #require(host.probeFrame(identifier: "spread-first"))
+    let second = try #require(host.probeFrame(identifier: "spread-second"))
+    #expect(abs(second.minY - first.minY) <= 1)
+    let snapshot = try host.windowSnapshot()
+    let inkMatch = try inkBoundingBox(in: snapshot, searchRect: host.window.bounds)
+    let ink = try #require(inkMatch)
+    #expect(ink.minY >= first.minY - 1)
+    #expect(ink.maxY <= first.maxY + 1)
+    let match = try findGutterBand(in: snapshot, safeRect: host.window.bounds, axis: .sideBySide)
+    let band = try #require(match)
+    let gutterTopMatch = try findSideBySideGutterTop(
+        in: snapshot,
+        gutterX: band.center,
+        searchRect: host.window.bounds
+    )
+    let gutterTop = try #require(gutterTopMatch)
+    #expect(gutterTop <= 2)
+}
+
+@MainActor
+private func assertHeaderVoiceOver(typeSize: DynamicTypeSize) async throws {
+    let size = CGSize(width: 951, height: 669)
+    let host = try HostedTodaySpread(
+        size: size,
+        posture: unfoldedLayout(size: size, division: nil),
+        dynamicTypeSize: typeSize
+    )
+    defer { host.close() }
+    #expect(await host.waitForProbes())
+    let elements = accessibilityTree(in: host.window)
+    let title = try #require(elements.first { accessibilityIdentifier(of: $0) == "today-title" })
+    #expect(title.accessibilityTraits.contains(.header))
+    let titleIndex = try #require(elements.firstIndex { accessibilityIdentifier(of: $0) == "today-title" })
+    if let dateIndex = elements.firstIndex(where: { accessibilityIdentifier(of: $0) == "today-date" }) {
+        #expect(titleIndex < dateIndex)
+    }
+}
+
+func accessibilityTree(in root: NSObject) -> [NSObject] {
+    var result: [NSObject] = []
+    func walk(_ node: NSObject) {
+        if node.isAccessibilityElement { result.append(node) }
+        let count = node.accessibilityElementCount()
+        if count != NSNotFound, count > 0 {
+            for index in 0..<count {
+                if let child = node.accessibilityElement(at: index) as? NSObject { walk(child) }
+            }
+        } else if let elements = node.accessibilityElements as? [NSObject] {
+            elements.forEach(walk)
+        }
+        if let view = node as? UIView {
+            view.subviews.forEach { walk($0) }
+        }
+    }
+    walk(root)
+    return result
+}
+
+func accessibilityIdentifier(of element: NSObject) -> String? {
+    (element as? UIAccessibilityIdentification)?.accessibilityIdentifier
+}
+
+@MainActor
 private func assertHeaderInkInFirstPane(
     division: CGRect?,
     typeSize: DynamicTypeSize,
@@ -540,9 +673,14 @@ private func assertHeaderInkInFirstPane(
     let snapshot = try host.windowSnapshot()
     let inkMatch = try inkBoundingBox(in: snapshot, searchRect: host.window.bounds)
     let ink = try #require(inkMatch)
-    let firstProbeTopLimit = first.minY + 1
-    let inkAboveFirstProbe = ink.maxY <= firstProbeTopLimit
-    #expect(inkAboveFirstProbe)
+    if typeSize.isAccessibilitySize {
+        #expect(ink.minY >= first.minY - 1)
+        #expect(ink.maxY <= first.maxY + 1)
+    } else {
+        let firstProbeTopLimit = first.minY + 1
+        let inkAboveFirstProbe = ink.maxY <= firstProbeTopLimit
+        #expect(inkAboveFirstProbe)
+    }
     let layout = DisplayPosture.spreadLayout(
         contentBounds: CGRect(origin: .zero, size: size),
         division: division

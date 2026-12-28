@@ -138,6 +138,18 @@ struct TodayGoalsTasksTests {
         #expect(card.maxX <= 390 + 1)
     }
 
+    @Test func twoPaneGoalsKeepsSystemScrollIndicators() async throws {
+        let fixture = try await makeFixture(
+            size: CGSize(width: 951, height: 669),
+            posture: unfoldedLayout(size: CGSize(width: 951, height: 669), division: nil)
+        )
+        defer { fixture.host.close() }
+        #expect(await fixture.waitUntilIdentifier("today-quick-add"))
+        let scrolls = goalsScrollViews(in: fixture.host.window)
+        #expect(!scrolls.isEmpty)
+        #expect(scrolls.contains { $0.showsVerticalScrollIndicator })
+    }
+
     @Test func todayGoalsScreenshotsCoverInnerPortraitLandscapeFoldAndCompact() async throws {
         try await captureGoalsPNG(
             size: CGSize(width: 669, height: 951),
@@ -250,6 +262,18 @@ private func makeFixture(
         .environment(\.dynamicTypeSize, typeSize)
     }
     return PaneFixture(host: host, session: session, container: container, frames: frames, tasks: seededTasks, router: router)
+}
+
+@MainActor
+private func goalsScrollViews(in root: UIView) -> [UIScrollView] {
+    var found: [UIScrollView] = []
+    if let scroll = root as? UIScrollView, scroll.bounds.height >= scroll.bounds.width {
+        found.append(scroll)
+    }
+    for subview in root.subviews {
+        found.append(contentsOf: goalsScrollViews(in: subview))
+    }
+    return found
 }
 
 @MainActor
