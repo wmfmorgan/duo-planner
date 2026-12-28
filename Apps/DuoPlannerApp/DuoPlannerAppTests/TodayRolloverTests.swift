@@ -324,7 +324,7 @@ private func collectAccessibilityNodes(
             collectAccessibilityNodes(from: child, window: window, seen: &seen, into: &nodes)
         }
     }
-    if let elements = (node as? UIAccessibilityContainer)?.accessibilityElements {
+    if let elements = node.accessibilityElements {
         for element in elements {
             collectAccessibilityNodes(from: element, window: window, seen: &seen, into: &nodes)
         }
