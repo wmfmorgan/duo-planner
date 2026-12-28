@@ -74,7 +74,7 @@ struct TodaySpreadView<Left: View, Right: View>: View {
     }
 
     @ViewBuilder private var accessibilityRightPane: some View {
-        if stacked {
+        if stacked || pendingReviewCount == 0 {
             right()
                 .modifier(TodayPaneMargins(pane: .second))
         } else {

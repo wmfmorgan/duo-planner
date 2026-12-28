@@ -257,40 +257,86 @@ private func makeRolloverFixture(
 
 @MainActor
 private func assertStaticVoiceOver(_ host: HostedTodaySpread, identifier: String, label: String) throws {
-    let view = try #require(findAccessibilityView(in: host.window, identifier: identifier))
-    #expect(view.accessibilityLabel == label)
-    #expect(view.accessibilityTraits.contains(.staticText))
-    #expect(!view.accessibilityTraits.contains(.button))
+    let node = try #require(findAccessibilityNode(in: host.window, identifier: identifier))
+    #expect(node.label == label)
+    #expect(node.traits.contains(.staticText))
+    #expect(!node.traits.contains(.button))
 }
 
 @MainActor
 private func assertBannerChrome(_ host: HostedTodaySpread) throws {
-    let view = try #require(findAccessibilityView(in: host.window, identifier: "today-rollover-banner"))
-    #expect(view.bounds.width > 0)
+    let node = try #require(findAccessibilityNode(in: host.window, identifier: "today-rollover-banner"))
+    #expect(node.frameInWindow.width > 0)
+}
+
+private struct HostedAccessibilityNode {
+    var identifier: String?
+    var label: String?
+    var traits: UIAccessibilityTraits
+    var frameInWindow: CGRect
 }
 
 @MainActor
-private func findAccessibilityView(in root: UIView, identifier: String) -> UIView? {
-    if root.accessibilityIdentifier == identifier { return root }
-    for child in root.subviews {
-        if let found = findAccessibilityView(in: child, identifier: identifier) { return found }
-    }
-    return nil
+private func findAccessibilityNode(in root: UIView, identifier: String) -> HostedAccessibilityNode? {
+    hostedAccessibilityNodes(in: root).first { $0.identifier == identifier }
 }
 
 @MainActor
 private func countAccessibilityViews(in root: UIView, identifier: String, maxX: CGFloat? = nil) -> Int {
-    var count = 0
-    if root.accessibilityIdentifier == identifier {
-        if let maxX {
-            let frame = root.convert(root.bounds, to: root.window)
-            if frame.maxX <= maxX + 1 { count += 1 }
-        } else {
-            count += 1
+    hostedAccessibilityNodes(in: root).filter { node in
+        guard node.identifier == identifier else { return false }
+        if let maxX { return node.frameInWindow.maxX <= maxX + 1 }
+        return true
+    }.count
+}
+
+@MainActor
+private func hostedAccessibilityNodes(in root: UIView) -> [HostedAccessibilityNode] {
+    var seen: Set<ObjectIdentifier> = []
+    var nodes: [HostedAccessibilityNode] = []
+    collectAccessibilityNodes(from: root, window: root.window, seen: &seen, into: &nodes)
+    return nodes
+}
+
+@MainActor
+private func collectAccessibilityNodes(
+    from object: Any,
+    window: UIWindow?,
+    seen: inout Set<ObjectIdentifier>,
+    into nodes: inout [HostedAccessibilityNode]
+) {
+    guard let node = object as? NSObject else { return }
+    let id = ObjectIdentifier(node)
+    guard seen.insert(id).inserted else { return }
+    let identifier = (node as? UIAccessibilityIdentification)?.accessibilityIdentifier
+        ?? node.accessibilityIdentifier
+    if identifier != nil || node.isAccessibilityElement {
+        nodes.append(
+            HostedAccessibilityNode(
+                identifier: identifier,
+                label: node.accessibilityLabel,
+                traits: node.accessibilityTraits,
+                frameInWindow: accessibilityFrameInWindow(node, window: window)
+            )
+        )
+    }
+    if let view = node as? UIView {
+        for child in view.subviews {
+            collectAccessibilityNodes(from: child, window: window, seen: &seen, into: &nodes)
         }
     }
-    for child in root.subviews {
-        count += countAccessibilityViews(in: child, identifier: identifier, maxX: maxX)
+    if let elements = node.accessibilityElements {
+        for element in elements {
+            collectAccessibilityNodes(from: element, window: window, seen: &seen, into: &nodes)
+        }
     }
-    return count
+}
+
+@MainActor
+private func accessibilityFrameInWindow(_ node: NSObject, window: UIWindow?) -> CGRect {
+    if let view = node as? UIView {
+        return view.convert(view.bounds, to: window)
+    }
+    guard let window else { return node.accessibilityFrame }
+    return window.convert(node.accessibilityFrame, from: window.screen.coordinateSpace)
 }
