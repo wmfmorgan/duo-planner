@@ -309,7 +309,6 @@ private func collectAccessibilityNodes(
     let id = ObjectIdentifier(node)
     guard seen.insert(id).inserted else { return }
     let identifier = (node as? UIAccessibilityIdentification)?.accessibilityIdentifier
-        ?? node.accessibilityIdentifier
     if identifier != nil || node.isAccessibilityElement {
         nodes.append(
             HostedAccessibilityNode(
@@ -325,7 +324,7 @@ private func collectAccessibilityNodes(
             collectAccessibilityNodes(from: child, window: window, seen: &seen, into: &nodes)
         }
     }
-    if let elements = node.accessibilityElements {
+    if let elements = (node as? UIAccessibilityContainer)?.accessibilityElements {
         for element in elements {
             collectAccessibilityNodes(from: element, window: window, seen: &seen, into: &nodes)
         }
