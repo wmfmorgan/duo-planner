@@ -250,7 +250,7 @@ struct TodayHeaderTests {
 }
 
 @MainActor
-private final class HeaderProbeFrameBox {
+final class HeaderProbeFrameBox {
     var values: [String: CGRect] = [:]
 }
 
