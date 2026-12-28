@@ -107,6 +107,13 @@ struct TodayRolloverTests {
         #expect(count.minX >= layout.second.minX - 1)
         #expect(count.maxX <= layout.second.maxX - 24 + 1)
         #expect(count.maxY <= banner.minY + 1)
+        #expect(countAccessibilityViews(in: fixture.host.window, identifier: "today-rollover-count") == 1)
+        let leftPaneCount = countAccessibilityViews(
+            in: fixture.host.window,
+            identifier: "today-rollover-count",
+            maxX: layout.gutter.minX
+        )
+        #expect(leftPaneCount == 0)
     }
 
     @Test func accessibilityOnePanePutsCountOnItsOwnLineUnderTheDate() async throws {
@@ -269,4 +276,21 @@ private func findAccessibilityView(in root: UIView, identifier: String) -> UIVie
         if let found = findAccessibilityView(in: child, identifier: identifier) { return found }
     }
     return nil
+}
+
+@MainActor
+private func countAccessibilityViews(in root: UIView, identifier: String, maxX: CGFloat? = nil) -> Int {
+    var count = 0
+    if root.accessibilityIdentifier == identifier {
+        if let maxX {
+            let frame = root.convert(root.bounds, to: root.window)
+            if frame.maxX <= maxX + 1 { count += 1 }
+        } else {
+            count += 1
+        }
+    }
+    for child in root.subviews {
+        count += countAccessibilityViews(in: child, identifier: identifier, maxX: maxX)
+    }
+    return count
 }

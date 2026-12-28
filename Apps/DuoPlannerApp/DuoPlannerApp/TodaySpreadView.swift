@@ -80,8 +80,10 @@ struct TodaySpreadView<Left: View, Right: View>: View {
         } else {
             ScrollView {
                 VStack(alignment: .trailing, spacing: 12) {
-                    TodayRolloverCountLabel(count: pendingReviewCount)
-                        .frame(maxWidth: .infinity, alignment: .trailing)
+                    if pendingReviewCount > 0 {
+                        TodayRolloverCountLabel(count: pendingReviewCount)
+                            .frame(maxWidth: .infinity, alignment: .trailing)
+                    }
                     right()
                 }
             }
@@ -97,7 +99,7 @@ struct TodaySpreadView<Left: View, Right: View>: View {
                     TodayHeaderView(
                         period: period,
                         twoPanes: true,
-                        pendingReviewCount: pendingReviewCount,
+                        pendingReviewCount: stacked ? pendingReviewCount : 0,
                         rolloverBelowDate: stacked
                     )
                     .modifier(TodayPaneMargins(pane: .header))
@@ -158,7 +160,7 @@ struct TodayHeaderView: View {
                 .padding(.leading, rtl ? 16 : 24)
                 .padding(.trailing, rtl ? 24 : 16)
                 .frame(width: layout.first.width, alignment: .leading)
-            Color.clear.frame(width: layout.gutter.width)
+            Color.clear.frame(width: layout.gutter.width, height: 0)
             TodayRolloverCountLabel(count: pendingReviewCount)
                 .frame(maxWidth: .infinity, alignment: .trailing)
                 .padding(.leading, rtl ? 24 : 16)
