@@ -147,6 +147,67 @@ struct TodayCalendarTimelineTests {
         #expect(await provider.status == .notDetermined)
     }
 
+    @Test func accessibilityTwoPaneStillOpensScrolledToNow() async throws {
+        let day = try #require(PeriodKey(rawValue: "2026-04-15"))
+        let now = try #require(day.dateInterval()?.start.addingTimeInterval(10 * 3_600))
+        let fixture = try await makeFixture(
+            status: .authorized,
+            events: sampleEvents(day: day),
+            now: now,
+            size: CGSize(width: 951, height: 669),
+            posture: unfoldedLayout(size: CGSize(width: 951, height: 669), division: nil),
+            typeSize: .accessibility3
+        )
+        defer { fixture.host.close() }
+        #expect(await fixture.waitUntilIdentifier("today-calendar-timeline"))
+        #expect(await fixture.waitUntilIdentifier("today-now-line"))
+        #expect(await waitUntil {
+            guard let nowLine = fixture.measuredFrame("today-now-line") else { return false }
+            return fixture.host.window.bounds.insetBy(dx: -1, dy: -1).intersects(nowLine)
+        })
+    }
+
+    @Test func accessibilityHorizontalFoldStillOpensScrolledToNow() async throws {
+        let size = CGSize(width: 669, height: 951)
+        let day = try #require(PeriodKey(rawValue: "2026-04-15"))
+        let now = try #require(day.dateInterval()?.start.addingTimeInterval(10 * 3_600))
+        let fixture = try await makeFixture(
+            status: .authorized,
+            events: sampleEvents(day: day),
+            now: now,
+            size: size,
+            posture: unfoldedLayout(size: size, division: CGRect(x: 0, y: 360, width: 669, height: 20)),
+            typeSize: .accessibility3
+        )
+        defer { fixture.host.close() }
+        #expect(await fixture.waitUntilIdentifier("today-calendar-timeline"))
+        #expect(await fixture.waitUntilIdentifier("today-now-line"))
+        #expect(await waitUntil {
+            guard let nowLine = fixture.measuredFrame("today-now-line") else { return false }
+            return fixture.host.window.bounds.insetBy(dx: -1, dy: -1).intersects(nowLine)
+        })
+        #expect(await fixture.waitUntilIdentifier("today-quick-add"))
+        let timeline = try #require(fixture.measuredFrame("today-calendar-timeline"))
+        let quickAdd = try #require(fixture.measuredFrame("today-quick-add"))
+        #expect(timeline.minY < 360)
+        #expect(quickAdd.minY >= 379)
+    }
+
+    @Test func accessibilityTwoPaneWithoutEventsOpensAtTop() async throws {
+        let fixture = try await makeFixture(
+            status: .authorized,
+            events: [],
+            size: CGSize(width: 951, height: 669),
+            typeSize: .accessibility3
+        )
+        defer { fixture.host.close() }
+        #expect(await fixture.waitUntilIdentifier("today-calendar-empty"))
+        #expect(await fixture.waitUntilIdentifier("today-title"))
+        let title = try #require(fixture.measuredFrame("today-title"))
+        #expect(title.minY < 80)
+        #expect(fixture.host.window.bounds.intersects(title))
+    }
+
     @Test func todayCalendarScreenshotsCoverInnerPortraitLandscapeFoldAndCompact() async throws {
         try await captureCalendarPNG(
             size: CGSize(width: 669, height: 951),
@@ -239,7 +300,8 @@ private func makeFixture(
     now: Date? = nil,
     size: CGSize = CGSize(width: 669, height: 951),
     posture: DisplayPosture? = nil,
-    paneOnly: Bool = false
+    paneOnly: Bool = false,
+    typeSize: DynamicTypeSize = .large
 ) async throws -> CalendarFixture {
     let day = try #require(PeriodKey(rawValue: "2026-04-15"))
     let resolvedNow = now ?? day.dateInterval()?.start.addingTimeInterval(10 * 3_600) ?? Date()
@@ -268,6 +330,7 @@ private func makeFixture(
         }
         .onPreferenceChange(TodayFramePreferenceKey.self) { frames.values = $0 }
         .environment(\.displayPosture, resolved)
+        .environment(\.dynamicTypeSize, typeSize)
     }
     return CalendarFixture(host: host, session: session, provider: provider, frames: frames, container: container, router: router)
 }

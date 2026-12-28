@@ -133,6 +133,70 @@ struct TodayOnePaneTests {
         #expect(goalsCard.width >= fixture.size.width - 42)
     }
 
+    @Test func accessibilityOnePaneHeaderAndSwitcherScrollWithGoals() async throws {
+        let fixture = try await makeOnePaneFixture(typeSize: .accessibility3)
+        defer { fixture.host.close() }
+        #expect(await fixture.waitUntilIdentifier("today-segment-picker"))
+        #expect(await fixture.waitUntilIdentifier("today-quick-add"))
+        #expect(await fixture.waitUntilIdentifier("today-title"))
+        let title = try #require(fixture.measuredFrame("today-title"))
+        let picker = try #require(fixture.measuredFrame("today-segment-picker"))
+        #expect(title.minY >= 0)
+        #expect(picker.minY > title.maxY)
+        #expect(title.minY < 80)
+        #expect(title.maxY <= picker.minY + 1)
+    }
+
+    @Test func accessibilityScheduleOpensAtTopWhileStandardScheduleOpensAtNow() async throws {
+        let accessibility = try await makeOnePaneFixture(initialSegment: .schedule, typeSize: .accessibility3)
+        defer { accessibility.host.close() }
+        #expect(await accessibility.waitUntilIdentifier("today-calendar-timeline"))
+        #expect(await accessibility.waitUntilIdentifier("today-title"))
+        let title = try #require(accessibility.measuredFrame("today-title"))
+        let picker = try #require(accessibility.measuredFrame("today-segment-picker"))
+        #expect(title.minY < 80)
+        #expect(picker.minY > title.maxY)
+        #expect(picker.maxY < accessibility.size.height)
+
+        let standard = try await makeOnePaneFixture(initialSegment: .schedule)
+        defer { standard.host.close() }
+        #expect(await standard.waitUntilIdentifier("today-now-line"))
+        #expect(await waitUntil {
+            guard let nowLine = standard.measuredFrame("today-now-line") else { return false }
+            return standard.host.window.bounds.insetBy(dx: -1, dy: -1).intersects(nowLine)
+        })
+        #expect(await standard.waitUntilIdentifier("today-title"))
+        let standardTitle = try #require(standard.measuredFrame("today-title"))
+        #expect(standardTitle.minY < 80)
+    }
+
+    @Test func foldedGoalsAndTasksHidesVerticalScrollIndicator() async throws {
+        let standard = try await makeOnePaneFixture()
+        defer { standard.host.close() }
+        #expect(await standard.waitUntilIdentifier("today-quick-add"))
+        #expect(verticalScrollIndicatorsHidden(in: standard.host.window))
+
+        let accessibility = try await makeOnePaneFixture(typeSize: .accessibility3)
+        defer { accessibility.host.close() }
+        #expect(await accessibility.waitUntilIdentifier("today-quick-add"))
+        #expect(verticalScrollIndicatorsHidden(in: accessibility.host.window))
+    }
+
+    @Test func nextEventStripShowsDecorativeChevronWithoutChangingVoiceOver() async throws {
+        let fixture = try await makeOnePaneFixture()
+        defer { fixture.host.close() }
+        #expect(await fixture.waitUntilIdentifier("today-next-event-strip"))
+        #expect(await fixture.waitUntilIdentifier("today-next-event-chevron"))
+        let strip = try #require(fixture.measuredFrame("today-next-event-strip"))
+        let chevron = try #require(fixture.measuredFrame("today-next-event-chevron"))
+        #expect(chevron.maxX <= strip.maxX - 8)
+        #expect(chevron.minX > strip.midX)
+        #expect(abs(chevron.midY - strip.midY) <= 8)
+        let standup = try #require(fixture.session.events.first { $0.id == "standup" })
+        let label = TodayOnePaneView<EmptyView, EmptyView>.stripAccessibilityLabel(standup, calendar: .current)
+        #expect(!label.localizedCaseInsensitiveContains("chevron"))
+    }
+
     @Test func foldedTodayScreenshotsCoverGoalsAndSchedule() async throws {
         let goals = try await makeOnePaneFixture()
         defer { goals.host.close() }
@@ -219,7 +283,8 @@ private func makeOnePaneFixture(
     status: CalendarAuthStatus = .authorized,
     events: [CalendarEventItem]? = nil,
     empty: Bool = false,
-    initialSegment: TodaySegment = .goalsAndTasks
+    initialSegment: TodaySegment = .goalsAndTasks,
+    typeSize: DynamicTypeSize = .large
 ) async throws -> OnePaneFixture {
     let day = localToday()
     let size = CGSize(width: 390, height: 844)
@@ -247,6 +312,7 @@ private func makeOnePaneFixture(
             posture: posture,
             frames: frames
         )
+        .environment(\.dynamicTypeSize, typeSize)
     }
     return OnePaneFixture(
         host: host,
@@ -277,6 +343,23 @@ private struct OnePaneHostRoot: View {
         .environment(\.displayPosture, posture.current)
         .onPreferenceChange(TodayFramePreferenceKey.self) { frames.values = $0 }
     }
+}
+
+@MainActor
+private func verticalScrollIndicatorsHidden(in root: UIView) -> Bool {
+    let scrolls = scrollViews(in: root).filter { $0.bounds.height >= $0.bounds.width && $0.bounds.height > 1 }
+    guard !scrolls.isEmpty else { return false }
+    return scrolls.allSatisfy { !$0.showsVerticalScrollIndicator }
+}
+
+@MainActor
+private func scrollViews(in view: UIView) -> [UIScrollView] {
+    var found: [UIScrollView] = []
+    if let scroll = view as? UIScrollView { found.append(scroll) }
+    for subview in view.subviews {
+        found.append(contentsOf: scrollViews(in: subview))
+    }
+    return found
 }
 
 @MainActor

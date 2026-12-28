@@ -7,6 +7,7 @@ struct TodayGoalsTasksPane: View {
     var taskRepository: any TaskRepository
     @Environment(\.displayPosture) private var posture
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.todayEmbedsInParentScroll) private var embedsInParentScroll
     @State private var tasks: [TaskItem] = []
     @State private var taskError: String?
     @State private var doneHaptic = 0
@@ -15,10 +16,13 @@ struct TodayGoalsTasksPane: View {
 
     var body: some View {
         Group {
-            if stacked {
+            if embedsInParentScroll {
+                VStack(alignment: .leading, spacing: 12) { quickAdd; sections }
+            } else if stacked {
                 VStack(alignment: .leading, spacing: 12) { quickAdd; ScrollView { sections } }
             } else {
                 ScrollView { VStack(alignment: .leading, spacing: 12) { quickAdd; sections } }
+                    .scrollIndicators(posture == .folded ? .hidden : .automatic)
             }
         }
         .sensoryFeedback(.success, trigger: doneHaptic)
