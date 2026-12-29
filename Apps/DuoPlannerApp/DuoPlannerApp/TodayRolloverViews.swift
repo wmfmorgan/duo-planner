@@ -6,8 +6,7 @@ private enum TodayOpenRolloverKey: EnvironmentKey {
 }
 extension EnvironmentValues {
     var todayOpenRollover: (@MainActor () -> Void)? {
-        get { self[TodayOpenRolloverKey.self] }
-        set { self[TodayOpenRolloverKey.self] = newValue }
+        get { self[TodayOpenRolloverKey.self] }; set { self[TodayOpenRolloverKey.self] = newValue }
     }
 }
 
@@ -20,14 +19,12 @@ enum TodayRolloverCopy {
     static func goalCount(_ count: Int) -> String { count == 1 ? "1 goal" : "\(count) goals" }
     static func applyTitle(_ count: Int) -> String { "Apply Rollover Decisions (\(count))" }
     static func lastChecked(_ date: Date, locale: Locale = .current, timeZone: TimeZone = .current) -> String {
-        var format = Date.FormatStyle(date: .omitted, time: .shortened)
-        format.locale = locale; format.timeZone = timeZone
-        return "Last checked: Today at \(date.formatted(format))"
+        var f = Date.FormatStyle(date: .omitted, time: .shortened); f.locale = locale; f.timeZone = timeZone
+        return "Last checked: Today at \(date.formatted(f))"
     }
     static func fromDay(_ period: PeriodKey, locale: Locale = .current, timeZone: TimeZone = .current) -> String {
-        var format = Date.FormatStyle().weekday(.wide).month(.abbreviated).day()
-        format.locale = locale; format.timeZone = timeZone
-        return "From \((period.dateInterval()?.start ?? Date()).formatted(format))"
+        var f = Date.FormatStyle().weekday(.wide).month(.abbreviated).day(); f.locale = locale; f.timeZone = timeZone
+        return "From \((period.dateInterval()?.start ?? Date()).formatted(f))"
     }
     static func followAnnouncement(choice: RolloverChoice, count: Int) -> String? {
         guard count > 0 else { return nil }

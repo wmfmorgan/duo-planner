@@ -38,10 +38,12 @@ struct DuoPlannerApp: App {
         let goals = trio
             ? [parent, Goal(title: "UI Rolled Child", periodKey: today, parentID: parent.id, status: .doing, sortOrder: 1, rolledOverFromPeriodKey: yesterday, rolloverReviewDay: today), Goal(title: "UI Rolled Other", periodKey: today, status: .toDo, sortOrder: 2, rolledOverFromPeriodKey: yesterday, rolloverReviewDay: today)]
             : (0..<2).map { Goal(title: "UI Rolled \($0)", periodKey: today, status: .doing, sortOrder: $0, rolledOverFromPeriodKey: yesterday, rolloverReviewDay: today) }
+        var records: [UUID: DuoPlannerSchemaV3.GoalRecord] = [:]
         for goal in goals {
             let stored = DuoPlannerSchemaV3.GoalRecord()
-            stored.apply(goal)
-            context.insert(stored)
+            stored.apply(goal); context.insert(stored)
+            if let p = goal.parentID { stored.parent = records[p] }
+            records[goal.id] = stored
         }
         try context.save()
     }
