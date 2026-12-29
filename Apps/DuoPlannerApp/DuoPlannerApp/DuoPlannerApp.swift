@@ -35,8 +35,12 @@ struct DuoPlannerApp: App {
 
     #if DEBUG
     private static func seedRolloverReview(in context: ModelContext, trio: Bool) throws {
-        let today = PeriodKey.day(containing: Date(), timeZone: .current)
-        let yesterday = PeriodKey.day(containing: Date().addingTimeInterval(-86_400), timeZone: .current)
+        let now = Date()
+        let calendar = Calendar.current
+        let timeZone = calendar.timeZone
+        let today = PeriodKey.day(containing: now, timeZone: timeZone)
+        guard let yesterdayDate = calendar.date(byAdding: .day, value: -1, to: now) else { return }
+        let yesterday = PeriodKey.day(containing: yesterdayDate, timeZone: timeZone)
         let parent = Goal(
             title: "UI Rolled Parent",
             periodKey: today,

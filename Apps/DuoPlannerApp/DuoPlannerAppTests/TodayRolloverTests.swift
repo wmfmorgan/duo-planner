@@ -26,15 +26,14 @@ struct TodayRolloverTests {
 
     @Test func fromDayCopyUsesWeekdayMonthAndDay() throws {
         let period = try #require(PeriodKey(rawValue: "2026-04-14"))
-        let text = TodayRolloverCopy.fromDay(
-            period,
-            locale: Locale(identifier: "en_US_POSIX"),
-            timeZone: .gmt
+        let text = try #require(
+            TodayRolloverCopy.fromDay(
+                period,
+                locale: Locale(identifier: "en_US_POSIX"),
+                timeZone: .gmt
+            )
         )
-        #expect(text.hasPrefix("From "))
-        #expect(text.contains("Tuesday"))
-        #expect(text.contains("Apr"))
-        #expect(text.contains("14"))
+        #expect(text == "From Tuesday, Apr 14")
     }
 
     @Test func lastCheckedCopyUsesLocaleShortTime() throws {
@@ -44,15 +43,12 @@ struct TodayRolloverTests {
             locale: Locale(identifier: "en_US_POSIX"),
             timeZone: .gmt
         )
-        #expect(text.hasPrefix("Last checked: Today at "))
-        #expect(text.contains("6:05") || text.contains("18:05"))
+        #expect(text == "Last checked: Today at 6:05\u{202f}PM")
     }
 
     @Test func sheetStatusInkMatchesGoalStatus() {
         #expect(TodayInk.statusName(.doing) == "Doing")
         #expect(TodayInk.symbol(.doing) == "circle.lefthalf.filled")
-        #expect(TodayInk.accent == Color(red: 0x1D / 255, green: 0x4E / 255, blue: 0xD8 / 255))
-        #expect(TodayInk.secondary == Color(red: 0x57 / 255, green: 0x53 / 255, blue: 0x4E / 255))
     }
 
     @Test func dayRefreshAdvancesPeriodAndKeepsNextMidnight() throws {

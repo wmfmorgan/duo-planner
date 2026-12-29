@@ -37,11 +37,14 @@ enum TodayRolloverCopy {
         return "Last checked: Today at \(date.formatted(format))"
     }
 
-    static func fromDay(_ period: PeriodKey, locale: Locale = .current, timeZone: TimeZone = .current) -> String {
+    static func fromDay(_ period: PeriodKey, locale: Locale = .current, timeZone: TimeZone = .current) -> String? {
+        guard period.level == .day else { return nil }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        guard let start = period.dateInterval(calendar: calendar)?.start else { return nil }
         var format = Date.FormatStyle().weekday(.wide).month(.abbreviated).day()
         format.locale = locale
         format.timeZone = timeZone
-        let start = period.dateInterval()?.start ?? Date()
         return "From \(start.formatted(format))"
     }
 
