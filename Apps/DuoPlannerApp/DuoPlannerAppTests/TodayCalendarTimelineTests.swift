@@ -347,12 +347,12 @@ private func makeFixture(
                     TodayGoalsTasksPane(
                         period: day,
                         session: session,
-                        taskRepository: taskRepo,
-                        router: router
+                        taskRepository: taskRepo
                     )
                 }
             }
         }
+        .environment(router)
         .onPreferenceChange(TodayFramePreferenceKey.self) { frames.values = $0 }
         .environment(\.displayPosture, resolved)
         .environment(\.dynamicTypeSize, typeSize)

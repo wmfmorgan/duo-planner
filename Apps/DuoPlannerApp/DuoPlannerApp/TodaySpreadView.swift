@@ -64,7 +64,6 @@ struct TodaySpreadView<Left: View, Right: View>: View {
     @ViewBuilder private var standardHeader: some View {
         let header = TodayHeaderView(
             period: period,
-            router: router,
             twoPanes: true,
             pendingReviewCount: pendingReviewCount,
             spansBothPanes: !stacked,
@@ -84,7 +83,7 @@ struct TodaySpreadView<Left: View, Right: View>: View {
         } else {
             ScrollView {
                 VStack(alignment: .trailing, spacing: 12) {
-                    TodayRolloverCountLabel(count: pendingReviewCount, router: router)
+                    TodayRolloverCountLabel(count: pendingReviewCount)
                         .frame(maxWidth: .infinity, alignment: .trailing)
                     right()
                 }
@@ -101,7 +100,6 @@ struct TodaySpreadView<Left: View, Right: View>: View {
                 VStack(alignment: .leading, spacing: 0) {
                     TodayHeaderView(
                         period: period,
-                        router: router,
                         twoPanes: true,
                         pendingReviewCount: stacked ? pendingReviewCount : 0,
                         rolloverBelowDate: stacked,
@@ -136,7 +134,6 @@ struct TodaySpreadView<Left: View, Right: View>: View {
 
 struct TodayHeaderView: View {
     var period: PeriodKey
-    var router: PlannerRouter
     var twoPanes: Bool
     var pendingReviewCount: Int = 0
     var spansBothPanes: Bool = false
@@ -153,7 +150,7 @@ struct TodayHeaderView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     titleRow(showsRollover: false)
                     if showsRollover {
-                        TodayRolloverCountLabel(count: pendingReviewCount, router: router)
+                        TodayRolloverCountLabel(count: pendingReviewCount)
                     }
                 }
             } else {
@@ -173,7 +170,7 @@ struct TodayHeaderView: View {
             Color.clear.frame(width: layout.gutter.width, height: 0)
             Group {
                 if showsRollover {
-                    TodayRolloverCountLabel(count: pendingReviewCount, router: router)
+                    TodayRolloverCountLabel(count: pendingReviewCount)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .trailing)
@@ -204,7 +201,7 @@ struct TodayHeaderView: View {
                     .todayMeasured("today-date")
             }
             Spacer(minLength: 0)
-            if showsRollover { TodayRolloverCountLabel(count: pendingReviewCount, router: router) }
+            if showsRollover { TodayRolloverCountLabel(count: pendingReviewCount) }
         }
     }
 

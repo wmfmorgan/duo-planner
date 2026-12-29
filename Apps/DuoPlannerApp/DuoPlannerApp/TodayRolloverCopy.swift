@@ -11,7 +11,7 @@ enum TodayRolloverCopy {
     }
 
     static func pillHint(_ count: Int) -> String {
-        count == 0 ? "Opens Rollover Review." : "\(summary(count)). Opens Rollover Review."
+        count == 0 ? reviewHint : "\(summary(count)). \(reviewHint)"
     }
 
     static let reviewHint = "Opens Rollover Review."
@@ -60,7 +60,9 @@ enum TodayRolloverCopy {
         case .keepToday:
             return count == 1 ? "1 sub-goal also stays on today." : "\(count) sub-goals also stay on today."
         case .cancel:
-            return count == 1 ? "1 sub-goal isn't cancelled and stays on today." : "\(count) sub-goals aren't cancelled and stay on today."
+            return count == 1
+                ? "1 sub-goal stays on today and isn't cancelled."
+                : "\(count) sub-goals stay on today and aren't cancelled."
         }
     }
 }

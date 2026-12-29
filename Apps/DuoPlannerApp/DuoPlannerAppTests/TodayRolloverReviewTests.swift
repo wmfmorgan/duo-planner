@@ -83,7 +83,9 @@ struct TodayRolloverReviewTests {
         #expect(TodayRolloverCopy.followAnnouncement(choice: .tomorrow, count: 1) == "1 sub-goal also moves to Tomorrow.")
         #expect(TodayRolloverCopy.followAnnouncement(choice: .tomorrow, count: 2) == "2 sub-goals also move to Tomorrow.")
         #expect(TodayRolloverCopy.followAnnouncement(choice: .keepToday, count: 1) == "1 sub-goal also stays on today.")
-        #expect(TodayRolloverCopy.followAnnouncement(choice: .cancel, count: 1) == "1 sub-goal isn't cancelled and stays on today.")
+        #expect(TodayRolloverCopy.followAnnouncement(choice: .cancel, count: 1) == "1 sub-goal stays on today and isn't cancelled.")
+        #expect(TodayRolloverCopy.followAnnouncement(choice: .cancel, count: 2) == "2 sub-goals stay on today and aren't cancelled.")
+        #expect(TodayRolloverCopy.followAnnouncement(choice: .cancel, count: 0) == nil)
         #expect(TodayRolloverCopy.followAnnouncement(choice: .tomorrow, count: 0) == nil)
     }
 
@@ -120,7 +122,7 @@ struct TodayRolloverReviewTests {
         defer { fixture.host.close() }
         #expect(await fixture.waitUntilIdentifier("today-rollover-sheet"))
         #expect(fixture.measuredFrame("today-rollover-summary") == nil)
-        #expect(fixture.measuredFrame("ROLLOVER SUMMARY") == nil)
+        #expect(fixture.measuredFrame("today-rollover-summary-card") == nil)
     }
 
     @Test func summaryCountsFollowResolvedChoices() async throws {
@@ -130,7 +132,7 @@ struct TodayRolloverReviewTests {
             trio: true
         )
         defer { fixture.host.close() }
-        #expect(await fixture.waitUntilIdentifier("today-rollover-summary"))
+        #expect(await fixture.waitUntilIdentifier("today-rollover-summary-card"))
         let pending = RolloverPlanner.pendingReview(in: fixture.session.catalog, today: fixture.day)
         let resolved = RolloverReviewResolver.resolvedChoices(pending: pending, ownChoices: [:])
         #expect(resolved.values.filter { $0 == .keepToday }.count == 3)
@@ -145,10 +147,10 @@ struct TodayRolloverReviewTests {
             dynamicTypeSize: .accessibility3
         )
         defer { fixture.host.close() }
-        #expect(await fixture.waitUntilIdentifier("ROLLOVER SUMMARY"))
-        #expect(await fixture.waitUntilIdentifier("Rollup Impact"))
-        let title = try #require(fixture.measuredFrame("ROLLOVER SUMMARY"))
-        let trailing = try #require(fixture.measuredFrame("Rollup Impact"))
+        #expect(await fixture.waitUntilIdentifier("today-rollover-summary"))
+        #expect(await fixture.waitUntilIdentifier("today-rollover-summary-trailing"))
+        let title = try #require(fixture.measuredFrame("today-rollover-summary"))
+        let trailing = try #require(fixture.measuredFrame("today-rollover-summary-trailing"))
         #expect(trailing.minY >= title.maxY - 1)
     }
 

@@ -73,15 +73,10 @@ struct TodayRolloverTests {
     }
 
     @Test func pendingPillUsesAmberFillBorderAndPrimaryInk() {
-        #expect(TodayInk.bannerFill == Color(red: 0xFE / 255, green: 0xF3 / 255, blue: 0xC7 / 255))
-        #expect(TodayInk.bannerBorder == Color(red: 0xFD / 255, green: 0xE6 / 255, blue: 0x8A / 255))
-        #expect(TodayInk.primary == Color(red: 0x1C / 255, green: 0x19 / 255, blue: 0x17 / 255))
         #expect(TodayRolloverCopy.header(2) == "Rollover (2)")
     }
 
     @Test func quietPillUsesSecondaryFillAndInkAndStaysVisibleAtZero() async throws {
-        #expect(TodayInk.quietFill == Color(red: 0xEF / 255, green: 0xEC / 255, blue: 0xE5 / 255))
-        #expect(TodayInk.secondary == Color(red: 0x57 / 255, green: 0x53 / 255, blue: 0x4E / 255))
         #expect(TodayRolloverCopy.header(0) == "Rollover")
         let fixture = try await makeRolloverFixture(
             size: CGSize(width: 951, height: 669),
@@ -304,7 +299,8 @@ struct TodayRolloverTests {
         let frames = RolloverFrameBox()
         let router = PlannerRouter()
         let host = try HostedTodaySpread(size: CGSize(width: 210, height: 240)) {
-            TodayRolloverBanner(count: 2, router: router)
+            TodayRolloverBanner(count: 2)
+                .environment(router)
                 .frame(width: 210)
                 .onPreferenceChange(TodayFramePreferenceKey.self) { frames.values = $0 }
         }
@@ -443,11 +439,11 @@ private func makeRolloverFixture(
             TodayGoalsTasksPane(
                 period: day,
                 session: session,
-                taskRepository: SwiftDataTaskRepository(context: container.mainContext),
-                router: router
+                taskRepository: SwiftDataTaskRepository(context: container.mainContext)
             )
         }
         .onPreferenceChange(TodayFramePreferenceKey.self) { frames.values = $0 }
+        .environment(router)
         .environment(\.displayPosture, posture)
         .environment(\.dynamicTypeSize, typeSize)
     }

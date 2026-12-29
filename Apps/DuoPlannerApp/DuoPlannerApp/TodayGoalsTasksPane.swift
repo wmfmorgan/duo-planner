@@ -5,7 +5,6 @@ struct TodayGoalsTasksPane: View {
     var period: PeriodKey
     var session: SpreadSession
     var taskRepository: any TaskRepository
-    var router: PlannerRouter
     @Environment(\.displayPosture) private var posture
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.todayEmbedsInParentScroll) private var embedsInParentScroll
@@ -42,7 +41,7 @@ struct TodayGoalsTasksPane: View {
 
     @ViewBuilder private var paneLead: some View {
         if showsRolloverBanner {
-            TodayRolloverBanner(count: session.pendingReviewCount, router: router)
+            TodayRolloverBanner(count: session.pendingReviewCount)
         }
         quickAdd
     }

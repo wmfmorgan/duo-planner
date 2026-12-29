@@ -47,7 +47,6 @@ struct TodayOnePaneView<Goals: View, Schedule: View>: View {
     private var header: some View {
         TodayHeaderView(
             period: period,
-            router: router,
             twoPanes: false,
             pendingReviewCount: session?.pendingReviewCount ?? 0,
             rolloverBelowDate: dynamicTypeSize.isAccessibilitySize,

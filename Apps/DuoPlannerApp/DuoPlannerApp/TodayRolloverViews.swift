@@ -3,7 +3,7 @@ import DuoPlannerCore
 
 struct TodayRolloverCountLabel: View {
     var count: Int
-    var router: PlannerRouter
+    @Environment(PlannerRouter.self) private var router
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.displayPosture) private var posture
 
@@ -70,7 +70,7 @@ struct TodayRolloverCountLabel: View {
 
 struct TodayRolloverBanner: View {
     var count: Int
-    var router: PlannerRouter
+    @Environment(PlannerRouter.self) private var router
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
@@ -104,7 +104,7 @@ struct TodayRolloverBanner: View {
     private var bannerRow: some View {
         HStack(alignment: .center, spacing: 8) {
             bannerGlyph
-            bannerIdealText
+            bannerText(wraps: false)
             Spacer(minLength: 8)
             reviewButton
         }
@@ -114,7 +114,7 @@ struct TodayRolloverBanner: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .center, spacing: 8) {
                 bannerGlyph
-                bannerWrappingText
+                bannerText(wraps: true)
             }
             reviewButton
         }
@@ -123,7 +123,7 @@ struct TodayRolloverBanner: View {
     private var bannerAccessibility: some View {
         VStack(alignment: .leading, spacing: 8) {
             bannerGlyph
-            bannerWrappingText
+            bannerText(wraps: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
             reviewButton
         }
@@ -136,25 +136,13 @@ struct TodayRolloverBanner: View {
             .accessibilityHidden(true)
     }
 
-    private var bannerIdealText: some View {
+    private func bannerText(wraps: Bool) -> some View {
         Text(TodayRolloverCopy.summary(count))
             .font(.subheadline)
             .monospacedDigit()
             .foregroundStyle(TodayInk.primary)
-            .fixedSize()
+            .fixedSize(horizontal: !wraps, vertical: true)
             .layoutPriority(1)
-            .accessibilityLabel(TodayRolloverCopy.summary(count))
-            .todayMeasured("today-rollover-banner-text")
-    }
-
-    private var bannerWrappingText: some View {
-        Text(TodayRolloverCopy.summary(count))
-            .font(.subheadline)
-            .monospacedDigit()
-            .foregroundStyle(TodayInk.primary)
-            .fixedSize(horizontal: false, vertical: true)
-            .layoutPriority(1)
-            .accessibilityLabel(TodayRolloverCopy.summary(count))
             .todayMeasured("today-rollover-banner-text")
     }
 

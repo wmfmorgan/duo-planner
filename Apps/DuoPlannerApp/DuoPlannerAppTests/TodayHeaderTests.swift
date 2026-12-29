@@ -268,6 +268,7 @@ private struct ProbeTodaySpread: View {
             PaneProbe(slot: "right", tracker: tracker)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        .environment(router)
         .onPreferenceChange(TodayFramePreferenceKey.self) { frames.values = $0 }
     }
 }

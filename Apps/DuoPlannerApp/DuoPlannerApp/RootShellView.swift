@@ -87,6 +87,7 @@ struct RootShellView: View {
                 postured(.vision) { TabPlaceholderView(tab: .vision) }
             }
         }
+        .environment(router)
         #if DEBUG
         .overlay(alignment: .bottomTrailing) { postureControls }
         #endif
@@ -213,8 +214,7 @@ struct RootShellView: View {
             TodayGoalsTasksPane(
                 period: todayPeriod,
                 session: session,
-                taskRepository: taskRepository,
-                router: router
+                taskRepository: taskRepository
             )
         }
     }

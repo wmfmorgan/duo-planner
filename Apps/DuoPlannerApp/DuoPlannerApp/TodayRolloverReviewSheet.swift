@@ -1,5 +1,4 @@
 import SwiftUI
-import UIKit
 import DuoPlannerCore
 
 struct TodayRolloverReviewSheet: View {
@@ -31,7 +30,9 @@ struct TodayRolloverReviewSheet: View {
                             headerCard(pending: pending)
                             sectionLabel(
                                 title: "UNFINISHED PAST-DUE GOALS",
-                                trailing: TodayRolloverCopy.itemCount(pending.count)
+                                trailing: TodayRolloverCopy.itemCount(pending.count),
+                                titleID: "today-rollover-unfinished-label",
+                                trailingID: "today-rollover-unfinished-count"
                             )
                             ForEach(displayOrder(from: pending)) { goal in
                                 goalCard(goal, pending: pending, resolved: resolved)
@@ -39,7 +40,8 @@ struct TodayRolloverReviewSheet: View {
                             sectionLabel(
                                 title: "ROLLOVER SUMMARY",
                                 trailing: "Rollup Impact",
-                                identifier: "today-rollover-summary"
+                                titleID: "today-rollover-summary",
+                                trailingID: "today-rollover-summary-trailing"
                             )
                             summaryCard(pending: pending, resolved: resolved)
                             cancelledNote
@@ -60,7 +62,7 @@ struct TodayRolloverReviewSheet: View {
                     if let message = session.lastErrorMessage {
                         Text(message)
                             .font(.caption)
-                            .foregroundStyle(TodayInk.tertiary)
+                            .foregroundStyle(TodayInk.secondary)
                             .padding(.horizontal, 20)
                     }
                 }
@@ -222,25 +224,28 @@ struct TodayRolloverReviewSheet: View {
     private func sectionLabel(
         title: String,
         trailing: String,
-        identifier: String? = nil
+        titleID: String,
+        trailingID: String
     ) -> some View {
         Group {
             if dynamicTypeSize.isAccessibilitySize {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(title)
-                        .todayMeasured(title)
-                        .accessibilityIdentifier(identifier ?? title)
+                        .todayMeasured(titleID)
+                        .accessibilityIdentifier(titleID)
                     Text(trailing)
-                        .todayMeasured(trailing)
+                        .todayMeasured(trailingID)
+                        .accessibilityIdentifier(trailingID)
                 }
             } else {
                 HStack {
                     Text(title)
-                        .todayMeasured(title)
-                        .accessibilityIdentifier(identifier ?? title)
+                        .todayMeasured(titleID)
+                        .accessibilityIdentifier(titleID)
                     Spacer()
                     Text(trailing)
-                        .todayMeasured(trailing)
+                        .todayMeasured(trailingID)
+                        .accessibilityIdentifier(trailingID)
                 }
             }
         }
@@ -271,26 +276,62 @@ struct TodayRolloverReviewSheet: View {
         let moving = values.filter { $0 == .tomorrow }.count
         let cancelling = values.filter { $0 == .cancel }.count
         return VStack(spacing: 0) {
-            summaryRow("Keeping for Today", count: keeping, dot: TodayInk.accent)
+            summaryRow(
+                "Keeping for Today",
+                count: keeping,
+                dot: TodayInk.accent,
+                labelID: "today-rollover-summary-keeping-label",
+                countID: "today-rollover-summary-keeping-count"
+            )
             TodayInk.hairline.frame(height: 1)
-            summaryRow("Moving to Tomorrow", count: moving, dot: TodayInk.primary)
+            summaryRow(
+                "Moving to Tomorrow",
+                count: moving,
+                dot: TodayInk.primary,
+                labelID: "today-rollover-summary-moving-label",
+                countID: "today-rollover-summary-moving-count"
+            )
             TodayInk.hairline.frame(height: 1)
-            summaryRow("Marking Cancelled", count: cancelling, dot: TodayInk.tertiary)
+            summaryRow(
+                "Marking Cancelled",
+                count: cancelling,
+                dot: TodayInk.tertiary,
+                labelID: "today-rollover-summary-cancelled-label",
+                countID: "today-rollover-summary-cancelled-count"
+            )
         }
         .padding(16)
         .todayCard()
-        .todayMeasured("today-rollover-summary")
+        .todayMeasured("today-rollover-summary-card")
     }
 
-    private func summaryRow(_ title: String, count: Int, dot: Color) -> some View {
-        HStack {
-            Circle()
-                .fill(dot)
-                .frame(width: 8, height: 8)
-            Text(title)
-            Spacer()
+    private func summaryRow(
+        _ title: String,
+        count: Int,
+        dot: Color,
+        labelID: String,
+        countID: String
+    ) -> some View {
+        let stacked = dynamicTypeSize.isAccessibilitySize
+        let layout = stacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: 8))
+        return layout {
+            HStack(alignment: .center, spacing: 8) {
+                Circle()
+                    .fill(dot)
+                    .frame(width: 8, height: 8)
+                Text(title)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier(labelID)
+            }
+            if !stacked {
+                Spacer()
+            }
             Text(TodayRolloverCopy.goalCount(count))
                 .foregroundStyle(TodayInk.secondary)
+                .padding(.leading, stacked ? 16 : 0)
+                .accessibilityIdentifier(countID)
         }
         .padding(.vertical, 8)
     }
@@ -367,7 +408,7 @@ struct TodayRolloverReviewSheet: View {
                 && before[sub.id] != after[sub.id]
         }.count
         if let text = TodayRolloverCopy.followAnnouncement(choice: choice, count: count) {
-            UIAccessibility.post(notification: .announcement, argument: text)
+            AccessibilityNotification.Announcement(text).post()
         }
     }
 

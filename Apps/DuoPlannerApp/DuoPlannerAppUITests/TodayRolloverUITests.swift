@@ -84,7 +84,7 @@ final class TodayRolloverUITests: XCTestCase {
         let strictOptions = XCTExpectedFailure.Options()
         strictOptions.isStrict = true
         XCTExpectFailure(
-            "Narrow-pane Accessibility XL: whole-word 'Rollover' is wider than the right pane; fixed by the narrow-pane AX layout follow-up",
+            "Narrow-pane AX XL: Rollover pill overflows the ~210pt right pane; fixed in the narrow-pane AX follow-up PR after #37.",
             options: strictOptions
         ) {
             XCTAssertGreaterThanOrEqual(
@@ -98,6 +98,24 @@ final class TodayRolloverUITests: XCTestCase {
         let posture = app.buttons["Posture"]
         XCTAssertTrue(posture.waitForExistence(timeout: 5))
         XCTAssertFalse(posture.frame.intersects(count.frame), "Posture control must not cover the Rollover pill")
+    }
+
+    func testAccessibilitySummaryRowsStackLabelThenCount() {
+        launchRollover(
+            presentReview: true,
+            contentSizeCategory: "UICTContentSizeCategoryAccessibilityXL"
+        )
+        XCTAssertTrue(app.navigationBars["Rollover Review"].waitForExistence(timeout: 5))
+        let label = app.staticTexts["today-rollover-summary-keeping-label"]
+        let count = app.staticTexts["today-rollover-summary-keeping-count"]
+        let scroll = app.scrollViews.firstMatch
+        for _ in 0..<12 where !(label.exists && count.exists && label.isHittable) {
+            scroll.swipeUp(velocity: .slow)
+        }
+        XCTAssertTrue(label.waitForExistence(timeout: 5))
+        XCTAssertTrue(count.waitForExistence(timeout: 5))
+        XCTAssertGreaterThan(count.frame.minY, label.frame.maxY - 1)
+        XCTAssertEqual(count.frame.minX, label.frame.minX, accuracy: 1)
     }
 
     func testSheetCancelLeavesSeededGoalsUnreviewed() {

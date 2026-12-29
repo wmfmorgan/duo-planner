@@ -353,10 +353,10 @@ private struct OnePaneHostRoot: View {
             TodayGoalsTasksPane(
                 period: period,
                 session: session,
-                taskRepository: taskRepository,
-                router: router
+                taskRepository: taskRepository
             )
         }
+        .environment(router)
         .environment(\.displayPosture, posture.current)
         .onPreferenceChange(TodayFramePreferenceKey.self) { frames.values = $0 }
     }
