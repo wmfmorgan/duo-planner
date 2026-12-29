@@ -303,7 +303,11 @@ struct TodayRolloverReviewSheet: View {
         }
         .padding(16)
         .todayCard()
-        .accessibilityIdentifier("today-rollover-summary-card")
+        .background {
+            Color.clear
+                .accessibilityElement()
+                .accessibilityIdentifier("today-rollover-summary-card")
+        }
         .todayMeasured("today-rollover-summary-card")
     }
 
