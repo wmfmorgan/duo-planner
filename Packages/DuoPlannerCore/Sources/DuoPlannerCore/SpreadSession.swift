@@ -160,8 +160,7 @@ public final class SpreadSession {
         let generation = loadGeneration
         do {
             try await rollover.applyReview(choices, today: period)
-            guard loadGeneration == generation, !Task.isCancelled else { return }
-            lastErrorMessage = nil
+            guard loadGeneration == generation, !Task.isCancelled else { return }; lastErrorMessage = nil
             await load(period: period)
         } catch {
             lastErrorMessage = Self.applyReviewErrorMessage

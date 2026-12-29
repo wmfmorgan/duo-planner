@@ -29,10 +29,10 @@ struct TodayRolloverTests {
     }
 
     @Test func bannerTokensMatchUXLock() {
-        #expect(TodayRolloverInk.bannerFill == Color(red: 0xFE / 255, green: 0xF3 / 255, blue: 0xC7 / 255))
-        #expect(TodayRolloverInk.bannerBorder == Color(red: 0xFD / 255, green: 0xE6 / 255, blue: 0x8A / 255))
-        #expect(TodayRolloverInk.primary == Color(red: 0x1C / 255, green: 0x19 / 255, blue: 0x17 / 255))
-        #expect(TodayRolloverInk.secondary == Color(red: 0x57 / 255, green: 0x53 / 255, blue: 0x4E / 255))
+        #expect(TodayInk.bannerFill == Color(red: 0xFE / 255, green: 0xF3 / 255, blue: 0xC7 / 255))
+        #expect(TodayInk.bannerBorder == Color(red: 0xFD / 255, green: 0xE6 / 255, blue: 0x8A / 255))
+        #expect(TodayInk.primary == Color(red: 0x1C / 255, green: 0x19 / 255, blue: 0x17 / 255))
+        #expect(TodayInk.secondary == Color(red: 0x57 / 255, green: 0x53 / 255, blue: 0x4E / 255))
     }
 
     @Test func bannerGlyphSitsLeadingOfBannerText() async throws {

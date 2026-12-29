@@ -277,6 +277,8 @@ enum TodayInk {
     static let accent = Color(red: 0x1D / 255, green: 0x4E / 255, blue: 0xD8 / 255)
     static let complete = Color(red: 0x15 / 255, green: 0x80 / 255, blue: 0x3D / 255)
     static let hairline = Color(red: 0xE6 / 255, green: 0xE1 / 255, blue: 0xD8 / 255)
+    static let bannerFill = Color(red: 0xFE / 255, green: 0xF3 / 255, blue: 0xC7 / 255)
+    static let bannerBorder = Color(red: 0xFD / 255, green: 0xE6 / 255, blue: 0x8A / 255)
 
     static func statusName(_ status: GoalStatus) -> String {
         switch status {

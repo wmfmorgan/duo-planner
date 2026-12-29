@@ -25,11 +25,9 @@ struct TodayRolloverReviewSheet: View {
                         cancelledNote
                         manualCheck
                         Button(TodayRolloverCopy.applyTitle(pending.count)) { apply(ownChoices) }
-                            .font(.body.weight(.semibold)).foregroundStyle(.white)
-                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .font(.body.weight(.semibold)).foregroundStyle(.white).frame(maxWidth: .infinity, minHeight: 44)
                             .background(TodayInk.accent, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                            .accessibilityIdentifier("today-rollover-apply")
-                            .todayMeasured("today-rollover-apply")
+                            .accessibilityIdentifier("today-rollover-apply").todayMeasured("today-rollover-apply")
                     }
                     if let message = session.lastErrorMessage { Text(message).font(.caption).foregroundStyle(TodayInk.tertiary) }
                 }.padding(.horizontal, 16).padding(.vertical, 16)
@@ -57,21 +55,19 @@ struct TodayRolloverReviewSheet: View {
                 Image(systemName: "clock.arrow.circlepath").foregroundStyle(TodayInk.secondary).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(TodayRolloverCopy.unfinishedTitle(pending.count)).font(.body.weight(.semibold)).foregroundStyle(TodayInk.primary)
-                    Text("Auto-rolled to Today on day open · Manual rollover ready anytime")
-                        .font(.footnote).foregroundStyle(TodayInk.secondary)
+                    Text("Auto-rolled to Today on day open · Manual rollover ready anytime").font(.footnote).foregroundStyle(TodayInk.secondary)
                 }
                 Spacer(minLength: 8)
                 if !typeSize.isAccessibilitySize { keepAll }
             }
             if typeSize.isAccessibilitySize { keepAll.frame(maxWidth: .infinity) }
         }
-        .padding(16).background(TodayRolloverInk.quietFill, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .padding(16).background(TodayInk.hairline.opacity(0.35), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 
     private var keepAll: some View {
         Button("Keep All Today") { apply(Dictionary(uniqueKeysWithValues: pending.map { ($0.id, .keepToday) })) }
-            .font(.subheadline.weight(.semibold)).foregroundStyle(TodayInk.accent)
-            .padding(.horizontal, 12).frame(minHeight: 44)
+            .font(.subheadline.weight(.semibold)).foregroundStyle(TodayInk.accent).padding(.horizontal, 12).frame(minHeight: 44)
             .background(Color(red: 0xEF / 255, green: 0xF6 / 255, blue: 0xFF / 255), in: RoundedRectangle(cornerRadius: 12))
             .accessibilityIdentifier("today-rollover-keep-all")
     }
@@ -86,16 +82,17 @@ struct TodayRolloverReviewSheet: View {
             meta(goal)
             Text(goal.title).font(.body.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
             if let parent {
-                Label("Sub-goal of \(parent.title)", systemImage: "arrow.turn.down.right")
-                    .font(.footnote).foregroundStyle(TodayInk.secondary)
+                Label("Sub-goal of \(parent.title)", systemImage: "arrow.turn.down.right").font(.footnote).foregroundStyle(TodayInk.secondary)
             } else if let path = path(goal) {
                 Label(path, systemImage: "list.bullet.indent").font(.footnote).foregroundStyle(TodayInk.tertiary)
             }
             choices(goal)
-            if parent != nil { Text(caption(goal, parent: parent)).font(.footnote).foregroundStyle(TodayInk.secondary) }
+            if let parent {
+                let note = ownChoices[goal.id] != nil ? "Your choice" : (resolved[parent.id] == .cancel ? "Not cancelled with its parent" : "Following parent goal")
+                Text(note).font(.footnote).foregroundStyle(TodayInk.secondary)
+            }
         }
-        .padding(EdgeInsets(top: 16, leading: parent == nil ? 16 : 32, bottom: 16, trailing: 16))
-        .todayCard()
+        .padding(EdgeInsets(top: 16, leading: parent == nil ? 16 : 32, bottom: 16, trailing: 16)).todayCard()
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("today-rollover-goal-\(goal.id.uuidString)")
         .todayMeasured("today-rollover-goal-\(goal.id.uuidString)")
@@ -122,9 +119,7 @@ struct TodayRolloverReviewSheet: View {
                     if selected == choice { Image(systemName: "checkmark") }
                     Text(choice == .keepToday ? "Keep Today" : choice == .tomorrow ? "Tomorrow" : "Cancel Goal").lineLimit(1)
                 }
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(selected == choice ? Color.white : TodayInk.primary)
-                .padding(.horizontal, 6)
+                .font(.subheadline.weight(.semibold)).foregroundStyle(selected == choice ? Color.white : TodayInk.primary).padding(.horizontal, 6)
                 .frame(maxWidth: .infinity, minHeight: 44)
                 .background(selected == choice ? TodayInk.accent : Color.white, in: RoundedRectangle(cornerRadius: 12))
                 .overlay(RoundedRectangle(cornerRadius: 12).stroke(selected == choice ? Color.clear : TodayInk.hairline, lineWidth: 1))
@@ -155,11 +150,8 @@ struct TodayRolloverReviewSheet: View {
     }
 
     private var cancelledNote: some View {
-        HStack(alignment: .top, spacing: 8) {
-            Image(systemName: "leaf").font(.body).foregroundStyle(TodayInk.complete).accessibilityHidden(true)
-            Text("Cancelled goals stay in your history but are excluded from active progress rollups — dropping what no longer matters never penalizes your parent goals.")
-                .font(.subheadline).foregroundStyle(TodayInk.secondary).fixedSize(horizontal: false, vertical: true)
-        }
+        Text("Cancelled goals stay in your history but are excluded from active progress rollups — dropping what no longer matters never penalizes your parent goals.")
+            .font(.subheadline).foregroundStyle(TodayInk.secondary).fixedSize(horizontal: false, vertical: true)
     }
 
     private var manualCheck: some View {
@@ -174,27 +166,18 @@ struct TodayRolloverReviewSheet: View {
                 }
                 Spacer()
                 Image(systemName: "chevron.right").foregroundStyle(TodayInk.tertiary).accessibilityHidden(true)
-                }.frame(minHeight: 44)
+            }.frame(minHeight: 44)
         }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("today-rollover-manual-check")
-        .todayMeasured("today-rollover-manual-check")
+        .buttonStyle(.plain).accessibilityIdentifier("today-rollover-manual-check").todayMeasured("today-rollover-manual-check")
     }
 
     private var displayOrder: [Goal] {
         let ids = Set(pending.map(\.id))
         func kids(_ id: UUID?) -> [Goal] {
-            pending.filter { id == nil ? ($0.parentID == nil || !ids.contains($0.parentID!)) : $0.parentID == id }
-                .sorted(by: GoalCascade.ordered)
+            pending.filter { id == nil ? ($0.parentID == nil || !ids.contains($0.parentID!)) : $0.parentID == id }.sorted(by: GoalCascade.ordered)
         }
         func walk(_ goal: Goal) -> [Goal] { [goal] + kids(goal.id).flatMap(walk) }
         return kids(nil).flatMap(walk)
-    }
-
-    private func caption(_ goal: Goal, parent: Goal?) -> String {
-        if ownChoices[goal.id] != nil { return "Your choice" }
-        if let parent, resolved[parent.id] == .cancel { return "Not cancelled with its parent" }
-        return "Following parent goal"
     }
 
     private func path(_ goal: Goal) -> String? {
@@ -216,4 +199,3 @@ struct TodayRolloverReviewSheet: View {
         Task { await session.applyReview(choices, period: period); if session.lastErrorMessage != SpreadSession.applyReviewErrorMessage { router.dismissSheet() } }
     }
 }
-
