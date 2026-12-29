@@ -170,7 +170,13 @@ final class TodayRolloverUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Cancel"].waitForExistence(timeout: 5))
         app.buttons["Cancel"].tap()
         XCTAssertTrue(app.staticTexts["today-title"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["today-rollover-review"].waitForExistence(timeout: 5))
+        let second = app.descendants(matching: .any)["spread-second"]
+        if second.waitForExistence(timeout: 2) {
+            XCTAssertFalse(app.buttons["today-rollover-count"].exists)
+            XCTAssertTrue(app.buttons["today-rollover-review"].waitForExistence(timeout: 5))
+        } else {
+            XCTAssertTrue(app.buttons["today-rollover-count"].waitForExistence(timeout: 5))
+        }
     }
 
     func testKeepAllTodayClearsPendingReview() {

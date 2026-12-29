@@ -327,13 +327,16 @@ struct TodayNarrowTrailingClearance: ViewModifier {
 
 enum TodayNarrowTypeCap {
     static let textWidth: CGFloat = 150
+    static let connectLabelWidth: CGFloat = 150 - 32 - 8
 
     static var resolved: DynamicTypeSize {
         fits(.accessibility1) ? .accessibility1 : .xxxLarge
     }
 
     static func fits(_ size: DynamicTypeSize) -> Bool {
-        measurements(for: size).allSatisfy { $0.width <= textWidth }
+        measurements(for: size).allSatisfy { row in
+            row.width <= ((row.word == "Connect" || row.word == "Calendar") ? connectLabelWidth : textWidth)
+        }
     }
 
     static func measurements(for size: DynamicTypeSize) -> [(word: String, width: CGFloat)] {
@@ -359,6 +362,8 @@ enum TodayNarrowTypeCap {
             ("Review", .subheadline, .semibold, 0),
             ("Rollover", .body, .semibold, 0),
             ("Add", .body, .semibold, 0),
+            ("Connect", .body, .semibold, 0),
+            ("Calendar", .body, .semibold, 0),
             ("goal…", .body, .regular, 0)
         ]
         rows += weekdays.map { ($0, .title3, .semibold, 0) }

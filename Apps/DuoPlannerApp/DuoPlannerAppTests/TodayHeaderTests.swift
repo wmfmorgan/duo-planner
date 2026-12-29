@@ -30,7 +30,15 @@ struct TodayHeaderTests {
             for row in TodayNarrowTypeCap.measurements(for: size) {
                 print("\(size) \(row.word) \(row.width)")
                 if size == cap {
-                    #expect(row.width <= TodayNarrowTypeCap.textWidth, "\(row.word) width \(row.width) at \(cap)")
+                    let limit: CGFloat
+                    switch row.word {
+                    case "Connect", "Calendar": limit = TodayNarrowTypeCap.connectLabelWidth
+                    case "Review": limit = TodayNarrowTypeCap.textWidth - 16 - 20
+                    case "Add": limit = TodayNarrowTypeCap.textWidth - 32 - 16
+                    default: limit = TodayNarrowTypeCap.textWidth
+                    }
+                    print("\(row.word) limit \(limit)")
+                    #expect(row.width <= limit, "\(row.word) width \(row.width) limit \(limit) at \(cap)")
                 }
             }
         }

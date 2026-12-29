@@ -144,9 +144,11 @@ struct TodayCalendarTimelinePane: View {
                     TodayCopy.text(button).font(.body.weight(.semibold)).foregroundStyle(.white)
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, posture.isNarrowTwoPane ? 4 : 12)
+                        .frame(maxWidth: posture.isNarrowTwoPane ? .infinity : nil, minHeight: 44)
                 }
                     .accessibilityLabel(button)
-                    .frame(minWidth: 44, minHeight: 44).padding(.horizontal, 12)
+                    .frame(minWidth: 44, minHeight: 44)
                     .background(CalendarInk.accent, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     .accessibilityIdentifier(id).todayMeasured(id)
             }
