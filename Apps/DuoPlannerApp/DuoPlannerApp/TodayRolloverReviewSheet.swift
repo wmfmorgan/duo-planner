@@ -281,33 +281,27 @@ struct TodayRolloverReviewSheet: View {
                 "Keeping for Today",
                 count: keeping,
                 dot: TodayInk.accent,
-                labelID: "today-rollover-summary-keeping-label",
-                countID: "today-rollover-summary-keeping-count"
+                key: "keeping"
             )
             TodayInk.hairline.frame(height: 1)
             summaryRow(
                 "Moving to Tomorrow",
                 count: moving,
                 dot: TodayInk.primary,
-                labelID: "today-rollover-summary-moving-label",
-                countID: "today-rollover-summary-moving-count"
+                key: "moving"
             )
             TodayInk.hairline.frame(height: 1)
             summaryRow(
                 "Marking Cancelled",
                 count: cancelling,
                 dot: TodayInk.tertiary,
-                labelID: "today-rollover-summary-cancelled-label",
-                countID: "today-rollover-summary-cancelled-count"
+                key: "cancelled"
             )
         }
         .padding(16)
         .todayCard()
-        .background {
-            Color.clear
-                .accessibilityElement()
-                .accessibilityIdentifier("today-rollover-summary-card")
-        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("today-rollover-summary-card")
         .todayMeasured("today-rollover-summary-card")
     }
 
@@ -315,14 +309,15 @@ struct TodayRolloverReviewSheet: View {
         _ title: String,
         count: Int,
         dot: Color,
-        labelID: String,
-        countID: String
+        key: String
     ) -> some View {
         let stacked = dynamicTypeSize.isAccessibilitySize
         let layout = stacked
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
             : AnyLayout(HStackLayout(alignment: .center, spacing: 8))
-        let dotID = labelID.replacingOccurrences(of: "-label", with: "-dot")
+        let labelID = "today-rollover-summary-\(key)-label"
+        let countID = "today-rollover-summary-\(key)-count"
+        let dotID = "today-rollover-summary-\(key)-dot"
         return layout {
             HStack(alignment: stacked ? .firstTextBaseline : .center, spacing: 8) {
                 Circle()
