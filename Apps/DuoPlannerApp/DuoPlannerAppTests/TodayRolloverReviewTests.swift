@@ -129,6 +129,20 @@ struct TodayRolloverReviewTests {
         #expect(keep.width >= 72)
     }
 
+    @Test func headerClockGlyphIsMeasuredAboveSubtitleAtAccessibilitySize() async throws {
+        let fixture = try await makeReviewFixture(
+            size: CGSize(width: 390, height: 844),
+            posture: .folded,
+            dynamicTypeSize: .accessibility3
+        )
+        defer { fixture.host.close() }
+        #expect(await fixture.waitUntilIdentifier("today-rollover-header-glyph"))
+        #expect(await fixture.waitUntilIdentifier("today-rollover-header-subtitle"))
+        let glyph = try #require(fixture.measuredFrame("today-rollover-header-glyph"))
+        let subtitle = try #require(fixture.measuredFrame("today-rollover-header-subtitle"))
+        #expect(glyph.maxY <= subtitle.minY + 1)
+    }
+
     @Test func keepAllTodaySitsBelowHeaderSubtitle() async throws {
         let fixture = try await makeReviewFixture(size: CGSize(width: 390, height: 844), posture: .folded)
         defer { fixture.host.close() }
@@ -241,7 +255,8 @@ private func makeReviewFixture(
     size: CGSize,
     posture: DisplayPosture,
     pending: Int = 2,
-    trio: Bool = false
+    trio: Bool = false,
+    dynamicTypeSize: DynamicTypeSize = .large
 ) async throws -> ReviewFixture {
     let day = try #require(PeriodKey(rawValue: "2026-04-15"))
     let schema = Schema(versionedSchema: DuoPlannerSchemaV3.self)
@@ -285,7 +300,7 @@ private func makeReviewFixture(
         TodayRolloverReviewSheet(period: day, session: session, router: router)
             .onPreferenceChange(TodayFramePreferenceKey.self) { frames.values = $0 }
             .environment(\.displayPosture, posture)
-            .environment(\.dynamicTypeSize, DynamicTypeSize.large)
+            .environment(\.dynamicTypeSize, dynamicTypeSize)
     }
     return ReviewFixture(
         host: host, container: container, session: session, router: router, repo: repo,

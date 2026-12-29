@@ -88,8 +88,9 @@ struct TodayRolloverReviewSheet: View {
         .todayMeasured("today-rollover-sheet")
     }
 
-    private func headerCard(pending: [Goal]) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+    @ViewBuilder
+    private func headerHead(pending: [Goal]) -> some View {
+        let copy = VStack(alignment: .leading, spacing: 4) {
             Text(TodayRolloverCopy.unfinishedTitle(pending.count))
                 .font(.body.weight(.semibold))
                 .foregroundStyle(TodayInk.primary)
@@ -97,6 +98,27 @@ struct TodayRolloverReviewSheet: View {
                 .font(.footnote)
                 .foregroundStyle(TodayInk.secondary)
                 .todayMeasured("today-rollover-header-subtitle")
+        }
+        let glyph = Image(systemName: "clock.arrow.circlepath")
+            .foregroundStyle(TodayInk.secondary)
+            .accessibilityHidden(true)
+            .todayMeasured("today-rollover-header-glyph")
+        if dynamicTypeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 4) {
+                glyph
+                copy
+            }
+        } else {
+            HStack(alignment: .top, spacing: 8) {
+                glyph
+                copy
+            }
+        }
+    }
+
+    private func headerCard(pending: [Goal]) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            headerHead(pending: pending)
             Button("Keep All Today") {
                 let allKeep = Dictionary(uniqueKeysWithValues: pending.map { ($0.id, RolloverChoice.keepToday) })
                 apply(allKeep)
@@ -129,7 +151,12 @@ struct TodayRolloverReviewSheet: View {
             }
             choices(goal, pending: pending, resolved: resolved)
             if let parent {
-                Text(subGoalNoteText(goal: goal, parent: parent, resolved: resolved))
+                let note = switch (ownChoices[goal.id] != nil, resolved[parent.id] == .cancel) {
+                case (true, _): "Your choice"
+                case (false, true): "Not cancelled with its parent"
+                case (false, false): "Following parent goal"
+                }
+                Text(note)
                     .font(.caption)
                     .foregroundStyle(TodayInk.secondary)
             }
@@ -147,15 +174,10 @@ struct TodayRolloverReviewSheet: View {
         }
     }
 
-    @ViewBuilder
     private func meta(_ goal: Goal) -> some View {
-        if dynamicTypeSize.isAccessibilitySize {
+        ViewThatFits(in: .horizontal) {
+            metaLayout(goal, stacked: false)
             metaLayout(goal, stacked: true)
-        } else {
-            ViewThatFits(in: .horizontal) {
-                metaLayout(goal, stacked: false)
-                metaLayout(goal, stacked: true)
-            }
         }
     }
 
@@ -225,10 +247,7 @@ struct TodayRolloverReviewSheet: View {
                             .foregroundStyle(TodayInk.secondary)
                     }
                 }
-                Spacer()
-                Image(systemName: "chevron.right")
-                    .foregroundStyle(TodayInk.tertiary)
-                    .accessibilityHidden(true)
+                Spacer(minLength: 0)
             }
             .frame(minHeight: 44)
             .padding(16)
@@ -335,15 +354,4 @@ struct TodayRolloverReviewSheet: View {
         }
     }
 
-    private func subGoalNoteText(
-        goal: Goal,
-        parent: Goal,
-        resolved: [UUID: RolloverChoice]
-    ) -> String {
-        switch (ownChoices[goal.id] != nil, resolved[parent.id] == .cancel) {
-        case (true, _): "Your choice"
-        case (false, true): "Not cancelled with its parent"
-        case (false, false): "Following parent goal"
-        }
-    }
 }

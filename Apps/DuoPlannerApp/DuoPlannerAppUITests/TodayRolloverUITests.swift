@@ -14,7 +14,7 @@ final class TodayRolloverUITests: XCTestCase {
     }
 
     func testTwoPaneRolloverVoiceOverIsStaticSummary() {
-        launchRollover(accessibilitySize: false)
+        launchRollover()
         unfoldForTwoPanes()
 
         let count = app.staticTexts["today-rollover-count"]
@@ -39,7 +39,7 @@ final class TodayRolloverUITests: XCTestCase {
     }
 
     func testAccessibilitySideBySideHasOneCountInRightPane() {
-        launchRollover(accessibilitySize: true)
+        launchRollover(contentSizeCategory: "UICTContentSizeCategoryAccessibilityXL")
         unfoldForTwoPanes()
 
         let matches = app.staticTexts.matching(identifier: "today-rollover-count")
@@ -92,6 +92,16 @@ final class TodayRolloverUITests: XCTestCase {
         XCTAssertTrue(app.buttons["today-rollover-manual-check"].exists)
         XCTAssertFalse(app.buttons["Cancel"].exists)
         XCTAssertTrue(app.buttons["Done"].exists)
+    }
+
+    func testSheetHeaderVoiceOverReadsTitleWithoutClockSymbolName() {
+        launchRollover(presentReview: true)
+        let title = app.staticTexts["2 Unfinished Day Goals"]
+        XCTAssertTrue(title.waitForExistence(timeout: 5))
+        XCTAssertEqual(
+            app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "clock.arrow.circlepath")).count,
+            0
+        )
     }
 
     func testChoiceVoiceOverReadsSelectedTrait() {
@@ -175,20 +185,7 @@ final class TodayRolloverUITests: XCTestCase {
         add(attachment)
     }
 
-    private func launchRollover(accessibilitySize: Bool) {
-        launchRollover(
-            accessibilitySize: accessibilitySize,
-            seed: true,
-            trio: false,
-            presentReview: false,
-            contentSizeCategory: accessibilitySize
-                ? "UICTContentSizeCategoryAccessibilityExtraLarge"
-                : nil
-        )
-    }
-
     private func launchRollover(
-        accessibilitySize: Bool = false,
         seed: Bool = true,
         trio: Bool = false,
         presentReview: Bool = false,
