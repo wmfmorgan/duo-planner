@@ -155,6 +155,24 @@ import Testing
     #expect(storedChild?.rolloverReviewDay == nil)
 }
 
+@Test func applyReviewDoesNotPersistChildMissingFromChoices() async throws {
+    let today = try day("2026-04-04")
+    let parent = pending("Parent", today: today)
+    let child = pending("Child", today: today, parent: parent.id)
+    let store = ReviewMemoryStore(goals: [parent, child])
+    let service = DefaultRolloverService(store: store)
+    try await service.applyReview([parent.id: .tomorrow], today: today)
+    let storedParent = try await store.goal(id: parent.id)
+    let storedChild = try await store.goal(id: child.id)
+    let movedIDs = await store.lastMoveIDs
+    #expect(storedParent?.periodKey.rawValue == "2026-04-05")
+    #expect(movedIDs.contains(parent.id))
+    #expect(!movedIDs.contains(child.id))
+    #expect(storedChild?.periodKey == today)
+    #expect(storedChild?.parentID == parent.id)
+    #expect(storedChild?.rolloverReviewDay == today)
+}
+
 @Test func applyReviewLeavesUnlistedDescendantsOnTodayAndLinked() async throws {
     let today = try day("2026-04-04")
     let parent = pending("Parent", today: today)
