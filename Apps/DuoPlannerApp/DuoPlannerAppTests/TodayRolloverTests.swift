@@ -31,6 +31,23 @@ struct TodayRolloverTests {
         #expect(TodayRolloverInk.secondary == Color(red: 0x57 / 255, green: 0x53 / 255, blue: 0x4E / 255))
     }
 
+    @Test func bannerGlyphSitsLeadingOfBannerText() async throws {
+        let fixture = try await makeRolloverFixture(
+            size: CGSize(width: 951, height: 669),
+            posture: unfoldedLayout(size: CGSize(width: 951, height: 669), division: nil)
+        )
+        defer { fixture.host.close() }
+        #expect(await fixture.waitUntilIdentifier("today-rollover-banner-glyph"))
+        #expect(await fixture.waitUntilIdentifier("today-rollover-banner-text"))
+        let glyph = try #require(fixture.measuredFrame("today-rollover-banner-glyph"))
+        let text = try #require(fixture.measuredFrame("today-rollover-banner-text"))
+        let banner = try #require(fixture.measuredFrame("today-rollover-banner"))
+        #expect(glyph.maxX <= text.minX)
+        #expect(glyph.minX >= banner.minX)
+        #expect(glyph.width > 0 && glyph.height > 0)
+        #expect(text.minX > glyph.minX)
+    }
+
     @Test func twoPaneBannerSitsAboveQuickAddWithLockedSpacing() async throws {
         let fixture = try await makeRolloverFixture(
             size: CGSize(width: 951, height: 669),

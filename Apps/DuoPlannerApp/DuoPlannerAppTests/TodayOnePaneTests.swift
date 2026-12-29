@@ -170,6 +170,18 @@ struct TodayOnePaneTests {
         #expect(standardTitle.minY < 80)
     }
 
+    @Test func onePaneScheduleHidesVerticalScrollIndicator() async throws {
+        let standard = try await makeOnePaneFixture(initialSegment: .schedule)
+        defer { standard.host.close() }
+        #expect(await standard.waitUntilIdentifier("today-calendar-timeline"))
+        #expect(verticalScrollIndicatorsHidden(in: standard.host.window))
+
+        let accessibility = try await makeOnePaneFixture(initialSegment: .schedule, typeSize: .accessibility3)
+        defer { accessibility.host.close() }
+        #expect(await accessibility.waitUntilIdentifier("today-calendar-timeline"))
+        #expect(verticalScrollIndicatorsHidden(in: accessibility.host.window))
+    }
+
     @Test func foldedGoalsAndTasksHidesVerticalScrollIndicator() async throws {
         let standard = try await makeOnePaneFixture()
         defer { standard.host.close() }

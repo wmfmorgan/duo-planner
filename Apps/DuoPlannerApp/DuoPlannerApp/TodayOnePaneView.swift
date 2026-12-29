@@ -40,7 +40,7 @@ struct TodayOnePaneView<Goals: View, Schedule: View>: View {
                 segmentContent
             }
         }
-        .scrollIndicators(router.todaySegment == .goalsAndTasks ? .hidden : .automatic)
+        .scrollIndicators(.hidden)
         .environment(\.todayEmbedsInParentScroll, true)
     }
 

@@ -29,6 +29,8 @@ final class TodayRolloverUITests: XCTestCase {
         XCTAssertFalse(app.buttons["today-rollover-banner"].exists)
         XCTAssertFalse(app.buttons["Review"].exists)
         XCTAssertGreaterThan(banner.frame.width, 0)
+        XCTAssertFalse(app.images["today-rollover-banner-glyph"].exists)
+        XCTAssertFalse(app.descendants(matching: .any)["today-rollover-banner-glyph"].exists)
     }
 
     func testAccessibilitySideBySideHasOneCountInRightPane() {
