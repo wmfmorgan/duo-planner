@@ -10,6 +10,7 @@ struct TodayCalendarTimelinePane: View {
     @Environment(\.todayEmbedsInParentScroll) private var embedsInParentScroll
     @Environment(\.displayPosture) private var posture
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.todayNarrowTwoPane) private var narrowTwoPane
 
     var body: some View {
         Group {
@@ -118,13 +119,21 @@ struct TodayCalendarTimelinePane: View {
         return HStack(alignment: .top, spacing: 6) {
             event.bar.frame(width: 4)
             VStack(alignment: .leading, spacing: 2) {
-                Text(event.title).font(.caption.weight(.medium)).foregroundStyle(CalendarInk.primary).lineLimit(2)
                 Text(Self.timeText(event, calendar: calendar)).font(.caption2).monospacedDigit().foregroundStyle(CalendarInk.secondary)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .todayMeasured("today-event-time-\(event.id)")
+                Text(event.title).font(.caption.weight(.medium)).foregroundStyle(CalendarInk.primary)
+                    .lineLimit(2)
+                    .truncationMode(.tail)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .todayMeasured("today-event-title-\(event.id)")
             }
             Spacer(minLength: 0)
         }
         .padding(6)
-        .frame(width: max(columnWidth - 4, 0), height: max(CGFloat(item.height) - 2, 18), alignment: .topLeading)
+        .frame(width: max(columnWidth - 4, 0), alignment: .topLeading)
+        .frame(minHeight: max(CGFloat(item.height) - 2, 18), alignment: .topLeading)
         .background(event.fill, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).stroke(CalendarInk.hairline, lineWidth: 1))
         .offset(x: CGFloat(item.column) * columnWidth, y: CGFloat(item.y))
@@ -144,8 +153,8 @@ struct TodayCalendarTimelinePane: View {
                     TodayCopy.text(button).font(.body.weight(.semibold)).foregroundStyle(.white)
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
-                        .padding(.horizontal, posture.isNarrowTwoPane ? 4 : 12)
-                        .frame(maxWidth: posture.isNarrowTwoPane ? .infinity : nil, minHeight: 44)
+                        .padding(.horizontal, narrowTwoPane ? 4 : 12)
+                        .frame(maxWidth: narrowTwoPane ? .infinity : nil, minHeight: 44)
                 }
                     .frame(minWidth: 44, minHeight: 44)
                     .background(CalendarInk.accent, in: RoundedRectangle(cornerRadius: 12, style: .continuous))

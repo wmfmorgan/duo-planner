@@ -23,6 +23,17 @@ extension EnvironmentValues {
     }
 }
 
+private struct TodayNarrowTwoPaneKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    var todayNarrowTwoPane: Bool {
+        get { self[TodayNarrowTwoPaneKey.self] }
+        set { self[TodayNarrowTwoPaneKey.self] = newValue }
+    }
+}
+
 struct TodaySpreadView<Left: View, Right: View>: View {
     var period: PeriodKey
     @Bindable var router: PlannerRouter
@@ -32,6 +43,8 @@ struct TodaySpreadView<Left: View, Right: View>: View {
     @ViewBuilder var right: () -> Right
     @Environment(\.displayPosture) private var posture
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    private var narrowTwoPane: Bool { posture.isNarrowTwoPane }
 
     var body: some View {
         Group {
@@ -47,7 +60,7 @@ struct TodaySpreadView<Left: View, Right: View>: View {
                 } right: {
                     accessibilityRightPane
                 }
-            } else if posture.isNarrowTwoPane {
+            } else if narrowTwoPane {
                 TwoPageSpreadShell {
                     regularNarrowFirstPane
                 } right: {
@@ -68,7 +81,8 @@ struct TodaySpreadView<Left: View, Right: View>: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(TabPlaceholderView.canvas.ignoresSafeArea())
         .environment(\.todayRequestedTypeSize, dynamicTypeSize)
-        .dynamicTypeSize(...(posture.isNarrowTwoPane ? TodayTypeCap.narrowCap : .accessibility5))
+        .environment(\.todayNarrowTwoPane, narrowTwoPane)
+        .dynamicTypeSize(...(narrowTwoPane ? TodayTypeCap.narrowCap : .accessibility5))
     }
 
     private var pendingReviewCount: Int { session?.pendingReviewCount ?? 0 }
@@ -96,10 +110,10 @@ struct TodaySpreadView<Left: View, Right: View>: View {
     }
 
     @ViewBuilder private var accessibilityRightPane: some View {
-        if stacked || !showsRolloverChrome || posture.isNarrowTwoPane {
+        if stacked || !showsRolloverChrome || narrowTwoPane {
             right()
                 .modifier(TodayPaneMargins(pane: .second))
-                .narrowTrailingSystemPadding(posture.isNarrowTwoPane)
+                .narrowTrailingSystemPadding(narrowTwoPane)
         } else {
             ScrollView {
                 VStack(alignment: .trailing, spacing: 12) {
@@ -187,6 +201,7 @@ struct TodayHeaderView: View {
     var rolloverBelowDate: Bool = false
     var showsRollover: Bool = true
     @Environment(\.displayPosture) private var posture
+    @Environment(\.todayNarrowTwoPane) private var narrowTwoPane
     @Environment(\.layoutDirection) private var layoutDirection
 
     var body: some View {
@@ -254,7 +269,7 @@ struct TodayHeaderView: View {
             titles
         }
         return Group {
-            if posture.isNarrowTwoPane {
+            if narrowTwoPane {
                 ViewThatFits(in: .horizontal) {
                     inline
                     stacked
@@ -268,7 +283,7 @@ struct TodayHeaderView: View {
     private var headerGlyph: some View {
         Image(systemName: "calendar.day.timeline.left")
             .foregroundStyle(Self.accent)
-            .frame(minWidth: posture.isNarrowTwoPane ? 44 : nil, minHeight: posture.isNarrowTwoPane ? 44 : nil, alignment: .leading)
+            .frame(minWidth: narrowTwoPane ? 44 : nil, minHeight: narrowTwoPane ? 44 : nil, alignment: .leading)
             .accessibilityHidden(true)
     }
 
@@ -320,12 +335,14 @@ enum TodayCopy {
         Text(string)
     }
 
-    static func joined(_ string: String) -> String {
-        unbroken(string)
-    }
-
     private static func unbroken(_ string: String) -> String {
-        string.split(separator: " ", omittingEmptySubsequences: false).map { word in
+        var words = string.split(separator: " ", omittingEmptySubsequences: false).map(String.init)
+        if words.count >= 2, let last = words.last, last.first == "(", last.last == ")" {
+            let count = words.removeLast()
+            let stem = words.removeLast()
+            words.append(stem + "\u{00A0}" + count)
+        }
+        return words.map { word in
             word.map(String.init).joined(separator: "\u{2060}")
         }.joined(separator: " ")
     }
