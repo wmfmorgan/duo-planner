@@ -29,6 +29,14 @@ final class TodayRolloverUITests: XCTestCase {
         XCTAssertFalse(app.buttons["today-rollover-banner"].exists)
         XCTAssertFalse(app.buttons["Review"].exists)
         XCTAssertGreaterThan(banner.frame.width, 0)
+        XCTAssertEqual(banner.elementType, .staticText, banner.debugDescription)
+        XCTAssertEqual(banner.label, "2 unfinished goals rolled over", banner.debugDescription)
+        // Guards raw SF Symbol name leaking into the accessibility tree; exact banner label above is the contract.
+        XCTAssertEqual(
+            app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "clock.arrow.circlepath")).count,
+            0,
+            app.debugDescription
+        )
     }
 
     func testAccessibilitySideBySideHasOneCountInRightPane() {

@@ -50,6 +50,7 @@ struct TodayCalendarTimelinePane: View {
             } else {
                 ScrollViewReader { proxy in
                     ScrollView { content }
+                        .scrollIndicators(.hidden)
                         .task(id: session.events.map(\.id)) { await scrollToNow(proxy, range) }
                 }
             }

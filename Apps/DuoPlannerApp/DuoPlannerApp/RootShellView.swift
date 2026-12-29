@@ -41,7 +41,7 @@ struct RootShellView: View {
         self.clock = clock ?? { now ?? Date() }
         self.timeZone = timeZone
         self.calendarProvider = calendarProvider
-        let resolvedNow = (clock ?? { now ?? Date() })()
+        let resolvedNow = self.clock()
         _postureOverride = State(initialValue: postureOverride)
         _currentNow = State(initialValue: resolvedNow)
         _todayPeriod = State(initialValue: PeriodKey.day(containing: resolvedNow, timeZone: timeZone))
@@ -58,7 +58,7 @@ struct RootShellView: View {
         self.clock = clock ?? { now ?? Date() }
         self.timeZone = timeZone
         self.calendarProvider = calendarProvider
-        let resolvedNow = (clock ?? { now ?? Date() })()
+        let resolvedNow = self.clock()
         _currentNow = State(initialValue: resolvedNow)
         _todayPeriod = State(initialValue: PeriodKey.day(containing: resolvedNow, timeZone: timeZone))
     }
