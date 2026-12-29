@@ -58,6 +58,7 @@ public final class SpreadSession {
             do { _ = try await rollover.runRollover(today: period) } catch {}
             lastRolloverCheckAt = Date()
         }
+        guard loadGeneration == generation, !Task.isCancelled else { return }
         do {
             let loadedCatalog = try await repository.allGoals()
             let loadedGoals = loadedCatalog.filter { $0.periodKey == period }.sorted(by: GoalCascade.ordered)

@@ -308,7 +308,7 @@ private func collectAccessibilityNodes(
     guard let node = object as? NSObject else { return }
     let id = ObjectIdentifier(node)
     guard seen.insert(id).inserted else { return }
-    let identifier = (node as? UIAccessibilityIdentification)?.accessibilityIdentifier
+    let identifier = accessibilityIdentifier(of: node)
     if identifier != nil || node.isAccessibilityElement {
         nodes.append(
             HostedAccessibilityNode(
@@ -329,6 +329,25 @@ private func collectAccessibilityNodes(
             collectAccessibilityNodes(from: element, window: window, seen: &seen, into: &nodes)
         }
     }
+    let count = node.accessibilityElementCount()
+    if count != NSNotFound, count > 0 {
+        for index in 0..<count {
+            if let element = node.accessibilityElement(at: index) {
+                collectAccessibilityNodes(from: element, window: window, seen: &seen, into: &nodes)
+            }
+        }
+    }
+}
+
+@MainActor
+private func accessibilityIdentifier(of node: NSObject) -> String? {
+    if let identified = node as? UIAccessibilityIdentification,
+       let identifier = identified.accessibilityIdentifier {
+        return identifier
+    }
+    let selector = NSSelectorFromString("accessibilityIdentifier")
+    guard node.responds(to: selector) else { return nil }
+    return node.value(forKey: "accessibilityIdentifier") as? String
 }
 
 @MainActor
