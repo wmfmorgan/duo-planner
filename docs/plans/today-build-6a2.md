@@ -1,6 +1,8 @@
 # Today Build 6a2 plan. Rollover Review sheet UI
 
-Plan only. This PR adds this file and writes no Swift.
+Approved. This PR builds 6a2a. 6a2b comes later as its own PR.
+
+**Interim: side-by-side layouts show the one-column sheet until 6a2b; D7 is not signed off until 6a2b merges.**
 
 Base is `main` at `3a771507d725719e68982d9a8bca154f3ec16f44` (Today Build 6a1, GitHub PR #31). That commit already includes `SpreadSession.applyReview`, `RolloverReviewResolver`, `RolloverService.applyReview`, and UX Rev 2.4.
 
@@ -309,19 +311,26 @@ Existing `testTwoPaneRolloverVoiceOverIsStaticSummary` and `testAccessibilitySid
 
 This plan run writes no Swift, so it does not run the Mac app tests.
 
-## Open questions
+## Rulings (approved 2026-12-29)
 
-Do not guess these in the build unless the operator answers.
+These close the open questions. They are locked for 6a2a and 6a2b.
 
-1. Last-checked subtitle when `lastRolloverCheckedAt` is still nil, before the first successful run. Hide the subtitle, or show a placeholder?
-2. Exact format of `<time>` in `Last checked: Today at <time>`. Locale short time is the likely default.
-3. SF Symbol names for the manual-check leading sync symbol and the cancelled-note leaf. Rev 2.4 names the roles, not the symbols.
-4. `.presentationDetents([.large])` is locked for D14. D7 and D15 do not name detents.
-5. D15 asks for a native sheet in the lower pane with Today dimmed above. A standard `.sheet` covers the window. Confirm whether 6a2b uses a single-layer custom presentation in the lower pane, or a native sheet that the system is expected to move.
-6. Goal-card chrome beyond title, choices, indent, context line, and caption. Domain pill, ancestor path, and progress are locked on Today rows. Rev 2.4 does not say whether D7 cards repeat them.
-7. Two-column D7: Rev 2.4 names left and right contents, and names section labels in the D14 order. Confirm the section labels also appear on the two-column sheet.
-8. Apply or manual-check failure: SAD says show the error. Confirm the sheet uses `session.lastErrorMessage` in place, with no second alert.
-9. #32 and 6a2 both edit `TodayRolloverViews.swift`, `RootShellView.swift`, `TodaySpreadView.swift`, `TodayOnePaneView.swift`, `TodayRolloverTests.swift`, and `TodayRolloverUITests.swift`. Confirm merge order. This plan assumes 6a2 rebases if #32 lands first, and does not add the glyph.
+1. If `lastRolloverCheckedAt` is nil, hide the last-checked subtitle.
+2. `<time>` uses locale short time.
+3. Manual-check glyph is `arrow.triangle.2.circlepath` in `#1D4ED8`. Cancelled-note glyph is `leaf` in `#15803D`. Both are `.body` size and `accessibilityHidden(true)`.
+4. `.presentationDetents([.large])` on every sheet.
+5. D15 uses a native `.sheet`, never a custom lower-pane presentation. The system places sheets around the fold. 6a2a therefore uses that same native one-column sheet on the horizontal fold. 6a2b does not add a custom lower-pane overlay.
+6. Goal cards are identical on D14, D15, and D7. No progress bar.
+   - Meta line: `From <Day, Mon d>` · status symbol and status name in `.caption` `ink.secondary`, with the domain pill trailing.
+   - Title: `.body.weight(.semibold)`.
+   - Context line: top-level goals show the ancestor path with the leading hierarchy glyph. Sub-goals show `arrow.turn.down.right` + `Sub-goal of <parent>`.
+   - Then the three-choice row, and the caption `Following parent goal` when it applies.
+   - Listed sub-goals indent 16pt.
+7. Section labels appear on D7 too. That belongs to 6a2b.
+8. Errors show inline from `session.lastErrorMessage`, with no second alert.
+9. #32 merges first. If it lands during 6a2a, rebase. Do not add the glyph or touch `TodayCalendarTimelinePane.swift`.
+
+6a2a ships the one-column sheet in every posture, including side-by-side. That is interim. D7 two-column layout is 6a2b.
 
 Retired by Rev 2.4, not open: Pending Bill split-day gate; missing sheet title, Cancel / Done / Keep All Today / Apply placement; summary labels; cancelled-note copy; Review button title; quiet-pill VoiceOver at N = 0; D14 and D15 layouts.
 
