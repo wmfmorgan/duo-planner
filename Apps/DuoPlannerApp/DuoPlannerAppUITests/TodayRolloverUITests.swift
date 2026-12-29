@@ -156,11 +156,54 @@ final class TodayRolloverUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["ROLLOVER SUMMARY"].exists)
     }
 
-    private func launchRollover(accessibilitySize: Bool, seed: Bool = true, trio: Bool = false) {
+    func testMugatuScreenshotD14N3() {
+        launchRollover(accessibilitySize: false, trio: true)
+        let count = app.buttons["today-rollover-count"]
+        XCTAssertTrue(count.waitForExistence(timeout: 10))
+        XCTAssertEqual(count.label, "Rollover (3)")
+        count.tap()
+        XCTAssertTrue(app.navigationBars["Rollover Review"].waitForExistence(timeout: 5))
+        attachScreenshot(named: "D14-N3")
+    }
+
+    func testMugatuScreenshotD14Empty() {
+        launchRollover(accessibilitySize: false, seed: false)
+        let pill = app.buttons["today-rollover-count"]
+        XCTAssertTrue(pill.waitForExistence(timeout: 10))
+        pill.tap()
+        XCTAssertTrue(app.staticTexts["Nothing to review"].waitForExistence(timeout: 5))
+        attachScreenshot(named: "D14-empty")
+    }
+
+    func testMugatuScreenshotD14AX() {
+        launchRollover(
+            accessibilitySize: false,
+            contentSizeCategory: "UICTContentSizeCategoryAccessibilityXL"
+        )
+        app.buttons["today-rollover-count"].tap()
+        XCTAssertTrue(app.navigationBars["Rollover Review"].waitForExistence(timeout: 5))
+        attachScreenshot(named: "D14-AX")
+    }
+
+    private func attachScreenshot(named name: String) {
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    private func launchRollover(
+        accessibilitySize: Bool,
+        seed: Bool = true,
+        trio: Bool = false,
+        contentSizeCategory: String? = nil
+    ) {
         var arguments = ["-uiTesting", "-postureControls"]
         if seed { arguments.append("-seedRolloverReview") }
         if trio { arguments += ["-seedRolloverReview", "-seedRolloverReviewTrio"] }
-        if accessibilitySize {
+        if let contentSizeCategory {
+            arguments += ["-UIPreferredContentSizeCategoryName", contentSizeCategory]
+        } else if accessibilitySize {
             arguments += [
                 "-UIPreferredContentSizeCategoryName",
                 "UICTContentSizeCategoryAccessibilityExtraLarge",
