@@ -120,7 +120,9 @@ private actor MemoryRolloverStore: RolloverStore {
 private struct FailingRolloverService: RolloverService {
     func runRollover(today: PeriodKey) async throws -> [Goal] { throw GoalCascadeError.parentNotFound }
     func apply(_ choice: RolloverChoice, to goalID: UUID, today: PeriodKey) async throws {}
-    func applyReview(_ choices: [UUID: RolloverChoice], today: PeriodKey) async throws {}
+    func applyReview(_ choices: [UUID: RolloverChoice], today: PeriodKey) async throws {
+        throw GoalCascadeError.parentNotFound
+    }
 }
 
 private actor CountingRolloverService: RolloverService {
