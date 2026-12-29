@@ -86,12 +86,13 @@ final class TodayRolloverUITests: XCTestCase {
         XCTExpectFailure(
             "Narrow-pane Accessibility XL: whole-word 'Rollover' is wider than the right pane; fixed by the narrow-pane AX layout follow-up",
             options: strictOptions
-        )
-        XCTAssertGreaterThanOrEqual(
-            count.frame.minX,
-            first.frame.maxX - 1,
-            "Rollover count must sit in the right pane, not the left pane"
-        )
+        ) {
+            XCTAssertGreaterThanOrEqual(
+                count.frame.minX,
+                first.frame.maxX - 1,
+                "Rollover count must sit in the right pane, not the left pane"
+            )
+        }
         XCTAssertTrue(app.buttons["today-rollover-count"].exists)
 
         let posture = app.buttons["Posture"]
