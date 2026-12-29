@@ -160,28 +160,29 @@ struct TodayRolloverReviewSheet: View {
         }
     }
 
-    @ViewBuilder
     private func metaLayout(_ goal: Goal, stacked: Bool) -> some View {
-        if stacked {
-            VStack(alignment: .leading, spacing: 4) {
-                if let from = goal.rolledOverFromPeriodKey, let fromCopy = TodayRolloverCopy.fromDay(from) {
-                    Text(fromCopy).fixedSize(horizontal: false, vertical: true)
+        Group {
+            if stacked {
+                VStack(alignment: .leading, spacing: 4) {
+                    if let from = goal.rolledOverFromPeriodKey, let fromCopy = TodayRolloverCopy.fromDay(from) {
+                        Text(fromCopy).fixedSize(horizontal: false, vertical: true)
+                    }
+                    HStack(spacing: 6) {
+                        Image(systemName: TodayInk.symbol(goal.status))
+                        Text(TodayInk.statusName(goal.status))
+                    }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
                 HStack(spacing: 6) {
+                    if let from = goal.rolledOverFromPeriodKey, let fromCopy = TodayRolloverCopy.fromDay(from) {
+                        Text(fromCopy)
+                        Text("·")
+                    }
                     Image(systemName: TodayInk.symbol(goal.status))
                     Text(TodayInk.statusName(goal.status))
+                    Spacer(minLength: 8)
                 }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        } else {
-            HStack(spacing: 6) {
-                if let from = goal.rolledOverFromPeriodKey, let fromCopy = TodayRolloverCopy.fromDay(from) {
-                    Text(fromCopy)
-                    Text("·")
-                }
-                Image(systemName: TodayInk.symbol(goal.status))
-                Text(TodayInk.statusName(goal.status))
-                Spacer(minLength: 8)
             }
         }
         .font(.caption)
@@ -274,25 +275,23 @@ struct TodayRolloverReviewSheet: View {
         }
     }
 
-    @ViewBuilder
-    private func choiceButtons(
-        _ goal: Goal,
-        pending: [Goal],
-        resolved: [UUID: RolloverChoice]
-    ) -> some View {
-        ForEach([RolloverChoice.keepToday, .tomorrow, .cancel], id: \.self) { choice in
-            rolloverChoiceButton(goal, choice, pending: pending, resolved: resolved)
-        }
-    }
-
     private func choices(
         _ goal: Goal,
         pending: [Goal],
         resolved: [UUID: RolloverChoice]
     ) -> some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 4) { choiceButtons(goal, pending: pending, resolved: resolved) }
-            VStack(spacing: 8) { choiceButtons(goal, pending: pending, resolved: resolved) }
+        let options = [RolloverChoice.keepToday, .tomorrow, .cancel]
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: 4) {
+                ForEach(options, id: \.self) { choice in
+                    rolloverChoiceButton(goal, choice, pending: pending, resolved: resolved)
+                }
+            }
+            VStack(spacing: 8) {
+                ForEach(options, id: \.self) { choice in
+                    rolloverChoiceButton(goal, choice, pending: pending, resolved: resolved)
+                }
+            }
         }
     }
 
