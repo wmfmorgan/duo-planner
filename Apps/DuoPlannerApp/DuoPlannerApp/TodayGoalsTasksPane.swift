@@ -40,7 +40,9 @@ struct TodayGoalsTasksPane: View {
     }
 
     @ViewBuilder private var paneLead: some View {
-        if showsRolloverBanner { TodayRolloverBanner(count: session.pendingReviewCount) }
+        if showsRolloverBanner {
+            TodayRolloverBanner(count: session.pendingReviewCount)
+        }
         quickAdd
     }
 

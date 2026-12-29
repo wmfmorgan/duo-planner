@@ -83,7 +83,9 @@ struct TodayRolloverReviewTests {
         #expect(TodayRolloverCopy.followAnnouncement(choice: .tomorrow, count: 1) == "1 sub-goal also moves to Tomorrow.")
         #expect(TodayRolloverCopy.followAnnouncement(choice: .tomorrow, count: 2) == "2 sub-goals also move to Tomorrow.")
         #expect(TodayRolloverCopy.followAnnouncement(choice: .keepToday, count: 1) == "1 sub-goal also stays on today.")
-        #expect(TodayRolloverCopy.followAnnouncement(choice: .cancel, count: 1) == "1 sub-goal isn't cancelled and stays on today.")
+        #expect(TodayRolloverCopy.followAnnouncement(choice: .cancel, count: 1) == "1 sub-goal stays on today and isn't cancelled.")
+        #expect(TodayRolloverCopy.followAnnouncement(choice: .cancel, count: 2) == "2 sub-goals stay on today and aren't cancelled.")
+        #expect(TodayRolloverCopy.followAnnouncement(choice: .cancel, count: 0) == nil)
         #expect(TodayRolloverCopy.followAnnouncement(choice: .tomorrow, count: 0) == nil)
     }
 
@@ -109,6 +111,77 @@ struct TodayRolloverReviewTests {
         #expect(fixture.measuredFrame("today-rollover-keep-all") == nil)
         #expect(fixture.measuredFrame("today-rollover-summary") == nil)
         #expect(fixture.measuredFrame("today-rollover-apply") == nil)
+    }
+
+    @Test func emptyStateStillHidesSummary() async throws {
+        let fixture = try await makeReviewFixture(
+            size: CGSize(width: 390, height: 844),
+            posture: .folded,
+            pending: 0
+        )
+        defer { fixture.host.close() }
+        #expect(await fixture.waitUntilIdentifier("today-rollover-sheet"))
+        #expect(fixture.measuredFrame("today-rollover-summary") == nil)
+        #expect(fixture.measuredFrame("today-rollover-summary-card") == nil)
+    }
+
+    @Test func summaryCountsFollowResolvedChoices() async throws {
+        let fixture = try await makeReviewFixture(
+            size: CGSize(width: 390, height: 844),
+            posture: .folded,
+            trio: true
+        )
+        defer { fixture.host.close() }
+        #expect(await fixture.waitUntilIdentifier("today-rollover-summary-card"))
+        let pending = RolloverPlanner.pendingReview(in: fixture.session.catalog, today: fixture.day)
+        let resolved = RolloverReviewResolver.resolvedChoices(pending: pending, ownChoices: [:])
+        #expect(resolved.values.filter { $0 == .keepToday }.count == 3)
+        #expect(TodayRolloverCopy.goalCount(3) == "3 goals")
+        #expect(TodayRolloverCopy.cancelledNote.contains("excluded from active progress rollups"))
+    }
+
+    @Test func summarySectionLabelStacksAtAccessibilitySize() async throws {
+        let fixture = try await makeReviewFixture(
+            size: CGSize(width: 390, height: 844),
+            posture: .folded,
+            dynamicTypeSize: .accessibility3
+        )
+        defer { fixture.host.close() }
+        #expect(await fixture.waitUntilIdentifier("today-rollover-summary"))
+        #expect(await fixture.waitUntilIdentifier("today-rollover-summary-trailing"))
+        let title = try #require(fixture.measuredFrame("today-rollover-summary"))
+        let trailing = try #require(fixture.measuredFrame("today-rollover-summary-trailing"))
+        #expect(trailing.minY >= title.maxY - 1)
+    }
+
+    @Test func sheetDomainPillUsesResolvedDomainTokens() async throws {
+        let fixture = try await makeReviewFixture(
+            size: CGSize(width: 390, height: 844),
+            posture: .folded
+        )
+        defer { fixture.host.close() }
+        let goal = try #require(fixture.session.catalog.first)
+        let identifier = "today-rollover-goal-domain-\(goal.id.uuidString)"
+        #expect(await fixture.waitUntilIdentifier(identifier))
+        #expect(GoalCascade.resolvedDomain(of: goal.id, in: fixture.session.catalog) == .health)
+        let colors = TodayInk.domain(.health)
+        #expect(colors.text == Color(red: 0x15 / 255, green: 0x80 / 255, blue: 0x3D / 255))
+        #expect(colors.fill == Color(red: 0xDC / 255, green: 0xFC / 255, blue: 0xE7 / 255))
+    }
+
+    @Test func sheetDomainPillStacksWithMetaAtAccessibilitySizeAndDoesNotTruncate() async throws {
+        let fixture = try await makeReviewFixture(
+            size: CGSize(width: 390, height: 844),
+            posture: .folded,
+            dynamicTypeSize: .accessibility3
+        )
+        defer { fixture.host.close() }
+        let goal = try #require(fixture.session.catalog.first)
+        let identifier = "today-rollover-goal-domain-\(goal.id.uuidString)"
+        #expect(await fixture.waitUntilIdentifier(identifier))
+        let pill = try #require(fixture.measuredFrame(identifier))
+        #expect(pill.width > 40)
+        #expect(pill.height > 16)
     }
 
     @Test func choiceButtonsMeetFortyFourPointHitArea() async throws {
@@ -269,20 +342,26 @@ private func makeReviewFixture(
     var parentID = UUID()
     var childID = UUID()
     if trio {
-        var parent = Goal(title: "Parent", periodKey: day, status: .doing, sortOrder: 0)
+        var parent = Goal(title: "Parent", periodKey: day, status: .doing, domain: .health, sortOrder: 0)
         parent.rolloverReviewDay = day
         parentID = parent.id
         var child = Goal(title: "Child", periodKey: day, parentID: parent.id, status: .doing, sortOrder: 1)
         child.rolloverReviewDay = day
         childID = child.id
-        var other = Goal(title: "Other", periodKey: day, status: .toDo, sortOrder: 2)
+        var other = Goal(title: "Other", periodKey: day, status: .toDo, domain: .health, sortOrder: 2)
         other.rolloverReviewDay = day
         try await repo.save(parent)
         try await repo.save(child)
         try await repo.save(other)
     } else if pending > 0 {
         for index in 0..<pending {
-            var goal = Goal(title: "Rolled \(index)", periodKey: day, status: .doing, sortOrder: index)
+            var goal = Goal(
+                title: "Rolled \(index)",
+                periodKey: day,
+                status: .doing,
+                domain: .health,
+                sortOrder: index
+            )
             goal.rolloverReviewDay = day
             try await repo.save(goal)
         }

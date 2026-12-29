@@ -87,8 +87,9 @@ struct RootShellView: View {
                 postured(.vision) { TabPlaceholderView(tab: .vision) }
             }
         }
+        .environment(router)
         #if DEBUG
-        .overlay(alignment: .topTrailing) { postureControls }
+        .overlay(alignment: .bottomTrailing) { postureControls }
         #endif
         .task(id: todayPeriod) {
             if taskRepository == nil { taskRepository = SwiftDataTaskRepository(context: modelContext) }
@@ -210,7 +211,11 @@ struct RootShellView: View {
     @ViewBuilder
     private func rightPane(session: SpreadSession?) -> some View {
         if let session, let taskRepository {
-            TodayGoalsTasksPane(period: todayPeriod, session: session, taskRepository: taskRepository)
+            TodayGoalsTasksPane(
+                period: todayPeriod,
+                session: session,
+                taskRepository: taskRepository
+            )
         }
     }
 }

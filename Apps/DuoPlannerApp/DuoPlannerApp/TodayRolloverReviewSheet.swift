@@ -31,11 +31,21 @@ struct TodayRolloverReviewSheet: View {
                             headerCard(pending: pending)
                             sectionLabel(
                                 title: "UNFINISHED PAST-DUE GOALS",
-                                trailing: TodayRolloverCopy.itemCount(pending.count)
+                                trailing: TodayRolloverCopy.itemCount(pending.count),
+                                titleID: "today-rollover-unfinished-label",
+                                trailingID: "today-rollover-unfinished-count"
                             )
                             ForEach(displayOrder(from: pending)) { goal in
                                 goalCard(goal, pending: pending, resolved: resolved)
                             }
+                            sectionLabel(
+                                title: "ROLLOVER SUMMARY",
+                                trailing: "Rollup Impact",
+                                titleID: "today-rollover-summary",
+                                trailingID: "today-rollover-summary-trailing"
+                            )
+                            summaryCard(pending: pending, resolved: resolved)
+                            cancelledNote
                             manualCheckCard
                             Button(TodayRolloverCopy.applyTitle(pending.count)) {
                                 apply(ownChoices)
@@ -53,7 +63,7 @@ struct TodayRolloverReviewSheet: View {
                     if let message = session.lastErrorMessage {
                         Text(message)
                             .font(.caption)
-                            .foregroundStyle(TodayInk.tertiary)
+                            .foregroundStyle(TodayInk.secondary)
                             .padding(.horizontal, 20)
                     }
                 }
@@ -192,6 +202,7 @@ struct TodayRolloverReviewSheet: View {
                         Image(systemName: TodayInk.symbol(goal.status))
                         Text(TodayInk.statusName(goal.status))
                     }
+                    domainPill(goal)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             } else {
@@ -203,6 +214,7 @@ struct TodayRolloverReviewSheet: View {
                     Image(systemName: TodayInk.symbol(goal.status))
                     Text(TodayInk.statusName(goal.status))
                     Spacer(minLength: 8)
+                    domainPill(goal)
                 }
             }
         }
@@ -210,24 +222,141 @@ struct TodayRolloverReviewSheet: View {
         .foregroundStyle(TodayInk.secondary)
     }
 
-    private func sectionLabel(title: String, trailing: String) -> some View {
+    private func sectionLabel(
+        title: String,
+        trailing: String,
+        titleID: String,
+        trailingID: String
+    ) -> some View {
         Group {
             if dynamicTypeSize.isAccessibilitySize {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(title)
+                        .todayMeasured(titleID)
+                        .accessibilityIdentifier(titleID)
                     Text(trailing)
+                        .todayMeasured(trailingID)
+                        .accessibilityIdentifier(trailingID)
                 }
             } else {
                 HStack {
                     Text(title)
+                        .todayMeasured(titleID)
+                        .accessibilityIdentifier(titleID)
                     Spacer()
                     Text(trailing)
+                        .todayMeasured(trailingID)
+                        .accessibilityIdentifier(trailingID)
                 }
             }
         }
         .font(.caption.weight(.semibold))
         .foregroundStyle(TodayInk.secondary)
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder
+    private func domainPill(_ goal: Goal) -> some View {
+        if let domain = GoalCascade.resolvedDomain(of: goal.id, in: session.catalog) {
+            let colors = TodayInk.domain(domain)
+            Text(domain.rawValue.capitalized)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(colors.text)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+                .background(colors.fill, in: Capsule())
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("today-rollover-goal-domain-\(goal.id.uuidString)")
+                .todayMeasured("today-rollover-goal-domain-\(goal.id.uuidString)")
+        }
+    }
+
+    private func summaryCard(pending: [Goal], resolved: [UUID: RolloverChoice]) -> some View {
+        let values = pending.map { resolved[$0.id] ?? .keepToday }
+        let keeping = values.filter { $0 == .keepToday }.count
+        let moving = values.filter { $0 == .tomorrow }.count
+        let cancelling = values.filter { $0 == .cancel }.count
+        return VStack(alignment: .leading, spacing: 0) {
+            summaryRow(
+                "Keeping for Today",
+                count: keeping,
+                dot: TodayInk.accent,
+                key: "keeping"
+            )
+            TodayInk.hairline.frame(height: 1)
+            summaryRow(
+                "Moving to Tomorrow",
+                count: moving,
+                dot: TodayInk.primary,
+                key: "moving"
+            )
+            TodayInk.hairline.frame(height: 1)
+            summaryRow(
+                "Marking Cancelled",
+                count: cancelling,
+                dot: TodayInk.tertiary,
+                key: "cancelled"
+            )
+        }
+        .padding(16)
+        .todayCard()
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("today-rollover-summary-card")
+        .todayMeasured("today-rollover-summary-card")
+    }
+
+    private func summaryRow(
+        _ title: String,
+        count: Int,
+        dot: Color,
+        key: String
+    ) -> some View {
+        let stacked = dynamicTypeSize.isAccessibilitySize
+        let layout = stacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: 8))
+        let labelID = "today-rollover-summary-\(key)-label"
+        let countID = "today-rollover-summary-\(key)-count"
+        let dotID = "today-rollover-summary-\(key)-dot"
+        return layout {
+            HStack(alignment: stacked ? .firstTextBaseline : .center, spacing: 8) {
+                Circle()
+                    .fill(dot)
+                    .frame(width: 8, height: 8)
+                    .alignmentGuide(.firstTextBaseline) { dimensions in
+                        let capHeight = UIFont.preferredFont(forTextStyle: .body).capHeight
+                        return dimensions[VerticalAlignment.center] + capHeight / 2
+                    }
+                    .accessibilityIdentifier(dotID)
+                    .todayMeasured(dotID)
+                Text(title)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: stacked ? .infinity : nil, alignment: .leading)
+                    .accessibilityIdentifier(labelID)
+            }
+            if !stacked {
+                Spacer()
+            }
+            Text(TodayRolloverCopy.goalCount(count))
+                .foregroundStyle(TodayInk.secondary)
+                .padding(.leading, stacked ? 16 : 0)
+                .accessibilityIdentifier(countID)
+        }
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var cancelledNote: some View {
+        HStack(alignment: .top, spacing: 8) {
+            Image(systemName: "leaf")
+                .font(.body)
+                .foregroundStyle(TodayInk.complete)
+                .accessibilityHidden(true)
+            Text(TodayRolloverCopy.cancelledNote)
+                .font(.subheadline)
+                .foregroundStyle(TodayInk.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
     }
 
     private var manualCheckCard: some View {
@@ -289,7 +418,7 @@ struct TodayRolloverReviewSheet: View {
                 && before[sub.id] != after[sub.id]
         }.count
         if let text = TodayRolloverCopy.followAnnouncement(choice: choice, count: count) {
-            UIAccessibility.post(notification: .announcement, argument: text)
+            AccessibilityNotification.Announcement(text).post()
         }
     }
 

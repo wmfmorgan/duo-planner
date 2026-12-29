@@ -54,6 +54,8 @@ struct TodaySpreadView<Left: View, Right: View>: View {
 
     private var pendingReviewCount: Int { session?.pendingReviewCount ?? 0 }
 
+    private var showsRolloverChrome: Bool { session != nil }
+
     private var stacked: Bool {
         if case .unfolded(let layout) = posture { return layout.axis == .stacked }
         return false
@@ -64,7 +66,8 @@ struct TodaySpreadView<Left: View, Right: View>: View {
             period: period,
             twoPanes: true,
             pendingReviewCount: pendingReviewCount,
-            spansBothPanes: !stacked
+            spansBothPanes: !stacked,
+            showsRollover: showsRolloverChrome
         )
         if stacked {
             header.modifier(TodayPaneMargins(pane: .header))
@@ -74,21 +77,20 @@ struct TodaySpreadView<Left: View, Right: View>: View {
     }
 
     @ViewBuilder private var accessibilityRightPane: some View {
-        if stacked || pendingReviewCount == 0 {
+        if stacked || !showsRolloverChrome {
             right()
                 .modifier(TodayPaneMargins(pane: .second))
         } else {
             ScrollView {
                 VStack(alignment: .trailing, spacing: 12) {
-                    if pendingReviewCount > 0 {
-                        TodayRolloverCountLabel(count: pendingReviewCount)
-                            .frame(maxWidth: .infinity, alignment: .trailing)
-                    }
+                    TodayRolloverCountLabel(count: pendingReviewCount)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
                     right()
                 }
             }
             .environment(\.todayEmbedsInParentScroll, true)
             .modifier(TodayPaneMargins(pane: .second))
+            .safeAreaPadding(.top)
         }
     }
 
@@ -100,7 +102,8 @@ struct TodaySpreadView<Left: View, Right: View>: View {
                         period: period,
                         twoPanes: true,
                         pendingReviewCount: stacked ? pendingReviewCount : 0,
-                        rolloverBelowDate: stacked
+                        rolloverBelowDate: stacked,
+                        showsRollover: stacked && showsRolloverChrome
                     )
                     .modifier(TodayPaneMargins(pane: .header))
                     left()
@@ -135,6 +138,7 @@ struct TodayHeaderView: View {
     var pendingReviewCount: Int = 0
     var spansBothPanes: Bool = false
     var rolloverBelowDate: Bool = false
+    var showsRollover: Bool = true
     @Environment(\.displayPosture) private var posture
     @Environment(\.layoutDirection) private var layoutDirection
 
@@ -145,10 +149,12 @@ struct TodayHeaderView: View {
             } else if rolloverBelowDate {
                 VStack(alignment: .leading, spacing: 0) {
                     titleRow(showsRollover: false)
-                    TodayRolloverCountLabel(count: pendingReviewCount)
+                    if showsRollover {
+                        TodayRolloverCountLabel(count: pendingReviewCount)
+                    }
                 }
             } else {
-                titleRow(showsRollover: true)
+                titleRow(showsRollover: showsRollover)
             }
         }
         .padding(.vertical, 12)
@@ -162,11 +168,15 @@ struct TodayHeaderView: View {
                 .padding(.trailing, rtl ? 24 : 16)
                 .frame(width: layout.first.width, alignment: .leading)
             Color.clear.frame(width: layout.gutter.width, height: 0)
-            TodayRolloverCountLabel(count: pendingReviewCount)
-                .frame(maxWidth: .infinity, alignment: .trailing)
-                .padding(.leading, rtl ? 24 : 16)
-                .padding(.trailing, rtl ? 16 : 24)
-                .frame(width: layout.second.width)
+            Group {
+                if showsRollover {
+                    TodayRolloverCountLabel(count: pendingReviewCount)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .trailing)
+            .padding(.leading, rtl ? 24 : 16)
+            .padding(.trailing, rtl ? 16 : 24)
+            .frame(width: layout.second.width)
         }
     }
 
@@ -179,7 +189,7 @@ struct TodayHeaderView: View {
                 Text("Today")
                     .font(twoPanes ? .largeTitle.bold() : .title.bold())
                     .foregroundStyle(Self.titleInk)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .fixedSize()
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier("today-title")
                     .todayMeasured("today-title")

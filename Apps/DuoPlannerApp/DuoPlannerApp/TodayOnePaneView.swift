@@ -49,7 +49,8 @@ struct TodayOnePaneView<Goals: View, Schedule: View>: View {
             period: period,
             twoPanes: false,
             pendingReviewCount: session?.pendingReviewCount ?? 0,
-            rolloverBelowDate: dynamicTypeSize.isAccessibilitySize
+            rolloverBelowDate: dynamicTypeSize.isAccessibilitySize,
+            showsRollover: session != nil
         )
         .modifier(TodayPaneMargins(pane: .header))
     }

@@ -344,10 +344,15 @@ private func makeFixture(
                 TodaySpreadView(period: day, router: router, session: session, now: resolvedNow) {
                     TodayCalendarTimelinePane(period: day, session: session, now: resolvedNow)
                 } right: {
-                    TodayGoalsTasksPane(period: day, session: session, taskRepository: taskRepo)
+                    TodayGoalsTasksPane(
+                        period: day,
+                        session: session,
+                        taskRepository: taskRepo
+                    )
                 }
             }
         }
+        .environment(router)
         .onPreferenceChange(TodayFramePreferenceKey.self) { frames.values = $0 }
         .environment(\.displayPosture, resolved)
         .environment(\.dynamicTypeSize, typeSize)
