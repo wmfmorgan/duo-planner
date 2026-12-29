@@ -4,6 +4,7 @@ import DuoPlannerCore
 struct TodayRolloverCountLabel: View {
     var count: Int
     var router: PlannerRouter
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         Button {
@@ -13,7 +14,11 @@ struct TodayRolloverCountLabel: View {
                 .font(.subheadline.weight(.semibold))
                 .monospacedDigit()
                 .foregroundStyle(count > 0 ? TodayInk.primary : TodayInk.secondary)
-                .fixedSize()
+                .multilineTextAlignment(.center)
+                .fixedSize(
+                    horizontal: !dynamicTypeSize.isAccessibilitySize,
+                    vertical: true
+                )
                 .padding(.horizontal, 10)
                 .padding(.vertical, 6)
                 .background(
@@ -29,7 +34,12 @@ struct TodayRolloverCountLabel: View {
                 }
         }
         .buttonStyle(.plain)
-        .contentShape(Rectangle().inset(by: -12))
+        .frame(maxWidth: dynamicTypeSize.isAccessibilitySize ? .infinity : nil)
+        .background {
+            Color.clear
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+        }
         .accessibilityLabel(TodayRolloverCopy.header(count))
         .accessibilityHint(TodayRolloverCopy.pillHint(count))
         .accessibilityIdentifier("today-rollover-count")
@@ -70,7 +80,14 @@ struct TodayRolloverBanner: View {
     private var bannerRow: some View {
         HStack(alignment: .center, spacing: 8) {
             bannerGlyph
-            bannerText
+            Text(TodayRolloverCopy.summary(count))
+                .font(.subheadline)
+                .monospacedDigit()
+                .foregroundStyle(TodayInk.primary)
+                .fixedSize(horizontal: false, vertical: true)
+                .layoutPriority(1)
+                .accessibilityLabel(TodayRolloverCopy.summary(count))
+                .todayMeasured("today-rollover-banner-text")
             reviewButton
         }
     }
@@ -98,7 +115,7 @@ struct TodayRolloverBanner: View {
             .monospacedDigit()
             .foregroundStyle(TodayInk.primary)
             .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .layoutPriority(1)
             .accessibilityLabel(TodayRolloverCopy.summary(count))
             .todayMeasured("today-rollover-banner-text")
     }

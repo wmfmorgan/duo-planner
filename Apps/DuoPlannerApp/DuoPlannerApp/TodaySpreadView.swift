@@ -91,6 +91,7 @@ struct TodaySpreadView<Left: View, Right: View>: View {
             }
             .environment(\.todayEmbedsInParentScroll, true)
             .modifier(TodayPaneMargins(pane: .second))
+            .safeAreaPadding(.top)
         }
     }
 

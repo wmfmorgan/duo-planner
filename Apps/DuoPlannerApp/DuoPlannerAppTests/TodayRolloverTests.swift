@@ -283,6 +283,20 @@ struct TodayRolloverTests {
         #expect(review.maxY > text.minY)
     }
 
+    @Test func bannerTextKeepsWidthAndBannerStaysShortAtDefaultSize() async throws {
+        let fixture = try await makeRolloverFixture(
+            size: CGSize(width: 951, height: 669),
+            posture: unfoldedLayout(size: CGSize(width: 951, height: 669), division: nil)
+        )
+        defer { fixture.host.close() }
+        #expect(await fixture.waitUntilIdentifier("today-rollover-banner"))
+        #expect(await fixture.waitUntilIdentifier("today-rollover-banner-text"))
+        let banner = try #require(fixture.measuredFrame("today-rollover-banner"))
+        let text = try #require(fixture.measuredFrame("today-rollover-banner-text"))
+        #expect(text.width > 40)
+        #expect(banner.height < 120)
+    }
+
     @Test func onePaneHasNoBanner() async throws {
         let fixture = try await makeRolloverFixture(
             size: CGSize(width: 390, height: 844),
