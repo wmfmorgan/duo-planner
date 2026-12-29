@@ -424,6 +424,7 @@ struct TodayRolloverTests {
         defer {
             window.isHidden = true
             window.rootViewController = nil
+            _ = container
         }
         router.selectedTab = .today
         clock.now = try #require(ISO8601DateFormatter().date(from: "2026-04-16T01:00:00Z"))
@@ -446,6 +447,7 @@ private final class ClockBox {
 @MainActor
 private struct RolloverFixture {
     var host: HostedTodaySpread
+    var container: ModelContainer
     var session: SpreadSession
     var router: PlannerRouter
     var frames: RolloverFrameBox
@@ -502,6 +504,7 @@ private func makeRolloverFixture(
     }
     return RolloverFixture(
         host: host,
+        container: container,
         session: session,
         router: router,
         frames: frames,

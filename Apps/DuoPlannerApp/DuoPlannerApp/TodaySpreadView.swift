@@ -13,6 +13,17 @@ extension EnvironmentValues {
     }
 }
 
+private struct TodayRequestedTypeSizeKey: EnvironmentKey {
+    static let defaultValue: DynamicTypeSize? = nil
+}
+
+extension EnvironmentValues {
+    var todayRequestedTypeSize: DynamicTypeSize? {
+        get { self[TodayRequestedTypeSizeKey.self] }
+        set { self[TodayRequestedTypeSizeKey.self] = newValue }
+    }
+}
+
 struct TodaySpreadView<Left: View, Right: View>: View {
     var period: PeriodKey
     @Bindable var router: PlannerRouter
@@ -57,6 +68,7 @@ struct TodaySpreadView<Left: View, Right: View>: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(TabPlaceholderView.canvas.ignoresSafeArea())
+        .environment(\.todayRequestedTypeSize, dynamicTypeSize)
         .modifier(TodayNarrowScreenCap(enabled: posture.isNarrowTwoPane))
     }
 
@@ -115,6 +127,7 @@ struct TodaySpreadView<Left: View, Right: View>: View {
             left()
                 .modifier(TodayPaneMargins(pane: .first))
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var regularNarrowRightPane: some View {
@@ -177,9 +190,10 @@ struct TodayHeaderView: View {
     @Environment(\.displayPosture) private var posture
     @Environment(\.layoutDirection) private var layoutDirection
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.todayRequestedTypeSize) private var requestedTypeSize
 
     private var narrowAX: Bool {
-        dynamicTypeSize.isAccessibilitySize && posture.isNarrowTwoPane
+        (requestedTypeSize ?? dynamicTypeSize).isAccessibilitySize && posture.isNarrowTwoPane
     }
 
     var body: some View {
@@ -225,7 +239,8 @@ struct TodayHeaderView: View {
             TodayCopy.text("Today")
                 .font(narrowAX ? .headline : (twoPanes ? .largeTitle.bold() : .title.bold()))
                 .foregroundStyle(Self.titleInk)
-                .fixedSize(horizontal: true, vertical: true)
+                .fixedSize(horizontal: false, vertical: true)
+                .lineLimit(1)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("today-title")
                 .todayMeasured("today-title")
@@ -380,20 +395,17 @@ private extension DynamicTypeSize {
 
 enum TodayCopy {
     static func text(_ string: String) -> Text {
-        attributed(string, lineBreak: .byWordWrapping)
+        Text(unbroken(string))
     }
 
     static func userText(_ string: String) -> Text {
-        attributed(string, lineBreak: .byCharWrapping)
+        Text(string)
     }
 
-    private static func attributed(_ string: String, lineBreak: NSLineBreakMode) -> Text {
-        var value = AttributedString(string)
-        let paragraph = NSMutableParagraphStyle()
-        paragraph.hyphenationFactor = 0
-        paragraph.lineBreakMode = lineBreak
-        value.uiKit.paragraphStyle = paragraph
-        return Text(value)
+    private static func unbroken(_ string: String) -> String {
+        string.split(separator: " ", omittingEmptySubsequences: false).map { word in
+            word.map(String.init).joined(separator: "\u{2060}")
+        }.joined(separator: " ")
     }
 }
 

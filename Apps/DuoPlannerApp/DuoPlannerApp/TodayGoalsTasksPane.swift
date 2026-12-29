@@ -7,6 +7,7 @@ struct TodayGoalsTasksPane: View {
     var taskRepository: any TaskRepository
     @Environment(\.displayPosture) private var posture
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.todayRequestedTypeSize) private var requestedTypeSize
     @Environment(\.todayEmbedsInParentScroll) private var embedsInParentScroll
     @State private var tasks: [TaskItem] = []
     @State private var taskError: String?
@@ -63,7 +64,7 @@ struct TodayGoalsTasksPane: View {
     private var narrowTwoPane: Bool { posture.isNarrowTwoPane }
 
     private var showsQuietRolloverRow: Bool {
-        narrowTwoPane && dynamicTypeSize.isAccessibilitySize && session.pendingReviewCount == 0
+        narrowTwoPane && (requestedTypeSize ?? dynamicTypeSize).isAccessibilitySize && session.pendingReviewCount == 0
     }
 
     private var quickAddField: some View {
@@ -104,7 +105,9 @@ struct TodayGoalsTasksPane: View {
                 }
             }
         }
-        .padding(16).todayCard().accessibilityIdentifier("today-quick-add").todayMeasured("today-quick-add")
+        .padding(16).todayCard()
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("today-quick-add").todayMeasured("today-quick-add")
     }
 
     private var goalsSection: some View {

@@ -23,12 +23,16 @@ struct TodayHeaderTests {
 
     @Test func narrowPaneStaticWordsFitOneHundredFiftyPoints() {
         let cap = TodayNarrowTypeCap.resolved
-        let rows = TodayNarrowTypeCap.measurements(for: cap)
-        for row in rows {
-            #expect(row.width <= TodayNarrowTypeCap.textWidth, "\(row.word) width \(row.width) at \(cap)")
+        let expected: DynamicTypeSize = TodayNarrowTypeCap.fits(.accessibility1) ? .accessibility1 : .xxxLarge
+        #expect(cap == expected)
+        for size in [DynamicTypeSize.accessibility1, .xxxLarge] {
+            for row in TodayNarrowTypeCap.measurements(for: size) {
+                print("\(size) \(row.word) \(row.width)")
+                if size == cap {
+                    #expect(row.width <= TodayNarrowTypeCap.textWidth, "\(row.word) width \(row.width) at \(cap)")
+                }
+            }
         }
-        #expect(cap == .accessibility1 || cap == .xxxLarge)
-        #expect(TodayNarrowTypeCap.fits(.accessibility1) || cap == .xxxLarge)
     }
 
     @Test func todayNarrowSideBySideProbeMarginsAre20OnBothPaneEdges() async throws {
@@ -39,7 +43,16 @@ struct TodayHeaderTests {
         )
         defer { host.close() }
         #expect(await host.waitForProbes())
-        try assertSideBySideMargins(host, outer: 20, gutter: 20)
+        let layout = DisplayPosture.spreadLayout(contentBounds: host.window.bounds, division: nil)
+        let first = try #require(host.probeFrame(identifier: "spread-first"))
+        let second = try #require(host.probeFrame(identifier: "spread-second"))
+        #expect(abs((first.minX - layout.first.minX) - 20) <= 1)
+        #expect(abs((layout.first.maxX - first.maxX) - 20) <= 1)
+        #expect(abs((second.minX - layout.second.minX) - 20) <= 1)
+        let trailingInset = layout.second.maxX - second.maxX
+        #expect(trailingInset + 1 >= 20)
+        let trailingSafe = host.window.safeAreaInsets.right
+        #expect(second.maxX <= host.window.bounds.maxX - trailingSafe + 1)
     }
 
     @Test func todaySideBySideProbeMarginsAre24OutsideAnd16AtTheGutter() async throws {

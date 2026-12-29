@@ -98,7 +98,7 @@ struct TodayRolloverBanner: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(16)
+            .padding(posture.isNarrowTwoPane ? 8 : 16)
             .background(
                 TodayInk.bannerFill,
                 in: RoundedRectangle(cornerRadius: 14, style: .continuous)
