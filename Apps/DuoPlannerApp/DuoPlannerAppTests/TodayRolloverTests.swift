@@ -45,7 +45,6 @@ struct TodayRolloverTests {
         #expect(glyph.maxX <= text.minX)
         #expect(glyph.minX >= banner.minX)
         #expect(glyph.width > 0 && glyph.height > 0)
-        #expect(text.minX > glyph.minX)
     }
 
     @Test func twoPaneBannerSitsAboveQuickAddWithLockedSpacing() async throws {
