@@ -18,7 +18,6 @@ import Testing
     #expect(session.goals.first?.periodKey == today)
     #expect(session.goals.first?.rolloverReviewDay == today)
     #expect(session.pendingReviewCount == 1)
-    #expect(session.lastRolloverCheckAt != nil)
     #expect(session.lastErrorMessage == nil)
 }
 
@@ -39,6 +38,22 @@ import Testing
     #expect(session.pendingReviewCount == 1)
     await session.setStatus(second, to: .cancelled, period: today)
     #expect(session.pendingReviewCount == 0)
+}
+
+@MainActor
+@Test func applyReviewWithoutRolloverSetsErrorMessage() async throws {
+    let today = try #require(PeriodKey(rawValue: "2026-04-04"))
+    let repo = MemoryGoalRepository()
+    var pending = Goal(title: "Pending", periodKey: today, status: .doing)
+    pending.rolloverReviewDay = today
+    try await repo.save(pending)
+    let session = SpreadSession(repository: repo, calendar: StubCalendarEventProvider(status: .denied))
+    await session.load(period: today)
+    await session.applyReview([pending.id: .tomorrow], period: today)
+    #expect(session.lastErrorMessage == SpreadSession.applyReviewErrorMessage)
+    let stored = try await repo.goal(id: pending.id)
+    #expect(stored?.periodKey == today)
+    #expect(stored?.rolloverReviewDay == today)
 }
 
 @MainActor
@@ -121,6 +136,9 @@ private actor MemoryRolloverStore: RolloverStore {
 private struct FailingRolloverService: RolloverService {
     func runRollover(today: PeriodKey) async throws -> [Goal] { throw GoalCascadeError.parentNotFound }
     func apply(_ choice: RolloverChoice, to goalID: UUID, today: PeriodKey) async throws {}
+    func applyReview(_ choices: [UUID: RolloverChoice], today: PeriodKey) async throws {
+        throw GoalCascadeError.parentNotFound
+    }
 }
 
 private actor CountingRolloverService: RolloverService {
@@ -133,5 +151,8 @@ private actor CountingRolloverService: RolloverService {
     }
     func apply(_ choice: RolloverChoice, to goalID: UUID, today: PeriodKey) async throws {
         try await DefaultRolloverService(store: store).apply(choice, to: goalID, today: today)
+    }
+    func applyReview(_ choices: [UUID: RolloverChoice], today: PeriodKey) async throws {
+        try await DefaultRolloverService(store: store).applyReview(choices, today: today)
     }
 }

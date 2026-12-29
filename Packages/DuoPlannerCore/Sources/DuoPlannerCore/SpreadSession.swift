@@ -23,6 +23,7 @@ public final class SpreadSession {
     public static let addGoalErrorMessage = "Couldn't add your goal."
     public static let updateGoalErrorMessage = "Couldn't update your goal."
     public static let updateGoalLinkErrorMessage = "Couldn't update the goal link."
+    public static let applyReviewErrorMessage = "Couldn't apply rollover choices."
 
     public var goals: [Goal] = []
     public var events: [CalendarEventItem] = []
@@ -34,7 +35,6 @@ public final class SpreadSession {
     public var lastErrorMessage: String?
     public private(set) var catalog: [Goal] = []
     public private(set) var pendingReviewCount = 0
-    public private(set) var lastRolloverCheckAt: Date?
 
     private let repository: any GoalRepository
     private let calendar: any CalendarEventProvider
@@ -55,8 +55,8 @@ public final class SpreadSession {
         loadGeneration += 1
         let generation = loadGeneration
         if period.level == .day, let rollover {
-            do { _ = try await rollover.runRollover(today: period) } catch {}
-            lastRolloverCheckAt = Date()
+            // Best-effort: a rollover failure must not block Today.
+            _ = try? await rollover.runRollover(today: period)
         }
         guard loadGeneration == generation, !Task.isCancelled else { return }
         do {
@@ -142,6 +142,20 @@ public final class SpreadSession {
             await load(period: period)
         } catch {
             lastErrorMessage = Self.updateGoalLinkErrorMessage
+        }
+    }
+
+    public func applyReview(_ choices: [UUID: RolloverChoice], period: PeriodKey) async {
+        guard let rollover else {
+            lastErrorMessage = Self.applyReviewErrorMessage
+            return
+        }
+        do {
+            try await rollover.applyReview(choices, today: period)
+            lastErrorMessage = nil
+            await load(period: period)
+        } catch {
+            lastErrorMessage = Self.applyReviewErrorMessage
         }
     }
 
