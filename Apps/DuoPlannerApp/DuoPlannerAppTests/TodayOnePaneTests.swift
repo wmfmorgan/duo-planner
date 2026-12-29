@@ -350,7 +350,12 @@ private struct OnePaneHostRoot: View {
         TodaySpreadView(period: period, router: router, session: session, now: now) {
             TodayCalendarTimelinePane(period: period, session: session, now: now, calendar: .current)
         } right: {
-            TodayGoalsTasksPane(period: period, session: session, taskRepository: taskRepository)
+            TodayGoalsTasksPane(
+                period: period,
+                session: session,
+                taskRepository: taskRepository,
+                router: router
+            )
         }
         .environment(\.displayPosture, posture.current)
         .onPreferenceChange(TodayFramePreferenceKey.self) { frames.values = $0 }

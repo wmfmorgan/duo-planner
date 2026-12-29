@@ -245,15 +245,25 @@ private func makeFixture(
     let host = try HostedTodaySpread(size: size) {
         Group {
             if paneOnly {
-                TodayGoalsTasksPane(period: day, session: session, taskRepository: taskRepo)
-                    .padding(.horizontal, 20)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(TabPlaceholderView.canvas)
+                TodayGoalsTasksPane(
+                    period: day,
+                    session: session,
+                    taskRepository: taskRepo,
+                    router: router
+                )
+                .padding(.horizontal, 20)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(TabPlaceholderView.canvas)
             } else {
                 TodaySpreadView(period: day, router: router, session: session) {
                     Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity)
                 } right: {
-                    TodayGoalsTasksPane(period: day, session: session, taskRepository: taskRepo)
+                    TodayGoalsTasksPane(
+                        period: day,
+                        session: session,
+                        taskRepository: taskRepo,
+                        router: router
+                    )
                 }
             }
         }

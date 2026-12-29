@@ -327,6 +327,30 @@ struct TodayRolloverTests {
         #expect(date.width > 80)
     }
 
+    @Test func onePanePillKeepsSingleLineWidthAtDefaultSize() async throws {
+        let fixture = try await makeRolloverFixture(
+            size: CGSize(width: 390, height: 844),
+            posture: .folded
+        )
+        defer { fixture.host.close() }
+        #expect(await fixture.waitUntilIdentifier("today-rollover-count"))
+        let count = try #require(fixture.measuredFrame("today-rollover-count"))
+        #expect(count.width > count.height)
+        #expect(count.height <= 52)
+    }
+
+    @Test func twoPanePillKeepsSingleLineWidthAtDefaultSize() async throws {
+        let fixture = try await makeRolloverFixture(
+            size: CGSize(width: 951, height: 669),
+            posture: unfoldedLayout(size: CGSize(width: 951, height: 669), division: nil)
+        )
+        defer { fixture.host.close() }
+        #expect(await fixture.waitUntilIdentifier("today-rollover-count"))
+        let count = try #require(fixture.measuredFrame("today-rollover-count"))
+        #expect(count.width > count.height)
+        #expect(count.height <= 52)
+    }
+
     @Test func accessibilitySideBySideBannerAndCalendarCardKeepWordWidth() async throws {
         let size = CGSize(width: 951, height: 669)
         let fixture = try await makeRolloverFixture(
@@ -434,7 +458,8 @@ private func makeRolloverFixture(
             TodayGoalsTasksPane(
                 period: day,
                 session: session,
-                taskRepository: SwiftDataTaskRepository(context: container.mainContext)
+                taskRepository: SwiftDataTaskRepository(context: container.mainContext),
+                router: router
             )
         }
         .onPreferenceChange(TodayFramePreferenceKey.self) { frames.values = $0 }
@@ -458,10 +483,8 @@ private func activateAccessibilityIdentifier(_ identifier: String, in view: UIVi
     }
     if let elements = view.accessibilityElements {
         for element in elements {
-            if let object = element as? NSObject, object.accessibilityIdentifier == identifier {
-                return object.accessibilityActivate()
-            }
-            if let child = element as? UIView, activateAccessibilityIdentifier(identifier, in: child) {
+            guard let child = element as? UIView else { continue }
+            if activateAccessibilityIdentifier(identifier, in: child) {
                 return true
             }
         }

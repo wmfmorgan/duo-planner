@@ -50,9 +50,6 @@ struct TodaySpreadView<Left: View, Right: View>: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(TabPlaceholderView.canvas.ignoresSafeArea())
-        .environment(\.todayOpenRollover) {
-            router.present(.rolloverReview)
-        }
     }
 
     private var pendingReviewCount: Int { session?.pendingReviewCount ?? 0 }
@@ -65,6 +62,7 @@ struct TodaySpreadView<Left: View, Right: View>: View {
     @ViewBuilder private var standardHeader: some View {
         let header = TodayHeaderView(
             period: period,
+            router: router,
             twoPanes: true,
             pendingReviewCount: pendingReviewCount,
             spansBothPanes: !stacked
@@ -83,7 +81,7 @@ struct TodaySpreadView<Left: View, Right: View>: View {
         } else {
             ScrollView {
                 VStack(alignment: .trailing, spacing: 12) {
-                    TodayRolloverCountLabel(count: pendingReviewCount)
+                    TodayRolloverCountLabel(count: pendingReviewCount, router: router)
                         .frame(maxWidth: .infinity, alignment: .trailing)
                     right()
                 }
@@ -99,6 +97,7 @@ struct TodaySpreadView<Left: View, Right: View>: View {
                 VStack(alignment: .leading, spacing: 0) {
                     TodayHeaderView(
                         period: period,
+                        router: router,
                         twoPanes: true,
                         pendingReviewCount: stacked ? pendingReviewCount : 0,
                         rolloverBelowDate: stacked
@@ -132,6 +131,7 @@ struct TodaySpreadView<Left: View, Right: View>: View {
 
 struct TodayHeaderView: View {
     var period: PeriodKey
+    var router: PlannerRouter
     var twoPanes: Bool
     var pendingReviewCount: Int = 0
     var spansBothPanes: Bool = false
@@ -146,7 +146,7 @@ struct TodayHeaderView: View {
             } else if rolloverBelowDate {
                 VStack(alignment: .leading, spacing: 0) {
                     titleRow(showsRollover: false)
-                    TodayRolloverCountLabel(count: pendingReviewCount)
+                    TodayRolloverCountLabel(count: pendingReviewCount, router: router)
                 }
             } else {
                 titleRow(showsRollover: true)
@@ -163,7 +163,7 @@ struct TodayHeaderView: View {
                 .padding(.trailing, rtl ? 24 : 16)
                 .frame(width: layout.first.width, alignment: .leading)
             Color.clear.frame(width: layout.gutter.width, height: 0)
-            TodayRolloverCountLabel(count: pendingReviewCount)
+            TodayRolloverCountLabel(count: pendingReviewCount, router: router)
                 .frame(maxWidth: .infinity, alignment: .trailing)
                 .padding(.leading, rtl ? 24 : 16)
                 .padding(.trailing, rtl ? 16 : 24)
@@ -172,30 +172,67 @@ struct TodayHeaderView: View {
     }
 
     private func titleRow(showsRollover: Bool) -> some View {
-        HStack(alignment: .center, spacing: 12) {
-            Image(systemName: "calendar.day.timeline.left")
-                .foregroundStyle(Self.accent)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 0) {
-                Text("Today")
-                    .font(twoPanes ? .largeTitle.bold() : .title.bold())
-                    .foregroundStyle(Self.titleInk)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityAddTraits(.isHeader)
-                    .accessibilityIdentifier("today-title")
-                    .todayMeasured("today-title")
-                Text(Self.dateText(period: period))
-                    .font(.subheadline)
-                    .foregroundStyle(Self.dateInk)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("today-date")
-                    .todayMeasured("today-date")
+        Group {
+            if showsRollover {
+                ViewThatFits(in: .horizontal) {
+                    titleAndPillRow
+                    titleThenPillColumn
+                }
+            } else {
+                titleOnlyRow
             }
+        }
+    }
+
+    private var titleAndPillRow: some View {
+        HStack(alignment: .center, spacing: 12) {
+            titleGlyph
+            titleText
+            TodayRolloverCountLabel(count: pendingReviewCount, router: router)
+        }
+    }
+
+    private var titleThenPillColumn: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            titleOnlyRow
+            TodayRolloverCountLabel(count: pendingReviewCount, router: router)
+        }
+    }
+
+    private var titleOnlyRow: some View {
+        HStack(alignment: .center, spacing: 12) {
+            titleGlyph
+            titleColumn
+        }
+    }
+
+    private var titleGlyph: some View {
+        Image(systemName: "calendar.day.timeline.left")
+            .foregroundStyle(Self.accent)
+            .accessibilityHidden(true)
+    }
+
+    private var titleColumn: some View {
+        titleText
             .frame(maxWidth: .infinity, alignment: .leading)
             .layoutPriority(1)
-            if showsRollover {
-                TodayRolloverCountLabel(count: pendingReviewCount)
-            }
+    }
+
+    private var titleText: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("Today")
+                .font(twoPanes ? .largeTitle.bold() : .title.bold())
+                .foregroundStyle(Self.titleInk)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("today-title")
+                .todayMeasured("today-title")
+            Text(Self.dateText(period: period))
+                .font(.subheadline)
+                .foregroundStyle(Self.dateInk)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("today-date")
+                .todayMeasured("today-date")
         }
     }
 

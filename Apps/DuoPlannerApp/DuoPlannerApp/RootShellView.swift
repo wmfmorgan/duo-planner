@@ -210,7 +210,12 @@ struct RootShellView: View {
     @ViewBuilder
     private func rightPane(session: SpreadSession?) -> some View {
         if let session, let taskRepository {
-            TodayGoalsTasksPane(period: todayPeriod, session: session, taskRepository: taskRepository)
+            TodayGoalsTasksPane(
+                period: todayPeriod,
+                session: session,
+                taskRepository: taskRepository,
+                router: router
+            )
         }
     }
 }

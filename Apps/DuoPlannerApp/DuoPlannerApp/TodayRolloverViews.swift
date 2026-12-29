@@ -1,22 +1,19 @@
 import SwiftUI
 import DuoPlannerCore
 
-extension EnvironmentValues {
-    @Entry var todayOpenRollover: (@MainActor @Sendable () -> Void)? = nil
-}
-
 struct TodayRolloverCountLabel: View {
     var count: Int
-    @Environment(\.todayOpenRollover) private var openRollover
+    var router: PlannerRouter
 
     var body: some View {
         Button {
-            openRollover?()
+            router.present(.rolloverReview)
         } label: {
             Text(TodayRolloverCopy.header(count))
                 .font(.subheadline.weight(.semibold))
                 .monospacedDigit()
                 .foregroundStyle(count > 0 ? TodayInk.primary : TodayInk.secondary)
+                .fixedSize()
                 .padding(.horizontal, 10)
                 .frame(minWidth: 44, minHeight: 44)
                 .background(
@@ -32,6 +29,7 @@ struct TodayRolloverCountLabel: View {
                 }
         }
         .buttonStyle(.plain)
+        .fixedSize()
         .contentShape(Rectangle())
         .accessibilityLabel(TodayRolloverCopy.header(count))
         .accessibilityHint(TodayRolloverCopy.pillHint(count))
@@ -42,7 +40,7 @@ struct TodayRolloverCountLabel: View {
 
 struct TodayRolloverBanner: View {
     var count: Int
-    @Environment(\.todayOpenRollover) private var openRollover
+    var router: PlannerRouter
 
     var body: some View {
         if count > 0 {
@@ -106,7 +104,7 @@ struct TodayRolloverBanner: View {
 
     private var reviewButton: some View {
         Button("Review") {
-            openRollover?()
+            router.present(.rolloverReview)
         }
         .font(.subheadline.weight(.semibold))
         .foregroundStyle(TodayInk.accent)
