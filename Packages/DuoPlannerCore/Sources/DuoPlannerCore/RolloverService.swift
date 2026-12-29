@@ -25,14 +25,9 @@ public struct DefaultRolloverService: RolloverService {
     }
 
     public func applyReview(_ choices: [UUID: RolloverChoice], today: PeriodKey) async throws {
-        guard !choices.isEmpty else { return }
         let goals = try await store.allGoals()
         let pending = RolloverPlanner.pendingReview(in: goals, today: today)
-        let byID = Dictionary(uniqueKeysWithValues: pending.map { ($0.id, $0) })
-        let explicit = Set(choices.keys)
-        let plan = RolloverReviewResolver.resolvedPlan(pending: pending, ownChoices: choices).filter { goal, _ in
-            var id: UUID? = goal.id; while let current = id { if explicit.contains(current) { return true }; id = byID[current]?.parentID }; return false
-        }
+        let plan = RolloverReviewResolver.resolvedPlan(pending: pending, ownChoices: choices)
         let rewritten = plan.map { RolloverPlanner.apply($0.1, to: $0.0, today: today) }
         guard !rewritten.isEmpty else { return }
         try await store.applyPeriodMoves(rewritten)

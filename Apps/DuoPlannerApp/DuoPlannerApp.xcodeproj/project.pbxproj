@@ -56,8 +56,8 @@
 		A100000000000000000000EC /* TodayRolloverViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000000000000000000ED /* TodayRolloverViews.swift */; };
 		A100000000000000000000EE /* TodayRolloverTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000000000000000000EF /* TodayRolloverTests.swift */; };
 		A100000000000000000000F0 /* TodayRolloverUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000000000000000000F1 /* TodayRolloverUITests.swift */; };
-		A100000000000000000000F2 /* TodayRolloverReviewSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000000000000000000F3 /* TodayRolloverReviewSheet.swift */; };
-		A100000000000000000000F4 /* TodayRolloverReviewTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000000000000000000F5 /* TodayRolloverReviewTests.swift */; };
+		A100000000000000000000F6 /* TodayRolloverCopy.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000000000000000000F7 /* TodayRolloverCopy.swift */; };
+		A100000000000000000000F8 /* TodayInk.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000000000000000000F9 /* TodayInk.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -129,8 +129,8 @@
 		A100000000000000000000ED /* TodayRolloverViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayRolloverViews.swift; sourceTree = "<group>"; };
 		A100000000000000000000EF /* TodayRolloverTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayRolloverTests.swift; sourceTree = "<group>"; };
 		A100000000000000000000F1 /* TodayRolloverUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayRolloverUITests.swift; sourceTree = "<group>"; };
-		A100000000000000000000F3 /* TodayRolloverReviewSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayRolloverReviewSheet.swift; sourceTree = "<group>"; };
-		A100000000000000000000F5 /* TodayRolloverReviewTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayRolloverReviewTests.swift; sourceTree = "<group>"; };
+		A100000000000000000000F7 /* TodayRolloverCopy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayRolloverCopy.swift; sourceTree = "<group>"; };
+		A100000000000000000000F9 /* TodayInk.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayInk.swift; sourceTree = "<group>"; };
 		A10000000000000000000070 /* DuoPlannerApp-InfoAdditions.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "DuoPlannerApp-InfoAdditions.plist"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -184,7 +184,8 @@
 				A100000000000000000000E1 /* TodayCalendarTimelinePane.swift */,
 				A100000000000000000000E5 /* TodayOnePaneView.swift */,
 				A100000000000000000000ED /* TodayRolloverViews.swift */,
-				A100000000000000000000F3 /* TodayRolloverReviewSheet.swift */,
+				A100000000000000000000F7 /* TodayRolloverCopy.swift */,
+				A100000000000000000000F9 /* TodayInk.swift */,
 				A1000000000000000000002E /* EventKitCalendarProvider.swift */,
 				A1000000000000000000002F /* DayWeekSpreadViews.swift */,
 				A1000000000000000000003F /* HigherLevelSpreadViews.swift */,
@@ -221,7 +222,6 @@
 				A100000000000000000000E3 /* TodayCalendarTimelineTests.swift */,
 				A100000000000000000000E7 /* TodayOnePaneTests.swift */,
 				A100000000000000000000EF /* TodayRolloverTests.swift */,
-				A100000000000000000000F5 /* TodayRolloverReviewTests.swift */,
 			);
 			path = DuoPlannerAppTests;
 			sourceTree = "<group>";
@@ -409,7 +409,8 @@
 				A100000000000000000000E0 /* TodayCalendarTimelinePane.swift in Sources */,
 				A100000000000000000000E4 /* TodayOnePaneView.swift in Sources */,
 				A100000000000000000000EC /* TodayRolloverViews.swift in Sources */,
-				A100000000000000000000F2 /* TodayRolloverReviewSheet.swift in Sources */,
+				A100000000000000000000F6 /* TodayRolloverCopy.swift in Sources */,
+				A100000000000000000000F8 /* TodayInk.swift in Sources */,
 				A1000000000000000000001E /* EventKitCalendarProvider.swift in Sources */,
 				A1000000000000000000001F /* DayWeekSpreadViews.swift in Sources */,
 				A1000000000000000000003E /* HigherLevelSpreadViews.swift in Sources */,
@@ -451,7 +452,6 @@
 				A100000000000000000000E2 /* TodayCalendarTimelineTests.swift in Sources */,
 				A100000000000000000000E6 /* TodayOnePaneTests.swift in Sources */,
 				A100000000000000000000EE /* TodayRolloverTests.swift in Sources */,
-				A100000000000000000000F4 /* TodayRolloverReviewTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

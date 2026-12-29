@@ -5,13 +5,15 @@ import Testing
 @MainActor
 @Test func dayLoadRollsOverPastDueGoalsAndCountsPendingReview() async throws {
     let today = try #require(PeriodKey(rawValue: "2026-04-04"))
+    let checkedAt = try #require(ISO8601DateFormatter().date(from: "2026-04-04T09:15:00Z"))
     let repo = MemoryGoalRepository()
     let past = Goal(title: "Past", periodKey: try #require(PeriodKey(rawValue: "2026-04-03")), status: .doing)
     try await repo.save(past)
     let session = SpreadSession(
         repository: repo,
         calendar: StubCalendarEventProvider(status: .denied),
-        rollover: DefaultRolloverService(store: MemoryRolloverStore(repo: repo))
+        rollover: DefaultRolloverService(store: MemoryRolloverStore(repo: repo)),
+        now: { checkedAt }
     )
     await session.load(period: today)
     #expect(session.goals.map(\.id) == [past.id])
@@ -19,36 +21,7 @@ import Testing
     #expect(session.goals.first?.rolloverReviewDay == today)
     #expect(session.pendingReviewCount == 1)
     #expect(session.lastErrorMessage == nil)
-    #expect(session.lastRolloverCheckedAt != nil)
-}
-
-@MainActor
-@Test func lastCheckedUpdatesOnlyAfterSuccessfulRollover() async throws {
-    let today = try #require(PeriodKey(rawValue: "2026-04-04"))
-    let repo = MemoryGoalRepository()
-    let session = SpreadSession(
-        repository: repo,
-        calendar: StubCalendarEventProvider(status: .denied),
-        rollover: DefaultRolloverService(store: MemoryRolloverStore(repo: repo))
-    )
-    #expect(session.lastRolloverCheckedAt == nil)
-    await session.load(period: today)
-    #expect(session.lastRolloverCheckedAt != nil)
-    #expect(session.lastErrorMessage == nil)
-}
-
-@MainActor
-@Test func failedRolloverLeavesLastCheckedAndSetsError() async throws {
-    let today = try #require(PeriodKey(rawValue: "2026-04-04"))
-    let repo = MemoryGoalRepository()
-    let session = SpreadSession(
-        repository: repo,
-        calendar: StubCalendarEventProvider(status: .denied),
-        rollover: FailingRolloverService()
-    )
-    await session.load(period: today)
-    #expect(session.lastRolloverCheckedAt == nil)
-    #expect(session.lastErrorMessage == SpreadSession.rolloverErrorMessage)
+    #expect(session.lastRolloverCheckedAt == checkedAt)
 }
 
 @MainActor

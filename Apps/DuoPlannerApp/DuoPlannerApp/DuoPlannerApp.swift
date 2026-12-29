@@ -20,7 +20,10 @@ struct DuoPlannerApp: App {
             container = try ModelContainer(for: schema, migrationPlan: DuoPlannerMigrationPlan.self, configurations: config)
             let args = ProcessInfo.processInfo.arguments
             if args.contains("-uiTesting") && args.contains("-seedRolloverReview") {
-                try Self.seedRolloverReview(in: container.mainContext, trio: args.contains("-seedRolloverReviewTrio"))
+                try Self.seedRolloverReview(
+                    in: container.mainContext,
+                    trio: args.contains("-seedRolloverReviewTrio")
+                )
             }
             #else
             container = try ModelContainer(for: schema, migrationPlan: DuoPlannerMigrationPlan.self)
@@ -32,18 +35,60 @@ struct DuoPlannerApp: App {
 
     #if DEBUG
     private static func seedRolloverReview(in context: ModelContext, trio: Bool) throws {
-        let today = PeriodKey.day(containing: Date(), timeZone: .current)
-        let yesterday = PeriodKey.day(containing: Date().addingTimeInterval(-86_400), timeZone: .current)
-        let parent = Goal(title: "UI Rolled Parent", periodKey: today, status: .doing, sortOrder: 0, rolledOverFromPeriodKey: yesterday, rolloverReviewDay: today)
-        let goals = trio
-            ? [parent, Goal(title: "UI Rolled Child", periodKey: today, parentID: parent.id, status: .doing, sortOrder: 1, rolledOverFromPeriodKey: yesterday, rolloverReviewDay: today), Goal(title: "UI Rolled Other", periodKey: today, status: .toDo, sortOrder: 2, rolledOverFromPeriodKey: yesterday, rolloverReviewDay: today)]
-            : (0..<2).map { Goal(title: "UI Rolled \($0)", periodKey: today, status: .doing, sortOrder: $0, rolledOverFromPeriodKey: yesterday, rolloverReviewDay: today) }
+        let now = Date()
+        let calendar = Calendar.current
+        let timeZone = calendar.timeZone
+        let today = PeriodKey.day(containing: now, timeZone: timeZone)
+        guard let yesterdayDate = calendar.date(byAdding: .day, value: -1, to: now) else { return }
+        let yesterday = PeriodKey.day(containing: yesterdayDate, timeZone: timeZone)
+        let parent = Goal(
+            title: "UI Rolled Parent",
+            periodKey: today,
+            status: .doing,
+            sortOrder: 0,
+            rolledOverFromPeriodKey: yesterday,
+            rolloverReviewDay: today
+        )
+        let goals: [Goal]
+        if trio {
+            let child = Goal(
+                title: "UI Rolled Child",
+                periodKey: today,
+                parentID: parent.id,
+                status: .doing,
+                sortOrder: 1,
+                rolledOverFromPeriodKey: yesterday,
+                rolloverReviewDay: today
+            )
+            let other = Goal(
+                title: "UI Rolled Other",
+                periodKey: today,
+                status: .toDo,
+                sortOrder: 2,
+                rolledOverFromPeriodKey: yesterday,
+                rolloverReviewDay: today
+            )
+            goals = [parent, child, other]
+        } else {
+            goals = (0..<2).map { index in
+                Goal(
+                    title: "UI Rolled \(index)",
+                    periodKey: today,
+                    status: .doing,
+                    sortOrder: index,
+                    rolledOverFromPeriodKey: yesterday,
+                    rolloverReviewDay: today
+                )
+            }
+        }
         var records: [UUID: DuoPlannerSchemaV3.GoalRecord] = [:]
         for goal in goals {
             let stored = DuoPlannerSchemaV3.GoalRecord()
             stored.apply(goal)
             context.insert(stored)
-            if let p = goal.parentID { stored.parent = records[p] }
+            if let parentID = goal.parentID {
+                stored.parent = records[parentID]
+            }
             records[goal.id] = stored
         }
         try context.save()

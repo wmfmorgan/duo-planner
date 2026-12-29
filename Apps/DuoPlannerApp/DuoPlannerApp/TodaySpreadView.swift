@@ -80,8 +80,10 @@ struct TodaySpreadView<Left: View, Right: View>: View {
         } else {
             ScrollView {
                 VStack(alignment: .trailing, spacing: 12) {
-                    TodayRolloverCountLabel(count: pendingReviewCount)
-                        .frame(maxWidth: .infinity, alignment: .trailing)
+                    if pendingReviewCount > 0 {
+                        TodayRolloverCountLabel(count: pendingReviewCount)
+                            .frame(maxWidth: .infinity, alignment: .trailing)
+                    }
                     right()
                 }
             }
@@ -133,7 +135,6 @@ struct TodayHeaderView: View {
     var pendingReviewCount: Int = 0
     var spansBothPanes: Bool = false
     var rolloverBelowDate: Bool = false
-    var showsRollover: Bool = true
     @Environment(\.displayPosture) private var posture
     @Environment(\.layoutDirection) private var layoutDirection
 
@@ -144,10 +145,10 @@ struct TodayHeaderView: View {
             } else if rolloverBelowDate {
                 VStack(alignment: .leading, spacing: 0) {
                     titleRow(showsRollover: false)
-                    if showsRollover { TodayRolloverCountLabel(count: pendingReviewCount) }
+                    TodayRolloverCountLabel(count: pendingReviewCount)
                 }
             } else {
-                titleRow(showsRollover: showsRollover)
+                titleRow(showsRollover: true)
             }
         }
         .padding(.vertical, 12)
