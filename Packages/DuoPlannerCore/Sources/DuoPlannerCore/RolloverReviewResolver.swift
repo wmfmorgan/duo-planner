@@ -5,38 +5,44 @@ public enum RolloverReviewResolver: Sendable {
         pending: [Goal],
         ownChoices: [UUID: RolloverChoice]
     ) -> [UUID: RolloverChoice] {
+        Dictionary(uniqueKeysWithValues: resolvedPlan(pending: pending, ownChoices: ownChoices).map { ($0.0.id, $0.1) })
+    }
+
+    public static func resolvedPlan(
+        pending: [Goal],
+        ownChoices: [UUID: RolloverChoice]
+    ) -> [(Goal, RolloverChoice)] {
         let pendingByID = Dictionary(uniqueKeysWithValues: pending.map { ($0.id, $0) })
         var resolved: [UUID: RolloverChoice] = [:]
+        var plan: [(Goal, RolloverChoice)] = []
         for goal in parentsFirst(pending) {
+            let choice: RolloverChoice
             if let own = ownChoices[goal.id] {
-                resolved[goal.id] = own
-                continue
+                choice = own
+            } else if let parentID = goal.parentID, pendingByID[parentID] != nil {
+                let inherited = resolved[parentID] ?? .keepToday
+                choice = inherited == .cancel ? .keepToday : inherited
+            } else {
+                choice = .keepToday
             }
-            guard let parentID = goal.parentID, pendingByID[parentID] != nil else {
-                resolved[goal.id] = .keepToday
-                continue
-            }
-            switch resolved[parentID] ?? .keepToday {
-            case .keepToday, .tomorrow:
-                resolved[goal.id] = resolved[parentID] ?? .keepToday
-            case .cancel:
-                resolved[goal.id] = .keepToday
-            }
+            resolved[goal.id] = choice
+            plan.append((goal, choice))
         }
-        return resolved
+        return plan
     }
 
     public static func parentsFirst(_ goals: [Goal]) -> [Goal] {
-        goals.sorted { lhs, rhs in
-            let left = depth(of: lhs, in: goals)
-            let right = depth(of: rhs, in: goals)
+        let byID = Dictionary(uniqueKeysWithValues: goals.map { ($0.id, $0) })
+        let depths = Dictionary(uniqueKeysWithValues: goals.map { ($0.id, depth(of: $0, byID: byID)) })
+        return goals.sorted { lhs, rhs in
+            let left = depths[lhs.id] ?? 0
+            let right = depths[rhs.id] ?? 0
             if left != right { return left < right }
             return GoalCascade.ordered(lhs, rhs)
         }
     }
 
-    private static func depth(of goal: Goal, in goals: [Goal]) -> Int {
-        let byID = Dictionary(uniqueKeysWithValues: goals.map { ($0.id, $0) })
+    private static func depth(of goal: Goal, byID: [UUID: Goal]) -> Int {
         var depth = 0
         var cursor = goal.parentID
         var seen: Set<UUID> = [goal.id]

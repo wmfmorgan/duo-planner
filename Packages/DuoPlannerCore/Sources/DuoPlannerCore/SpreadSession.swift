@@ -146,7 +146,10 @@ public final class SpreadSession {
     }
 
     public func applyReview(_ choices: [UUID: RolloverChoice], period: PeriodKey) async {
-        guard let rollover else { return }
+        guard let rollover else {
+            lastErrorMessage = Self.applyReviewErrorMessage
+            return
+        }
         do {
             try await rollover.applyReview(choices, today: period)
             lastErrorMessage = nil

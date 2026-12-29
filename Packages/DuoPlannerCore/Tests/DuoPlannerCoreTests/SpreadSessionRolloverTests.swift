@@ -41,6 +41,22 @@ import Testing
 }
 
 @MainActor
+@Test func applyReviewWithoutRolloverSetsErrorMessage() async throws {
+    let today = try #require(PeriodKey(rawValue: "2026-04-04"))
+    let repo = MemoryGoalRepository()
+    var pending = Goal(title: "Pending", periodKey: today, status: .doing)
+    pending.rolloverReviewDay = today
+    try await repo.save(pending)
+    let session = SpreadSession(repository: repo, calendar: StubCalendarEventProvider(status: .denied))
+    await session.load(period: today)
+    await session.applyReview([pending.id: .tomorrow], period: today)
+    #expect(session.lastErrorMessage == SpreadSession.applyReviewErrorMessage)
+    let stored = try await repo.goal(id: pending.id)
+    #expect(stored?.periodKey == today)
+    #expect(stored?.rolloverReviewDay == today)
+}
+
+@MainActor
 @Test func rolloverFailureStillLoadsTodayGoals() async throws {
     let today = try #require(PeriodKey(rawValue: "2026-04-04"))
     let repo = MemoryGoalRepository()
