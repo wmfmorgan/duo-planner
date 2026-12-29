@@ -154,11 +154,17 @@ final class TodayRolloverUITests: XCTestCase {
             contentSizeCategory: "UICTContentSizeCategoryAccessibilityXL"
         )
         XCTAssertTrue(app.navigationBars["Rollover Review"].waitForExistence(timeout: 5))
+        let section = app.staticTexts["UNFINISHED PAST-DUE GOALS"]
         let keep = app.buttons.matching(NSPredicate(format: "label == %@", "Keep Today")).element(boundBy: 0)
+        let tomorrow = app.buttons.matching(NSPredicate(format: "label == %@", "Tomorrow")).element(boundBy: 0)
         XCTAssertTrue(keep.waitForExistence(timeout: 5))
+        XCTAssertTrue(tomorrow.waitForExistence(timeout: 5))
         let scroll = app.scrollViews.firstMatch
-        scroll.swipeUp()
-        if !keep.isHittable { scroll.swipeUp() }
+        for _ in 0..<4 where !section.waitForExistence(timeout: 1) {
+            scroll.swipeUp()
+        }
+        XCTAssertTrue(section.waitForExistence(timeout: 5), "UNFINISHED section must be visible at accessibility size")
+        XCTAssertGreaterThan(tomorrow.frame.minY, keep.frame.maxY, "Accessibility size must stack choice buttons vertically")
         attachScreenshot(named: "D14-AX")
     }
 
@@ -193,7 +199,7 @@ final class TodayRolloverUITests: XCTestCase {
         if trio { arguments.append("-seedRolloverReviewTrio") }
         if presentReview { arguments.append("-presentRolloverReview") }
         if let contentSizeCategory {
-            arguments += ["-UIPreferredContentSizeName", contentSizeCategory]
+            arguments += ["-UIPreferredContentSizeCategoryName", contentSizeCategory]
         }
         app.launchArguments = arguments
         app.launch()

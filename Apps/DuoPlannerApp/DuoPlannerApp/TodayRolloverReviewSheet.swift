@@ -17,13 +17,15 @@ struct TodayRolloverReviewSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     if pending.isEmpty {
-                        Text("Nothing to review")
-                            .font(.headline)
-                            .foregroundStyle(TodayInk.primary)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.top, 12)
-                            .padding(.horizontal, 20)
-                        manualCheckCard
+                        VStack(alignment: .leading, spacing: 12) {
+                            Text("Nothing to review")
+                                .font(.headline)
+                                .foregroundStyle(TodayInk.primary)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.top, 12)
+                            manualCheckCard
+                        }
+                        .padding(.horizontal, 20)
                     } else {
                         VStack(alignment: .leading, spacing: 12) {
                             headerCard(pending: pending)
