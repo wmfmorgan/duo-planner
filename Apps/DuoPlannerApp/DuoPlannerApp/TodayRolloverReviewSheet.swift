@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import DuoPlannerCore
 
 struct TodayRolloverReviewSheet: View {
@@ -275,7 +276,7 @@ struct TodayRolloverReviewSheet: View {
         let keeping = values.filter { $0 == .keepToday }.count
         let moving = values.filter { $0 == .tomorrow }.count
         let cancelling = values.filter { $0 == .cancel }.count
-        return VStack(spacing: 0) {
+        return VStack(alignment: .leading, spacing: 0) {
             summaryRow(
                 "Keeping for Today",
                 count: keeping,
@@ -302,6 +303,7 @@ struct TodayRolloverReviewSheet: View {
         }
         .padding(16)
         .todayCard()
+        .accessibilityIdentifier("today-rollover-summary-card")
         .todayMeasured("today-rollover-summary-card")
     }
 
@@ -316,13 +318,21 @@ struct TodayRolloverReviewSheet: View {
         let layout = stacked
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
             : AnyLayout(HStackLayout(alignment: .center, spacing: 8))
+        let dotID = labelID.replacingOccurrences(of: "-label", with: "-dot")
         return layout {
-            HStack(alignment: .center, spacing: 8) {
+            HStack(alignment: stacked ? .firstTextBaseline : .center, spacing: 8) {
                 Circle()
                     .fill(dot)
                     .frame(width: 8, height: 8)
+                    .alignmentGuide(.firstTextBaseline) { dimensions in
+                        let capHeight = UIFont.preferredFont(forTextStyle: .body).capHeight
+                        return dimensions[VerticalAlignment.center] + capHeight / 2
+                    }
+                    .accessibilityIdentifier(dotID)
+                    .todayMeasured(dotID)
                 Text(title)
                     .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: stacked ? .infinity : nil, alignment: .leading)
                     .accessibilityIdentifier(labelID)
             }
             if !stacked {
@@ -334,6 +344,7 @@ struct TodayRolloverReviewSheet: View {
                 .accessibilityIdentifier(countID)
         }
         .padding(.vertical, 8)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var cancelledNote: some View {

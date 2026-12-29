@@ -106,16 +106,51 @@ final class TodayRolloverUITests: XCTestCase {
             contentSizeCategory: "UICTContentSizeCategoryAccessibilityXL"
         )
         XCTAssertTrue(app.navigationBars["Rollover Review"].waitForExistence(timeout: 5))
-        let label = app.staticTexts["today-rollover-summary-keeping-label"]
-        let count = app.staticTexts["today-rollover-summary-keeping-count"]
+        let card = app.descendants(matching: .any)["today-rollover-summary-card"]
+        let keepingLabel = app.staticTexts["today-rollover-summary-keeping-label"]
+        let movingLabel = app.staticTexts["today-rollover-summary-moving-label"]
+        let cancelledLabel = app.staticTexts["today-rollover-summary-cancelled-label"]
+        let keepingCount = app.staticTexts["today-rollover-summary-keeping-count"]
+        let movingCount = app.staticTexts["today-rollover-summary-moving-count"]
+        let cancelledCount = app.staticTexts["today-rollover-summary-cancelled-count"]
+        let keepingDot = app.descendants(matching: .any)["today-rollover-summary-keeping-dot"]
+        let movingDot = app.descendants(matching: .any)["today-rollover-summary-moving-dot"]
+        let cancelledDot = app.descendants(matching: .any)["today-rollover-summary-cancelled-dot"]
         let scroll = app.scrollViews.firstMatch
-        for _ in 0..<12 where !(label.exists && count.exists && label.isHittable) {
+        for _ in 0..<12 where !(cancelledLabel.exists && cancelledCount.exists && cancelledLabel.isHittable) {
             scroll.swipeUp(velocity: .slow)
         }
-        XCTAssertTrue(label.waitForExistence(timeout: 5))
-        XCTAssertTrue(count.waitForExistence(timeout: 5))
-        XCTAssertGreaterThan(count.frame.minY, label.frame.maxY - 1)
-        XCTAssertEqual(count.frame.minX, label.frame.minX, accuracy: 1)
+        XCTAssertTrue(card.waitForExistence(timeout: 5))
+        XCTAssertTrue(keepingLabel.waitForExistence(timeout: 5))
+        XCTAssertTrue(movingLabel.waitForExistence(timeout: 5))
+        XCTAssertTrue(cancelledLabel.waitForExistence(timeout: 5))
+        XCTAssertTrue(keepingCount.waitForExistence(timeout: 5))
+        XCTAssertTrue(movingCount.waitForExistence(timeout: 5))
+        XCTAssertTrue(cancelledCount.waitForExistence(timeout: 5))
+        XCTAssertTrue(keepingDot.waitForExistence(timeout: 5))
+        XCTAssertTrue(movingDot.waitForExistence(timeout: 5))
+        XCTAssertTrue(cancelledDot.waitForExistence(timeout: 5))
+        XCTAssertGreaterThan(keepingCount.frame.minY, keepingLabel.frame.maxY - 1)
+        XCTAssertGreaterThan(movingCount.frame.minY, movingLabel.frame.maxY - 1)
+        XCTAssertGreaterThan(cancelledCount.frame.minY, cancelledLabel.frame.maxY - 1)
+        XCTAssertEqual(keepingCount.frame.minX, keepingLabel.frame.minX, accuracy: 1)
+        XCTAssertEqual(movingCount.frame.minX, movingLabel.frame.minX, accuracy: 1)
+        XCTAssertEqual(cancelledCount.frame.minX, cancelledLabel.frame.minX, accuracy: 1)
+        let leading = card.frame.minX + 16
+        XCTAssertEqual(keepingLabel.frame.minX, leading, accuracy: 32)
+        XCTAssertEqual(movingLabel.frame.minX, leading, accuracy: 32)
+        XCTAssertEqual(cancelledLabel.frame.minX, leading, accuracy: 32)
+        XCTAssertEqual(keepingLabel.frame.minX, movingLabel.frame.minX, accuracy: 1)
+        XCTAssertEqual(keepingLabel.frame.minX, cancelledLabel.frame.minX, accuracy: 1)
+        assertDotSitsOnFirstLine(dot: keepingDot, label: keepingLabel, count: keepingCount)
+        assertDotSitsOnFirstLine(dot: movingDot, label: movingLabel, count: movingCount)
+        assertDotSitsOnFirstLine(dot: cancelledDot, label: cancelledLabel, count: cancelledCount)
+    }
+
+    private func assertDotSitsOnFirstLine(dot: XCUIElement, label: XCUIElement, count: XCUIElement) {
+        let firstLineBottom = label.frame.minY + min(label.frame.height, count.frame.height)
+        XCTAssertGreaterThanOrEqual(dot.frame.midY, label.frame.minY - 1)
+        XCTAssertLessThanOrEqual(dot.frame.midY, firstLineBottom + 1)
     }
 
     func testSheetCancelLeavesSeededGoalsUnreviewed() {
