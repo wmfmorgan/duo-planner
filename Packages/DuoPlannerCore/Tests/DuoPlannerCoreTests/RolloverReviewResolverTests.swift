@@ -155,22 +155,41 @@ import Testing
     #expect(storedChild?.rolloverReviewDay == nil)
 }
 
-@Test func applyReviewDoesNotPersistChildMissingFromChoices() async throws {
+@Test func applyReviewMovesFollowingChildWithParent() async throws {
     let today = try day("2026-04-04")
-    let parent = pending("Parent", today: today)
-    let child = pending("Child", today: today, parent: parent.id)
+    let origin = try day("2026-04-03")
+    var parent = pending("Parent", today: today)
+    var child = pending("Child", today: today, parent: parent.id)
+    parent.rolledOverFromPeriodKey = origin
+    child.rolledOverFromPeriodKey = origin
     let store = ReviewMemoryStore(goals: [parent, child])
     let service = DefaultRolloverService(store: store)
     try await service.applyReview([parent.id: .tomorrow], today: today)
     let storedParent = try await store.goal(id: parent.id)
     let storedChild = try await store.goal(id: child.id)
-    let movedIDs = await store.lastMoveIDs
     #expect(storedParent?.periodKey.rawValue == "2026-04-05")
-    #expect(movedIDs.contains(parent.id))
-    #expect(!movedIDs.contains(child.id))
-    #expect(storedChild?.periodKey == today)
+    #expect(storedChild?.periodKey.rawValue == "2026-04-05")
     #expect(storedChild?.parentID == parent.id)
-    #expect(storedChild?.rolloverReviewDay == today)
+    #expect(storedParent?.rolloverReviewDay == nil)
+    #expect(storedChild?.rolloverReviewDay == nil)
+    #expect(storedParent?.rolledOverFromPeriodKey == origin)
+    #expect(storedChild?.rolledOverFromPeriodKey == origin)
+}
+
+@Test func applyReviewCancelParentLeavesFollowingChildOnTodayReviewed() async throws {
+    let today = try day("2026-04-04")
+    let parent = pending("Parent", today: today)
+    let child = pending("Child", today: today, parent: parent.id)
+    let store = ReviewMemoryStore(goals: [parent, child])
+    let service = DefaultRolloverService(store: store)
+    try await service.applyReview([parent.id: .cancel], today: today)
+    let storedParent = try await store.goal(id: parent.id)
+    let storedChild = try await store.goal(id: child.id)
+    #expect(storedParent?.status == .cancelled)
+    #expect(storedChild?.periodKey == today)
+    #expect(storedChild?.status == .doing)
+    #expect(storedChild?.parentID == parent.id)
+    #expect(storedChild?.rolloverReviewDay == nil)
 }
 
 @Test func applyReviewLeavesUnlistedDescendantsOnTodayAndLinked() async throws {
