@@ -36,8 +36,8 @@ struct TodayRolloverBanner: View {
             HStack(alignment: .center, spacing: 8) {
                 Image(systemName: "clock.arrow.circlepath")
                     .foregroundStyle(TodayRolloverInk.secondary)
-                    .accessibilityHidden(true)
                     .todayMeasured("today-rollover-banner-glyph")
+                    .accessibilityHidden(true)
                 Text(TodayRolloverCopy.summary(count))
                     .font(.subheadline)
                     .monospacedDigit()

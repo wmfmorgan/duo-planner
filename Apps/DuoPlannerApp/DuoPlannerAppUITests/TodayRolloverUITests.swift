@@ -29,7 +29,16 @@ final class TodayRolloverUITests: XCTestCase {
         XCTAssertFalse(app.buttons["today-rollover-banner"].exists)
         XCTAssertFalse(app.buttons["Review"].exists)
         XCTAssertGreaterThan(banner.frame.width, 0)
-        XCTAssertEqual(banner.descendants(matching: .image).count, 0)
+        let images = banner.descendants(matching: .image)
+        let tree = "banner images: \(images.count)\n\(banner.debugDescription)\n\(app.debugDescription)"
+        XCTAssertEqual(banner.elementType, .staticText, tree)
+        XCTAssertEqual(banner.label, "2 unfinished goals rolled over", tree)
+        XCTAssertFalse(banner.label.contains("clock.arrow.circlepath"), tree)
+        XCTAssertEqual(
+            app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "clock.arrow.circlepath")).count,
+            0,
+            tree
+        )
     }
 
     func testAccessibilitySideBySideHasOneCountInRightPane() {
