@@ -45,8 +45,13 @@ struct TodayOnePaneView<Goals: View, Schedule: View>: View {
     }
 
     private var header: some View {
-        TodayHeaderView(period: period, twoPanes: false)
-            .modifier(TodayPaneMargins(pane: .header))
+        TodayHeaderView(
+            period: period,
+            twoPanes: false,
+            pendingReviewCount: session?.pendingReviewCount ?? 0,
+            rolloverBelowDate: dynamicTypeSize.isAccessibilitySize
+        )
+        .modifier(TodayPaneMargins(pane: .header))
     }
 
     private var segmentPicker: some View {

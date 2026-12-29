@@ -1,5 +1,18 @@
 import SwiftUI
+import UIKit
 import DuoPlannerCore
+
+enum TodayDayRefresh {
+    static func period(now: Date, timeZone: TimeZone) -> PeriodKey {
+        PeriodKey.day(containing: now, timeZone: timeZone)
+    }
+
+    static func nextMidnight(after now: Date, timeZone: TimeZone) -> Date? {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        return calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now))
+    }
+}
 
 struct RootShellView: View {
     @Bindable var router: PlannerRouter
@@ -10,26 +23,42 @@ struct RootShellView: View {
     @State private var taskRepository: SwiftDataTaskRepository?
     @State private var todayPeriod: PeriodKey
     @State private var currentNow: Date
-    private let nowOverride: Date?
+    private let clock: () -> Date
+    private let timeZone: TimeZone
     private let calendarProvider: any CalendarEventProvider
     #if DEBUG
     @State private var postureOverride: DisplayPostureOverride
 
-    init(router: PlannerRouter, postureOverride: DisplayPostureOverride = .automatic, now: Date? = nil, timeZone: TimeZone = .current, calendarProvider: any CalendarEventProvider = EventKitCalendarProvider()) {
+    init(
+        router: PlannerRouter,
+        postureOverride: DisplayPostureOverride = .automatic,
+        now: Date? = nil,
+        clock: (() -> Date)? = nil,
+        timeZone: TimeZone = .current,
+        calendarProvider: any CalendarEventProvider = EventKitCalendarProvider()
+    ) {
         self.router = router
-        self.nowOverride = now
+        self.clock = clock ?? { now ?? Date() }
+        self.timeZone = timeZone
         self.calendarProvider = calendarProvider
-        let resolvedNow = now ?? Date()
+        let resolvedNow = (clock ?? { now ?? Date() })()
         _postureOverride = State(initialValue: postureOverride)
         _currentNow = State(initialValue: resolvedNow)
         _todayPeriod = State(initialValue: PeriodKey.day(containing: resolvedNow, timeZone: timeZone))
     }
     #else
-    init(router: PlannerRouter, now: Date? = nil, timeZone: TimeZone = .current, calendarProvider: any CalendarEventProvider = EventKitCalendarProvider()) {
+    init(
+        router: PlannerRouter,
+        now: Date? = nil,
+        clock: (() -> Date)? = nil,
+        timeZone: TimeZone = .current,
+        calendarProvider: any CalendarEventProvider = EventKitCalendarProvider()
+    ) {
         self.router = router
-        self.nowOverride = now
+        self.clock = clock ?? { now ?? Date() }
+        self.timeZone = timeZone
         self.calendarProvider = calendarProvider
-        let resolvedNow = now ?? Date()
+        let resolvedNow = (clock ?? { now ?? Date() })()
         _currentNow = State(initialValue: resolvedNow)
         _todayPeriod = State(initialValue: PeriodKey.day(containing: resolvedNow, timeZone: timeZone))
     }
@@ -66,21 +95,39 @@ struct RootShellView: View {
             if session == nil {
                 session = SpreadSession(
                     repository: SwiftDataGoalRepository(context: modelContext),
-                    calendar: calendarProvider
+                    calendar: calendarProvider,
+                    rollover: DefaultRolloverService(store: SwiftDataRolloverStore(context: modelContext))
                 )
             }
             await session?.load(period: todayPeriod)
         }
+        .task { await watchMidnight() }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active {
-                currentNow = nowOverride ?? Date()
-                let next = PeriodKey.day(containing: currentNow, timeZone: .current)
-                if next == todayPeriod {
-                    Task { await session?.load(period: todayPeriod) }
-                } else {
-                    todayPeriod = next
-                }
-            }
+            if phase == .active { refreshFromClock() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
+            refreshFromClock()
+        }
+    }
+
+    private func refreshFromClock() {
+        currentNow = clock()
+        let next = TodayDayRefresh.period(now: currentNow, timeZone: timeZone)
+        if next == todayPeriod {
+            Task { await session?.load(period: todayPeriod) }
+        } else {
+            todayPeriod = next
+        }
+    }
+
+    private func watchMidnight() async {
+        while !Task.isCancelled {
+            let now = clock()
+            let midnight = TodayDayRefresh.nextMidnight(after: now, timeZone: timeZone) ?? now.addingTimeInterval(60)
+            let delay = max(midnight.timeIntervalSince(now), 1)
+            try? await Task.sleep(for: .seconds(delay))
+            guard !Task.isCancelled else { return }
+            refreshFromClock()
         }
     }
 
