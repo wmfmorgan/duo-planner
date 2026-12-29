@@ -22,6 +22,7 @@ struct TodayRolloverTests {
         #expect(TodayRolloverCopy.applyTitle(2) == "Apply Rollover Decisions (2)")
         #expect(TodayRolloverCopy.pillHint(0) == "Opens Rollover Review.")
         #expect(TodayRolloverCopy.pillHint(1) == "1 unfinished goal rolled over. Opens Rollover Review.")
+        #expect(TodayRolloverCopy.reviewHint == "Opens Rollover Review.")
     }
 
     @Test func fromDayCopyUsesWeekdayMonthAndDay() throws {
@@ -66,6 +67,33 @@ struct TodayRolloverTests {
         #expect(TodayInk.bannerBorder == Color(red: 0xFD / 255, green: 0xE6 / 255, blue: 0x8A / 255))
         #expect(TodayInk.primary == Color(red: 0x1C / 255, green: 0x19 / 255, blue: 0x17 / 255))
         #expect(TodayInk.secondary == Color(red: 0x57 / 255, green: 0x53 / 255, blue: 0x4E / 255))
+        #expect(TodayInk.quietFill == Color(red: 0xEF / 255, green: 0xEC / 255, blue: 0xE5 / 255))
+        #expect(TodayInk.accent == Color(red: 0x1D / 255, green: 0x4E / 255, blue: 0xD8 / 255))
+        #expect(TodayInk.hairline == Color(red: 0xE6 / 255, green: 0xE1 / 255, blue: 0xD8 / 255))
+    }
+
+    @Test func pendingPillUsesAmberFillBorderAndPrimaryInk() {
+        #expect(TodayInk.bannerFill == Color(red: 0xFE / 255, green: 0xF3 / 255, blue: 0xC7 / 255))
+        #expect(TodayInk.bannerBorder == Color(red: 0xFD / 255, green: 0xE6 / 255, blue: 0x8A / 255))
+        #expect(TodayInk.primary == Color(red: 0x1C / 255, green: 0x19 / 255, blue: 0x17 / 255))
+        #expect(TodayRolloverCopy.header(2) == "Rollover (2)")
+    }
+
+    @Test func quietPillUsesSecondaryFillAndInkAndStaysVisibleAtZero() async throws {
+        #expect(TodayInk.quietFill == Color(red: 0xEF / 255, green: 0xEC / 255, blue: 0xE5 / 255))
+        #expect(TodayInk.secondary == Color(red: 0x57 / 255, green: 0x53 / 255, blue: 0x4E / 255))
+        #expect(TodayRolloverCopy.header(0) == "Rollover")
+        let fixture = try await makeRolloverFixture(
+            size: CGSize(width: 951, height: 669),
+            posture: unfoldedLayout(size: CGSize(width: 951, height: 669), division: nil),
+            pending: 0
+        )
+        defer { fixture.host.close() }
+        #expect(await fixture.waitUntilIdentifier("today-rollover-count"))
+        #expect(fixture.measuredFrame("today-rollover-banner") == nil)
+        let count = try #require(fixture.measuredFrame("today-rollover-count"))
+        #expect(count.width >= 44)
+        #expect(count.height >= 44)
     }
 
     @Test func bannerGlyphSitsLeadingOfBannerText() async throws {
@@ -184,7 +212,7 @@ struct TodayRolloverTests {
         )
         defer { fixture.host.close() }
         #expect(await fixture.waitUntilIdentifier("today-quick-add"))
-        #expect(fixture.measuredFrame("today-rollover-count") == nil)
+        #expect(await fixture.waitUntilIdentifier("today-rollover-count"))
         #expect(fixture.measuredFrame("today-rollover-banner") == nil)
     }
 
@@ -201,9 +229,120 @@ struct TodayRolloverTests {
         #expect(fixture.session.pendingReviewCount == 0)
         let hidden = await waitUntil {
             fixture.frames.values["today-rollover-banner"] == nil
-                && fixture.frames.values["today-rollover-count"] == nil
+                && fixture.frames.values["today-rollover-count"] != nil
         }
         #expect(hidden)
+    }
+
+    @Test func pillAndReviewMeetFortyFourPointHitArea() async throws {
+        let fixture = try await makeRolloverFixture(
+            size: CGSize(width: 951, height: 669),
+            posture: unfoldedLayout(size: CGSize(width: 951, height: 669), division: nil)
+        )
+        defer { fixture.host.close() }
+        #expect(await fixture.waitUntilIdentifier("today-rollover-count"))
+        #expect(await fixture.waitUntilIdentifier("today-rollover-review"))
+        let count = try #require(fixture.measuredFrame("today-rollover-count"))
+        let review = try #require(fixture.measuredFrame("today-rollover-review"))
+        #expect(count.width >= 44)
+        #expect(count.height >= 44)
+        #expect(review.width >= 44)
+        #expect(review.height >= 44)
+    }
+
+    @Test func bannerReviewSitsTrailingInsideBannerPadding() async throws {
+        let fixture = try await makeRolloverFixture(
+            size: CGSize(width: 951, height: 669),
+            posture: unfoldedLayout(size: CGSize(width: 951, height: 669), division: nil)
+        )
+        defer { fixture.host.close() }
+        #expect(await fixture.waitUntilIdentifier("today-rollover-banner"))
+        #expect(await fixture.waitUntilIdentifier("today-rollover-review"))
+        #expect(await fixture.waitUntilIdentifier("today-rollover-banner-text"))
+        let banner = try #require(fixture.measuredFrame("today-rollover-banner"))
+        let review = try #require(fixture.measuredFrame("today-rollover-review"))
+        let text = try #require(fixture.measuredFrame("today-rollover-banner-text"))
+        #expect(review.maxX <= banner.maxX - 16 + 1)
+        #expect(review.minX >= text.maxX - 1)
+        #expect(review.minY >= banner.minY + 16 - 1)
+    }
+
+    @Test func pillTapPresentsRolloverReview() async throws {
+        let fixture = try await makeRolloverFixture(
+            size: CGSize(width: 951, height: 669),
+            posture: unfoldedLayout(size: CGSize(width: 951, height: 669), division: nil)
+        )
+        defer { fixture.host.close() }
+        #expect(await fixture.waitUntilIdentifier("today-rollover-count"))
+        #expect(activateAccessibilityIdentifier("today-rollover-count", in: fixture.host.window))
+        let presented = await waitUntil {
+            fixture.router.presentedSheet == .rolloverReview
+        }
+        #expect(presented)
+    }
+
+    @Test func bannerReviewPresentsRolloverReview() async throws {
+        let fixture = try await makeRolloverFixture(
+            size: CGSize(width: 951, height: 669),
+            posture: unfoldedLayout(size: CGSize(width: 951, height: 669), division: nil)
+        )
+        defer { fixture.host.close() }
+        #expect(await fixture.waitUntilIdentifier("today-rollover-review"))
+        #expect(activateAccessibilityIdentifier("today-rollover-review", in: fixture.host.window))
+        let presented = await waitUntil {
+            fixture.router.presentedSheet == .rolloverReview
+        }
+        #expect(presented)
+    }
+
+    @Test func onePaneHasNoBannerAndPillStillPresentsSheet() async throws {
+        let fixture = try await makeRolloverFixture(
+            size: CGSize(width: 390, height: 844),
+            posture: .folded
+        )
+        defer { fixture.host.close() }
+        #expect(await fixture.waitUntilIdentifier("today-rollover-count"))
+        #expect(fixture.measuredFrame("today-rollover-banner") == nil)
+        #expect(activateAccessibilityIdentifier("today-rollover-count", in: fixture.host.window))
+        let presented = await waitUntil {
+            fixture.router.presentedSheet == .rolloverReview
+        }
+        #expect(presented)
+    }
+
+    @Test func accessibilitySideBySideTodayTitleKeepsWordWidth() async throws {
+        let size = CGSize(width: 951, height: 669)
+        let fixture = try await makeRolloverFixture(
+            size: size,
+            posture: unfoldedLayout(size: size, division: nil),
+            typeSize: .accessibility3
+        )
+        defer { fixture.host.close() }
+        #expect(await fixture.waitUntilIdentifier("today-title"))
+        #expect(await fixture.waitUntilIdentifier("today-date"))
+        let title = try #require(fixture.measuredFrame("today-title"))
+        let date = try #require(fixture.measuredFrame("today-date"))
+        #expect(title.width > title.height)
+        #expect(title.width > 80)
+        #expect(date.width > 80)
+    }
+
+    @Test func accessibilitySideBySideBannerAndCalendarCardKeepWordWidth() async throws {
+        let size = CGSize(width: 951, height: 669)
+        let fixture = try await makeRolloverFixture(
+            size: size,
+            posture: unfoldedLayout(size: size, division: nil),
+            typeSize: .accessibility3,
+            useCalendarPane: true
+        )
+        defer { fixture.host.close() }
+        #expect(await fixture.waitUntilIdentifier("today-rollover-banner-text"))
+        #expect(await fixture.waitUntilIdentifier("today-calendar-card-title"))
+        let bannerText = try #require(fixture.measuredFrame("today-rollover-banner-text"))
+        let cardTitle = try #require(fixture.measuredFrame("today-calendar-card-title"))
+        #expect(bannerText.width > 80)
+        #expect(cardTitle.width > 80)
+        #expect(bannerText.width > bannerText.height)
     }
 
     @Test func hostedShellDayChangeKeepsTabAndUpdatesToday() async throws {
@@ -245,6 +384,7 @@ private final class ClockBox {
 private struct RolloverFixture {
     var host: HostedTodaySpread
     var session: SpreadSession
+    var router: PlannerRouter
     var frames: RolloverFrameBox
     var size: CGSize
     var day: PeriodKey
@@ -264,7 +404,8 @@ private func makeRolloverFixture(
     size: CGSize,
     posture: DisplayPosture,
     typeSize: DynamicTypeSize = .large,
-    pending: Int = 2
+    pending: Int = 2,
+    useCalendarPane: Bool = false
 ) async throws -> RolloverFixture {
     let day = try #require(PeriodKey(rawValue: "2026-04-15"))
     let schema = Schema(versionedSchema: DuoPlannerSchemaV3.self)
@@ -284,7 +425,11 @@ private func makeRolloverFixture(
     let router = PlannerRouter(activeSpread: day)
     let host = try HostedTodaySpread(size: size) {
         TodaySpreadView(period: day, router: router, session: session) {
-            Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity)
+            if useCalendarPane {
+                TodayCalendarTimelinePane(period: day, session: session)
+            } else {
+                Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
         } right: {
             TodayGoalsTasksPane(
                 period: day,
@@ -296,5 +441,35 @@ private func makeRolloverFixture(
         .environment(\.displayPosture, posture)
         .environment(\.dynamicTypeSize, typeSize)
     }
-    return RolloverFixture(host: host, session: session, frames: frames, size: size, day: day)
+    return RolloverFixture(
+        host: host,
+        session: session,
+        router: router,
+        frames: frames,
+        size: size,
+        day: day
+    )
+}
+
+@MainActor
+private func activateAccessibilityIdentifier(_ identifier: String, in view: UIView) -> Bool {
+    if view.accessibilityIdentifier == identifier {
+        return view.accessibilityActivate()
+    }
+    if let elements = view.accessibilityElements {
+        for element in elements {
+            if let object = element as? NSObject, object.accessibilityIdentifier == identifier {
+                return object.accessibilityActivate()
+            }
+            if let child = element as? UIView, activateAccessibilityIdentifier(identifier, in: child) {
+                return true
+            }
+        }
+    }
+    for subview in view.subviews {
+        if activateAccessibilityIdentifier(identifier, in: subview) {
+            return true
+        }
+    }
+    return false
 }
