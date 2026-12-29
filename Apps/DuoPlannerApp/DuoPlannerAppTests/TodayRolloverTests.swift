@@ -9,9 +9,46 @@ import DuoPlannerCore
 @Suite(.serialized)
 struct TodayRolloverTests {
     @Test func rolloverCopyUsesSingularAndPluralSummaries() {
+        #expect(TodayRolloverCopy.header(0) == "Rollover")
         #expect(TodayRolloverCopy.header(3) == "Rollover (3)")
         #expect(TodayRolloverCopy.summary(1) == "1 unfinished goal rolled over")
         #expect(TodayRolloverCopy.summary(3) == "3 unfinished goals rolled over")
+        #expect(TodayRolloverCopy.unfinishedTitle(1) == "1 Unfinished Day Goal")
+        #expect(TodayRolloverCopy.unfinishedTitle(3) == "3 Unfinished Day Goals")
+        #expect(TodayRolloverCopy.itemCount(1) == "1 item")
+        #expect(TodayRolloverCopy.itemCount(3) == "3 items")
+        #expect(TodayRolloverCopy.goalCount(1) == "1 goal")
+        #expect(TodayRolloverCopy.goalCount(2) == "2 goals")
+        #expect(TodayRolloverCopy.applyTitle(2) == "Apply Rollover Decisions (2)")
+        #expect(TodayRolloverCopy.pillHint(0) == "Opens Rollover Review.")
+        #expect(TodayRolloverCopy.pillHint(1) == "1 unfinished goal rolled over. Opens Rollover Review.")
+    }
+
+    @Test func fromDayCopyUsesWeekdayMonthAndDay() throws {
+        let period = try #require(PeriodKey(rawValue: "2026-04-14"))
+        let text = try #require(
+            TodayRolloverCopy.fromDay(
+                period,
+                locale: Locale(identifier: "en_US_POSIX"),
+                timeZone: .gmt
+            )
+        )
+        #expect(text == "From Tuesday, Apr 14")
+    }
+
+    @Test func lastCheckedCopyUsesLocaleShortTime() throws {
+        let date = try #require(ISO8601DateFormatter().date(from: "2026-04-15T18:05:00Z"))
+        let text = TodayRolloverCopy.lastChecked(
+            date,
+            locale: Locale(identifier: "en_US_POSIX"),
+            timeZone: .gmt
+        )
+        #expect(text == "Last checked: Today at 6:05\u{202f}PM")
+    }
+
+    @Test func sheetStatusInkMatchesGoalStatus() {
+        #expect(TodayInk.statusName(.doing) == "Doing")
+        #expect(TodayInk.symbol(.doing) == "circle.lefthalf.filled")
     }
 
     @Test func dayRefreshAdvancesPeriodAndKeepsNextMidnight() throws {
@@ -25,10 +62,10 @@ struct TodayRolloverTests {
     }
 
     @Test func bannerTokensMatchUXLock() {
-        #expect(TodayRolloverInk.bannerFill == Color(red: 0xFE / 255, green: 0xF3 / 255, blue: 0xC7 / 255))
-        #expect(TodayRolloverInk.bannerBorder == Color(red: 0xFD / 255, green: 0xE6 / 255, blue: 0x8A / 255))
-        #expect(TodayRolloverInk.primary == Color(red: 0x1C / 255, green: 0x19 / 255, blue: 0x17 / 255))
-        #expect(TodayRolloverInk.secondary == Color(red: 0x57 / 255, green: 0x53 / 255, blue: 0x4E / 255))
+        #expect(TodayInk.bannerFill == Color(red: 0xFE / 255, green: 0xF3 / 255, blue: 0xC7 / 255))
+        #expect(TodayInk.bannerBorder == Color(red: 0xFD / 255, green: 0xE6 / 255, blue: 0x8A / 255))
+        #expect(TodayInk.primary == Color(red: 0x1C / 255, green: 0x19 / 255, blue: 0x17 / 255))
+        #expect(TodayInk.secondary == Color(red: 0x57 / 255, green: 0x53 / 255, blue: 0x4E / 255))
     }
 
     @Test func bannerGlyphSitsLeadingOfBannerText() async throws {
