@@ -84,7 +84,7 @@ final class TodayRolloverUITests: XCTestCase {
         let strictOptions = XCTExpectedFailure.Options()
         strictOptions.isStrict = true
         XCTExpectFailure(
-            "Narrow-pane AX XL: Rollover pill overflows the ~210pt right pane; fixed in the narrow-pane AX follow-up PR after #37.",
+            "Narrow-pane AX XL: Rollover pill overflows the ~210pt right pane (see #38); fixed in the narrow-pane AX follow-up PR after #37.",
             options: strictOptions
         ) {
             XCTAssertGreaterThanOrEqual(
