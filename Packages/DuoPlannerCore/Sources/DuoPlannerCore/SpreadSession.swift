@@ -41,16 +41,19 @@ public final class SpreadSession {
     private let repository: any GoalRepository
     private let calendar: any CalendarEventProvider
     private let rollover: (any RolloverService)?
+    private let now: @Sendable () -> Date
     private var loadGeneration = 0
 
     public init(
         repository: any GoalRepository,
         calendar: any CalendarEventProvider,
-        rollover: (any RolloverService)? = nil
+        rollover: (any RolloverService)? = nil,
+        now: @escaping @Sendable () -> Date = Date.init
     ) {
         self.repository = repository
         self.calendar = calendar
         self.rollover = rollover
+        self.now = now
     }
 
     public func load(period: PeriodKey) async {
@@ -60,7 +63,7 @@ public final class SpreadSession {
         if period.level == .day, let rollover {
             do {
                 _ = try await rollover.runRollover(today: period)
-                lastRolloverCheckedAt = Date()
+                lastRolloverCheckedAt = now()
             } catch {
                 rolloverError = Self.rolloverErrorMessage
             }
