@@ -19,11 +19,10 @@ struct TodayRolloverCountLabel: View {
         }
         .buttonStyle(.plain)
         .frame(
-            minWidth: 44,
+            minWidth: usesPlainAccessibilityLabel ? nil : 44,
             minHeight: 44,
             alignment: usesPlainAccessibilityLabel ? .trailing : .center
         )
-        .frame(maxWidth: usesPlainAccessibilityLabel ? .infinity : nil, alignment: .trailing)
         .contentShape(Rectangle())
         .accessibilityLabel(TodayRolloverCopy.header(count))
         .accessibilityHint(TodayRolloverCopy.pillHint(count))
@@ -45,7 +44,6 @@ struct TodayRolloverCountLabel: View {
             .foregroundStyle(TodayInk.accent)
             .multilineTextAlignment(.trailing)
             .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .trailing)
     }
 
     private var capsuleLabel: some View {

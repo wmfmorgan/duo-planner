@@ -188,6 +188,23 @@ struct TodayRolloverTests {
         #expect(count.maxY <= banner.minY + 1)
     }
 
+    @Test func accessibilityXLSideBySideKeepsCountFrameInRightPane() async throws {
+        let size = CGSize(width: 951, height: 669)
+        let fixture = try await makeRolloverFixture(
+            size: size,
+            posture: unfoldedLayout(size: size, division: nil),
+            typeSize: .accessibility3
+        )
+        defer { fixture.host.close() }
+        #expect(await fixture.waitUntilIdentifier("today-rollover-count"))
+        let count = try #require(fixture.measuredFrame("today-rollover-count"))
+        let layout = DisplayPosture.spreadLayout(
+            contentBounds: CGRect(origin: .zero, size: size),
+            division: nil
+        )
+        #expect(count.minX >= layout.second.minX)
+    }
+
     @Test func accessibilityOnePanePutsCountOnItsOwnLineUnderTheDate() async throws {
         let fixture = try await makeRolloverFixture(
             size: CGSize(width: 390, height: 844),
