@@ -45,7 +45,7 @@ struct TodayRolloverCountLabel: View {
     var body: some View {
         Button(action: { openRollover?() }) {
             Text(TodayRolloverCopy.header(count)).font(.subheadline.weight(.semibold)).monospacedDigit()
-                .foregroundStyle(count > 0 ? TodayInk.primary : TodayInk.secondary)
+                .foregroundStyle(count > 0 ? TodayInk.primary : TodayInk.accent)
                 .padding(.horizontal, 10).frame(minWidth: 44, minHeight: 44)
                 .background(count > 0 ? TodayInk.bannerFill : TodayInk.hairline.opacity(0.35), in: Capsule())
                 .overlay(Capsule().stroke(count > 0 ? TodayInk.bannerBorder : .clear, lineWidth: 1))
@@ -72,7 +72,7 @@ struct TodayRolloverBanner: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityElement(children: .ignore).accessibilityLabel(TodayRolloverCopy.summary(count))
-                .accessibilityAddTraits(.isStaticText).accessibilityIdentifier("today-rollover-banner")
+                .accessibilityAddTraits(.isStaticText).accessibilityIdentifier("today-rollover-banner-summary")
                 Button("Review") { onReview?() }
                     .font(.subheadline.weight(.semibold)).foregroundStyle(TodayInk.accent)
                     .padding(.horizontal, 10).frame(minWidth: 44, minHeight: 44)
@@ -84,6 +84,7 @@ struct TodayRolloverBanner: View {
             .padding(16)
             .background(TodayInk.bannerFill, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(TodayInk.bannerBorder, lineWidth: 1))
+            .todayMeasured("today-rollover-banner")
         }
     }
 }

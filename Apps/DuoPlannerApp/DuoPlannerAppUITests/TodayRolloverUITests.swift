@@ -18,7 +18,7 @@ final class TodayRolloverUITests: XCTestCase {
         unfoldForTwoPanes()
 
         let count = app.buttons["today-rollover-count"]
-        let banner = app.staticTexts["today-rollover-banner"]
+        let banner = app.staticTexts["today-rollover-banner-summary"]
         let review = app.buttons["today-rollover-review"]
         XCTAssertTrue(count.waitForExistence(timeout: 10), "Rollover pill missing")
         XCTAssertTrue(banner.waitForExistence(timeout: 10), "Rollover banner accessibility element missing")
@@ -152,10 +152,12 @@ final class TodayRolloverUITests: XCTestCase {
         launchRollover(accessibilitySize: false, trio: true)
         app.buttons["today-rollover-count"].tap()
         XCTAssertTrue(app.staticTexts["UI Rolled Parent"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["Following parent goal"].waitForExistence(timeout: 5))
+        let childCard = app.otherElements.matching(NSPredicate(format: "label CONTAINS %@", "Following parent goal")).firstMatch
+        XCTAssertTrue(childCard.waitForExistence(timeout: 5))
         let tomorrow = app.buttons.matching(NSPredicate(format: "label == %@", "Tomorrow")).element(boundBy: 0)
         tomorrow.tap()
-        XCTAssertTrue(app.staticTexts["Following parent goal"].exists)
+        XCTAssertTrue(childCard.exists)
+        XCTAssertTrue(childCard.label.contains("Following parent goal"))
     }
 
     func testCompactSheetShowsOneColumn() {
@@ -195,7 +197,9 @@ final class TodayRolloverUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Rollover Review"].waitForExistence(timeout: 5))
         let keep = app.buttons.matching(NSPredicate(format: "label == %@", "Keep Today")).element(boundBy: 0)
         XCTAssertTrue(keep.waitForExistence(timeout: 5))
-        keep.swipeUp()
+        let scroll = app.scrollViews.firstMatch
+        scroll.swipeUp()
+        if !keep.isHittable { scroll.swipeUp() }
         attachScreenshot(named: "D14-AX")
     }
 

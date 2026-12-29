@@ -92,7 +92,7 @@ struct TodayRolloverReviewSheet: View {
                 Text(note).font(.footnote).foregroundStyle(TodayInk.secondary)
             }
         }
-        .padding(EdgeInsets(top: 16, leading: parent == nil ? 16 : 32, bottom: 16, trailing: 16)).todayCard()
+        .padding(16).todayCard().padding(.leading, parent == nil ? 0 : 16)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("today-rollover-goal-\(goal.id.uuidString)")
         .todayMeasured("today-rollover-goal-\(goal.id.uuidString)")
@@ -115,11 +115,11 @@ struct TodayRolloverReviewSheet: View {
         let selected = resolved[goal.id] ?? .keepToday
         let buttons = [RolloverChoice.keepToday, .tomorrow, .cancel].map { choice in
             Button { tap(goal, choice) } label: {
-                HStack(spacing: 4) {
+                HStack(spacing: 2) {
                     if selected == choice { Image(systemName: "checkmark") }
                     Text(choice == .keepToday ? "Keep Today" : choice == .tomorrow ? "Tomorrow" : "Cancel Goal").lineLimit(1)
                 }
-                .font(.subheadline.weight(.semibold)).foregroundStyle(selected == choice ? Color.white : TodayInk.primary).padding(.horizontal, 6)
+                .font(.subheadline.weight(.semibold)).foregroundStyle(selected == choice ? Color.white : TodayInk.primary).padding(.horizontal, 4)
                 .frame(maxWidth: .infinity, minHeight: 44)
                 .background(selected == choice ? TodayInk.accent : Color.white, in: RoundedRectangle(cornerRadius: 12))
                 .overlay(RoundedRectangle(cornerRadius: 12).stroke(selected == choice ? Color.clear : TodayInk.hairline, lineWidth: 1))
