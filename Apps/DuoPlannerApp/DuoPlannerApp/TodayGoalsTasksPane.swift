@@ -68,7 +68,7 @@ struct TodayGoalsTasksPane: View {
     }
 
     private var quickAddField: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: narrowTwoPane ? 4 : 6) {
             Image(systemName: "plus").foregroundStyle(TodayInk.accent)
             TextField(narrowTwoPane ? "Add goal" : "Add today's goal…", text: Bindable(session).draftTitle)
                 .lineLimit(1)
@@ -77,7 +77,7 @@ struct TodayGoalsTasksPane: View {
                 .accessibilityIdentifier("today-quick-add-field")
                 .todayMeasured("today-quick-add-field")
         }
-        .padding(.horizontal, 6).frame(minHeight: 44).frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, narrowTwoPane ? 4 : 6).frame(minHeight: 44).frame(maxWidth: .infinity, alignment: .leading)
         .background(Color.white, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         .layoutPriority(narrowTwoPane ? 1 : 0)
     }
@@ -107,7 +107,7 @@ struct TodayGoalsTasksPane: View {
                 }
             }
         }
-        .padding(16).todayCard()
+        .padding(.horizontal, narrowTwoPane ? 8 : 16).padding(.vertical, 16).todayCard()
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("today-quick-add").todayMeasured("today-quick-add")
     }
