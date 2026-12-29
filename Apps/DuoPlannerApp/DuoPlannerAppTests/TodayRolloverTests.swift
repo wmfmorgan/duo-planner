@@ -295,6 +295,59 @@ struct TodayRolloverTests {
         #expect(review.maxY > text.minY)
     }
 
+    @Test func accessibilityNarrowTwoPaneHidesCountWhenPendingAndShowsQuietGoalsButton() async throws {
+        let size = CGSize(width: 444, height: 669)
+        let pending = try await makeRolloverFixture(
+            size: size,
+            posture: unfoldedLayout(size: size, division: nil),
+            typeSize: .accessibility3,
+            pending: 2
+        )
+        defer { pending.host.close() }
+        #expect(await pending.waitUntilIdentifier("today-rollover-banner"))
+        #expect(pending.measuredFrame("today-rollover-count") == nil)
+        let banner = try #require(pending.measuredFrame("today-rollover-banner"))
+        let review = try #require(pending.measuredFrame("today-rollover-review"))
+        let text = try #require(pending.measuredFrame("today-rollover-banner-text"))
+        #expect(review.minY >= text.maxY - 1)
+        #expect(banner.maxX <= size.width - 20 + 1)
+
+        let quiet = try await makeRolloverFixture(
+            size: size,
+            posture: unfoldedLayout(size: size, division: nil),
+            typeSize: .accessibility3,
+            pending: 0
+        )
+        defer { quiet.host.close() }
+        #expect(await quiet.waitUntilIdentifier("today-rollover-count"))
+        #expect(quiet.measuredFrame("today-rollover-banner") == nil)
+        let count = try #require(quiet.measuredFrame("today-rollover-count"))
+        let layout = DisplayPosture.spreadLayout(contentBounds: CGRect(origin: .zero, size: size), division: nil)
+        #expect(count.minX >= layout.second.minX + 20 - 1)
+        #expect(count.maxX <= layout.second.maxX - 20 + 1)
+        #expect(count.height >= 44)
+    }
+
+    @Test func regularNarrowTwoPaneKeepsHeaderPillAndStacksQuickAdd() async throws {
+        let size = CGSize(width: 444, height: 669)
+        let fixture = try await makeRolloverFixture(
+            size: size,
+            posture: unfoldedLayout(size: size, division: nil)
+        )
+        defer { fixture.host.close() }
+        #expect(await fixture.waitUntilIdentifier("today-rollover-count"))
+        #expect(await fixture.waitUntilIdentifier("today-quick-add-field"))
+        #expect(await fixture.waitUntilIdentifier("today-quick-add-button"))
+        let count = try #require(fixture.measuredFrame("today-rollover-count"))
+        let field = try #require(fixture.measuredFrame("today-quick-add-field"))
+        let add = try #require(fixture.measuredFrame("today-quick-add-button"))
+        let layout = DisplayPosture.spreadLayout(contentBounds: CGRect(origin: .zero, size: size), division: nil)
+        #expect(count.minX >= layout.second.minX - 1)
+        #expect(count.maxX <= layout.second.maxX - 20 + 1)
+        #expect(add.minY >= field.maxY - 1)
+        #expect(field.maxX <= layout.second.maxX - 20 + 1)
+    }
+
     @Test func bannerTextKeepsWidthAndReviewDoesNotOverlapAtNarrowPane() async throws {
         let frames = RolloverFrameBox()
         let router = PlannerRouter()

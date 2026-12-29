@@ -21,6 +21,17 @@ struct TodayHeaderTests {
         try assertCanvasEdgesAndBarStrip(shell)
     }
 
+    @Test func todayNarrowSideBySideProbeMarginsAre20OnBothPaneEdges() async throws {
+        let size = CGSize(width: 444, height: 669)
+        let host = try HostedTodaySpread(
+            size: size,
+            posture: unfoldedLayout(size: size, division: nil)
+        )
+        defer { host.close() }
+        #expect(await host.waitForProbes())
+        try assertSideBySideMargins(host, outer: 20, gutter: 20)
+    }
+
     @Test func todaySideBySideProbeMarginsAre24OutsideAnd16AtTheGutter() async throws {
         let host = try HostedTodaySpread(
             size: CGSize(width: 951, height: 669),
