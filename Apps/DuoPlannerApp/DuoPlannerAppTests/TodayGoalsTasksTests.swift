@@ -138,6 +138,38 @@ struct TodayGoalsTasksTests {
         #expect(card.maxX <= 390 + 1)
     }
 
+    @Test(arguments: [DynamicTypeSize.large, .xxxLarge, .accessibilityExtraLarge])
+    func narrowTwoPaneGoalRowKeepsTitlePillAndPercentInsidePane(typeSize: DynamicTypeSize) async throws {
+        let size = CGSize(width: 444, height: 669)
+        let fixture = try await makeFixture(
+            size: size,
+            posture: unfoldedLayout(size: size, division: nil),
+            typeSize: typeSize
+        )
+        defer { fixture.host.close() }
+        let goal = try #require(fixture.session.goals.first { $0.title == "Ship pane" })
+        #expect(await fixture.waitUntilIdentifier("today-goal-title-\(goal.id.uuidString)"))
+        #expect(await fixture.waitUntilIdentifier("today-goal-domain-\(goal.id.uuidString)"))
+        #expect(await fixture.waitUntilIdentifier("today-goal-percent-\(goal.id.uuidString)"))
+        let layout = DisplayPosture.spreadLayout(contentBounds: CGRect(origin: .zero, size: size), division: nil)
+        let pane = layout.second
+        let title = try #require(fixture.measuredFrame("today-goal-title-\(goal.id.uuidString)"))
+        let pill = try #require(fixture.measuredFrame("today-goal-domain-\(goal.id.uuidString)"))
+        let percent = try #require(fixture.measuredFrame("today-goal-percent-\(goal.id.uuidString)"))
+        let status = try #require(fixture.measuredFrame("today-goal-status-\(goal.id.uuidString)"))
+        #expect(status.width >= 44 - 0.01 && status.height >= 44 - 0.01)
+        #expect(title.minX >= status.maxX - 1)
+        #expect(title.width >= pane.width - 20 - 20 - 16 - 16 - 44 - 8 - 8)
+        for (name, frame) in [("title", title), ("pill", pill), ("percent", percent)] {
+            #expect(frame.minX >= pane.minX - 1, "\(name) crosses the pane leading edge")
+            #expect(frame.maxX <= pane.maxX + 1, "\(name) crosses the pane trailing edge")
+        }
+        #expect(pill.minY >= title.maxY - 1)
+        #expect(pill.height <= 40)
+        #expect(percent.height <= 36)
+        #expect(percent.width >= 18)
+    }
+
     @Test func twoPaneGoalsKeepsSystemScrollIndicators() async throws {
         let fixture = try await makeFixture(
             size: CGSize(width: 951, height: 669),

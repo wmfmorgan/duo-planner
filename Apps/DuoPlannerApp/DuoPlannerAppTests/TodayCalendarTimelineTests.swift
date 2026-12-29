@@ -87,6 +87,50 @@ struct TodayCalendarTimelineTests {
         #expect(TodayCalendarTimelinePane.accessibilityLabel(standup, calendar: gmtCalendar).contains("read-only Apple Calendar event"))
     }
 
+    @Test(arguments: [DynamicTypeSize.large, .xxxLarge, .accessibilityExtraLarge])
+    func narrowTwoPaneEventBlockPutsTimeAboveTitleInsidePane(typeSize: DynamicTypeSize) async throws {
+        let size = CGSize(width: 444, height: 669)
+        let day = try #require(PeriodKey(rawValue: "2026-04-15"))
+        let start = try #require(day.dateInterval()?.start.addingTimeInterval(9 * 3_600))
+        let title = "Quarterly planning workshop with the design leads"
+        let events = [
+            CalendarEventItem(
+                id: "workshop",
+                title: title,
+                start: start,
+                end: start.addingTimeInterval(3_600),
+                calendarName: "Work",
+                calendarColor: CalendarSRGB(red: 0.11, green: 0.31, blue: 0.85)
+            )
+        ]
+        let fixture = try await makeFixture(
+            status: .authorized,
+            events: events,
+            now: start.addingTimeInterval(1_800),
+            size: size,
+            posture: unfoldedLayout(size: size, division: nil),
+            typeSize: typeSize
+        )
+        defer { fixture.host.close() }
+        #expect(await fixture.waitUntilIdentifier("today-event-workshop"))
+        #expect(await fixture.waitUntilIdentifier("today-event-time-workshop"))
+        #expect(await fixture.waitUntilIdentifier("today-event-title-workshop"))
+        let layout = DisplayPosture.spreadLayout(contentBounds: CGRect(origin: .zero, size: size), division: nil)
+        let pane = layout.first
+        let block = try #require(fixture.measuredFrame("today-event-workshop"))
+        let time = try #require(fixture.measuredFrame("today-event-time-workshop"))
+        let titleFrame = try #require(fixture.measuredFrame("today-event-title-workshop"))
+        #expect(time.maxY <= titleFrame.minY + 1)
+        #expect(titleFrame.height <= 72)
+        #expect(block.height + 1 >= titleFrame.maxY - time.minY)
+        for (name, frame) in [("block", block), ("time", time), ("title", titleFrame)] {
+            #expect(frame.minX >= pane.minX - 1, "\(name) crosses the pane leading edge")
+            #expect(frame.maxX <= pane.maxX + 1, "\(name) crosses the pane trailing edge")
+        }
+        let event = try #require(events.first)
+        #expect(TodayCalendarTimelinePane.accessibilityLabel(event, calendar: gmtCalendar).contains(title))
+    }
+
     @Test func compactTimelineKeepsPaneWidthAt390() async throws {
         let fixture = try await makeFixture(
             status: .authorized,
