@@ -100,6 +100,11 @@ struct RootShellView: View {
                 )
             }
             await session?.load(period: todayPeriod)
+            #if DEBUG
+            if ProcessInfo.processInfo.arguments.contains("-presentRolloverReview") {
+                router.present(.rolloverReview)
+            }
+            #endif
         }
         .task { await watchMidnight() }
         .onChange(of: scenePhase) { _, phase in
@@ -108,7 +113,6 @@ struct RootShellView: View {
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
             refreshFromClock()
         }
-        .environment(\.todayOpenRollover) { router.present(.rolloverReview) }
         .sheet(isPresented: Binding(
             get: { router.presentedSheet == .rolloverReview },
             set: { if !$0 { router.dismissSheet() } }
