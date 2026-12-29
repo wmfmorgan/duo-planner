@@ -193,6 +193,9 @@ final class TodayRolloverUITests: XCTestCase {
         )
         app.buttons["today-rollover-count"].tap()
         XCTAssertTrue(app.navigationBars["Rollover Review"].waitForExistence(timeout: 5))
+        let keep = app.buttons.matching(NSPredicate(format: "label == %@", "Keep Today")).element(boundBy: 0)
+        XCTAssertTrue(keep.waitForExistence(timeout: 5))
+        keep.swipeUp()
         attachScreenshot(named: "D14-AX")
     }
 

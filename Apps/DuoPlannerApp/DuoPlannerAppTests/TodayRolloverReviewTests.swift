@@ -165,7 +165,7 @@ struct TodayRolloverReviewTests {
     @Test func manualCheckAddsNewGoalsAndKeepsOwnChoices() async throws {
         let fixture = try await makeReviewFixture(size: CGSize(width: 390, height: 844), posture: .folded)
         defer { fixture.host.close() }
-        var late = Goal(
+        let late = Goal(
             title: "Late",
             periodKey: try #require(PeriodKey(rawValue: "2026-04-14")),
             status: .doing,
@@ -181,6 +181,7 @@ struct TodayRolloverReviewTests {
 @MainActor
 private struct ReviewFixture {
     var host: HostedTodaySpread
+    var container: ModelContainer
     var session: SpreadSession
     var router: PlannerRouter
     var repo: SwiftDataGoalRepository
@@ -251,7 +252,7 @@ private func makeReviewFixture(
             .environment(\.dynamicTypeSize, DynamicTypeSize.large)
     }
     return ReviewFixture(
-        host: host, session: session, router: router, repo: repo,
+        host: host, container: container, session: session, router: router, repo: repo,
         frames: frames, day: day, parentID: parentID, childID: childID
     )
 }

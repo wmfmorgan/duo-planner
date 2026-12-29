@@ -29,9 +29,10 @@ struct TodayRolloverReviewSheet: View {
                             .frame(maxWidth: .infinity, minHeight: 44)
                             .background(TodayInk.accent, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                             .accessibilityIdentifier("today-rollover-apply")
+                            .todayMeasured("today-rollover-apply")
                     }
                     if let message = session.lastErrorMessage { Text(message).font(.caption).foregroundStyle(TodayInk.tertiary) }
-                }.padding(.horizontal, 20).padding(.vertical, 16)
+                }.padding(.horizontal, 16).padding(.vertical, 16)
             }
             .background(Color(red: 0xF7 / 255, green: 0xF5 / 255, blue: 0xF0 / 255))
             .navigationTitle("Rollover Review").navigationBarTitleDisplayMode(.inline)
@@ -93,9 +94,9 @@ struct TodayRolloverReviewSheet: View {
             choices(goal)
             if parent != nil { Text(caption(goal, parent: parent)).font(.footnote).foregroundStyle(TodayInk.secondary) }
         }
-        .padding(16).padding(.leading, parent == nil ? 0 : 16).todayCard()
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(parent.map { "\(goal.title), sub-goal of \($0.title), \(caption(goal, parent: parent))" } ?? goal.title)
+        .padding(EdgeInsets(top: 16, leading: parent == nil ? 16 : 32, bottom: 16, trailing: 16))
+        .todayCard()
+        .accessibilityElement(children: .combine)
         .accessibilityIdentifier("today-rollover-goal-\(goal.id.uuidString)")
         .todayMeasured("today-rollover-goal-\(goal.id.uuidString)")
     }
@@ -123,6 +124,7 @@ struct TodayRolloverReviewSheet: View {
                 }
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(selected == choice ? Color.white : TodayInk.primary)
+                .padding(.horizontal, 6)
                 .frame(maxWidth: .infinity, minHeight: 44)
                 .background(selected == choice ? TodayInk.accent : Color.white, in: RoundedRectangle(cornerRadius: 12))
                 .overlay(RoundedRectangle(cornerRadius: 12).stroke(selected == choice ? Color.clear : TodayInk.hairline, lineWidth: 1))
@@ -132,7 +134,7 @@ struct TodayRolloverReviewSheet: View {
         }
         return Group {
             if typeSize.isAccessibilitySize { VStack(spacing: 8) { ForEach(0..<3, id: \.self) { buttons[$0] } } }
-            else { HStack(spacing: 8) { ForEach(0..<3, id: \.self) { buttons[$0] } } }
+            else { HStack(spacing: 4) { ForEach(0..<3, id: \.self) { buttons[$0] } } }
         }
     }
 
@@ -172,8 +174,11 @@ struct TodayRolloverReviewSheet: View {
                 }
                 Spacer()
                 Image(systemName: "chevron.right").foregroundStyle(TodayInk.tertiary).accessibilityHidden(true)
-            }.frame(minHeight: 44)
-        }.buttonStyle(.plain).accessibilityIdentifier("today-rollover-manual-check")
+                }.frame(minHeight: 44)
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("today-rollover-manual-check")
+        .todayMeasured("today-rollover-manual-check")
     }
 
     private var displayOrder: [Goal] {

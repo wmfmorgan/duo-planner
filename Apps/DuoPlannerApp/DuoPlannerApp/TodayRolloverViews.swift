@@ -1,8 +1,15 @@
 import SwiftUI
 import DuoPlannerCore
 
+private struct TodayOpenRolloverKey: EnvironmentKey {
+    static let defaultValue: (@MainActor () -> Void)? = nil
+}
+
 extension EnvironmentValues {
-    @Entry var todayOpenRollover: (@MainActor @Sendable () -> Void)? = nil
+    var todayOpenRollover: (@MainActor () -> Void)? {
+        get { self[TodayOpenRolloverKey.self] }
+        set { self[TodayOpenRolloverKey.self] = newValue }
+    }
 }
 
 enum TodayRolloverCopy {
