@@ -155,19 +155,22 @@ public final class SpreadSession {
         }
     }
 
-    public func applyReview(_ choices: [UUID: RolloverChoice], period: PeriodKey) async {
+    @discardableResult
+    public func applyReview(_ choices: [UUID: RolloverChoice], period: PeriodKey) async -> Bool {
         guard let rollover else {
             lastErrorMessage = Self.applyReviewErrorMessage
-            return
+            return false
         }
         let generation = loadGeneration
         do {
             try await rollover.applyReview(choices, today: period)
-            guard loadGeneration == generation, !Task.isCancelled else { return }
+            guard loadGeneration == generation, !Task.isCancelled else { return false } // not confirmed in this generation
             lastErrorMessage = nil
             await load(period: period)
+            return true
         } catch {
             lastErrorMessage = Self.applyReviewErrorMessage
+            return false
         }
     }
 
@@ -176,3 +179,4 @@ public final class SpreadSession {
         return events.filter { $0.start < range.end && $0.end > range.start }
     }
 }
+
