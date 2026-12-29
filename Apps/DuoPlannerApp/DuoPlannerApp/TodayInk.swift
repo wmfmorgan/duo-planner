@@ -11,6 +11,7 @@ enum TodayInk {
     static let bannerFill = Color(red: 0xFE / 255, green: 0xF3 / 255, blue: 0xC7 / 255)
     static let bannerBorder = Color(red: 0xFD / 255, green: 0xE6 / 255, blue: 0x8A / 255)
     static let keepAllTint = Color(red: 0xEF / 255, green: 0xF6 / 255, blue: 0xFF / 255)
+    static let quietFill = Color(red: 0xEF / 255, green: 0xEC / 255, blue: 0xE5 / 255)
 
     static func statusName(_ status: GoalStatus) -> String {
         switch status {

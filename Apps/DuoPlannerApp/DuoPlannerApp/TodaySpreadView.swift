@@ -50,6 +50,9 @@ struct TodaySpreadView<Left: View, Right: View>: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(TabPlaceholderView.canvas.ignoresSafeArea())
+        .environment(\.todayOpenRollover) {
+            router.present(.rolloverReview)
+        }
     }
 
     private var pendingReviewCount: Int { session?.pendingReviewCount ?? 0 }
@@ -74,16 +77,14 @@ struct TodaySpreadView<Left: View, Right: View>: View {
     }
 
     @ViewBuilder private var accessibilityRightPane: some View {
-        if stacked || pendingReviewCount == 0 {
+        if stacked {
             right()
                 .modifier(TodayPaneMargins(pane: .second))
         } else {
             ScrollView {
                 VStack(alignment: .trailing, spacing: 12) {
-                    if pendingReviewCount > 0 {
-                        TodayRolloverCountLabel(count: pendingReviewCount)
-                            .frame(maxWidth: .infinity, alignment: .trailing)
-                    }
+                    TodayRolloverCountLabel(count: pendingReviewCount)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
                     right()
                 }
             }
@@ -190,8 +191,11 @@ struct TodayHeaderView: View {
                     .accessibilityIdentifier("today-date")
                     .todayMeasured("today-date")
             }
-            Spacer(minLength: 0)
-            if showsRollover { TodayRolloverCountLabel(count: pendingReviewCount) }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .layoutPriority(1)
+            if showsRollover {
+                TodayRolloverCountLabel(count: pendingReviewCount)
+            }
         }
     }
 

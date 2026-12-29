@@ -14,6 +14,10 @@ enum TodayRolloverCopy {
         count == 0 ? "Opens Rollover Review." : "\(summary(count)). Opens Rollover Review."
     }
 
+    static let reviewHint = "Opens Rollover Review."
+
+    static let cancelledNote = "Cancelled goals stay in your history but are excluded from active progress rollups — dropping what no longer matters never penalizes your parent goals."
+
     static func unfinishedTitle(_ count: Int) -> String {
         count == 1 ? "1 Unfinished Day Goal" : "\(count) Unfinished Day Goals"
     }

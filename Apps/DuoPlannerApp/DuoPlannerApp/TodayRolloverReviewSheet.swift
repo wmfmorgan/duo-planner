@@ -36,6 +36,12 @@ struct TodayRolloverReviewSheet: View {
                             ForEach(displayOrder(from: pending)) { goal in
                                 goalCard(goal, pending: pending, resolved: resolved)
                             }
+                            sectionLabel(
+                                title: "ROLLOVER SUMMARY",
+                                trailing: "Rollup Impact"
+                            )
+                            summaryCard(pending: pending, resolved: resolved)
+                            cancelledNote
                             manualCheckCard
                             Button(TodayRolloverCopy.applyTitle(pending.count)) {
                                 apply(ownChoices)
@@ -192,6 +198,7 @@ struct TodayRolloverReviewSheet: View {
                         Image(systemName: TodayInk.symbol(goal.status))
                         Text(TodayInk.statusName(goal.status))
                     }
+                    domainPill(goal)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             } else {
@@ -203,6 +210,7 @@ struct TodayRolloverReviewSheet: View {
                     Image(systemName: TodayInk.symbol(goal.status))
                     Text(TodayInk.statusName(goal.status))
                     Spacer(minLength: 8)
+                    domainPill(goal)
                 }
             }
         }
@@ -215,19 +223,83 @@ struct TodayRolloverReviewSheet: View {
             if dynamicTypeSize.isAccessibilitySize {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(title)
+                        .todayMeasured(title)
                     Text(trailing)
+                        .todayMeasured(trailing)
                 }
             } else {
                 HStack {
                     Text(title)
+                        .todayMeasured(title)
                     Spacer()
                     Text(trailing)
+                        .todayMeasured(trailing)
                 }
             }
         }
         .font(.caption.weight(.semibold))
         .foregroundStyle(TodayInk.secondary)
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder
+    private func domainPill(_ goal: Goal) -> some View {
+        if let domain = GoalCascade.resolvedDomain(of: goal.id, in: session.catalog) {
+            let colors = TodayInk.domain(domain)
+            Text(domain.rawValue.capitalized)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(colors.text)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+                .background(colors.fill, in: Capsule())
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("today-rollover-goal-domain-\(goal.id.uuidString)")
+                .todayMeasured("today-rollover-goal-domain-\(goal.id.uuidString)")
+        }
+    }
+
+    private func summaryCard(pending: [Goal], resolved: [UUID: RolloverChoice]) -> some View {
+        let values = pending.map { resolved[$0.id] ?? .keepToday }
+        let keeping = values.filter { $0 == .keepToday }.count
+        let moving = values.filter { $0 == .tomorrow }.count
+        let cancelling = values.filter { $0 == .cancel }.count
+        return VStack(spacing: 0) {
+            summaryRow("Keeping for Today", count: keeping, dot: TodayInk.accent)
+            TodayInk.hairline.frame(height: 1)
+            summaryRow("Moving to Tomorrow", count: moving, dot: TodayInk.primary)
+            TodayInk.hairline.frame(height: 1)
+            summaryRow("Marking Cancelled", count: cancelling, dot: TodayInk.tertiary)
+        }
+        .padding(16)
+        .todayCard()
+        .accessibilityIdentifier("today-rollover-summary")
+        .todayMeasured("today-rollover-summary")
+    }
+
+    private func summaryRow(_ title: String, count: Int, dot: Color) -> some View {
+        HStack {
+            Circle()
+                .fill(dot)
+                .frame(width: 8, height: 8)
+            Text(title)
+            Spacer()
+            Text(TodayRolloverCopy.goalCount(count))
+                .foregroundStyle(TodayInk.secondary)
+        }
+        .padding(.vertical, 8)
+    }
+
+    private var cancelledNote: some View {
+        HStack(alignment: .top, spacing: 8) {
+            Image(systemName: "leaf")
+                .font(.body)
+                .foregroundStyle(TodayInk.complete)
+                .accessibilityHidden(true)
+            Text(TodayRolloverCopy.cancelledNote)
+                .font(.subheadline)
+                .foregroundStyle(TodayInk.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
     }
 
     private var manualCheckCard: some View {

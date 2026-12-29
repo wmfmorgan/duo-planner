@@ -88,7 +88,7 @@ struct RootShellView: View {
             }
         }
         #if DEBUG
-        .overlay(alignment: .topTrailing) { postureControls }
+        .overlay(alignment: .bottomTrailing) { postureControls }
         #endif
         .task(id: todayPeriod) {
             if taskRepository == nil { taskRepository = SwiftDataTaskRepository(context: modelContext) }
