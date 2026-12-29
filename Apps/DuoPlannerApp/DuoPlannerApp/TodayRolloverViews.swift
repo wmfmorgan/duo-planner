@@ -31,11 +31,6 @@ struct TodayRolloverCountLabel: View {
         .accessibilityHint(TodayRolloverCopy.pillHint(count))
         .accessibilityIdentifier("today-rollover-count")
         .todayMeasured("today-rollover-count")
-        .modifier(TodayNarrowChromeCap(enabled: capsChrome && !goalsPaneQuiet))
-    }
-
-    private var capsChrome: Bool {
-        dynamicTypeSize.isAccessibilitySize && posture.isNarrowTwoPane
     }
 
     private var usesPlainAccessibilityLabel: Bool {
@@ -47,13 +42,6 @@ struct TodayRolloverCountLabel: View {
     }
 
     private var quietGoalsLabel: some View {
-        ViewThatFits(in: .horizontal) {
-            quietGoalsText.dynamicTypeSize(...DynamicTypeSize.accessibility3)
-            quietGoalsText.dynamicTypeSize(...DynamicTypeSize.accessibility2)
-        }
-    }
-
-    private var quietGoalsText: some View {
         Text("Rollover")
             .font(.body.weight(.semibold))
             .foregroundStyle(TodayInk.accent)
@@ -122,7 +110,6 @@ struct TodayRolloverBanner: View {
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("today-rollover-banner")
             .todayMeasured("today-rollover-banner")
-            .modifier(TodayNarrowChromeCap(enabled: dynamicTypeSize.isAccessibilitySize && posture.isNarrowTwoPane))
         }
     }
 
@@ -162,24 +149,14 @@ struct TodayRolloverBanner: View {
     }
 
     private func bannerText(wraps: Bool) -> some View {
-        Group {
-            if posture.isNarrowTwoPane {
-                TodayWordWrapText(
-                    TodayRolloverCopy.summary(count),
-                    font: .subheadline,
-                    monospacedDigit: true,
-                    identifier: "today-rollover-banner-text"
-                )
-            } else {
-                Text(TodayRolloverCopy.summary(count))
-                    .font(.subheadline)
-                    .monospacedDigit()
-                    .foregroundStyle(TodayInk.primary)
-                    .fixedSize(horizontal: !wraps, vertical: true)
-            }
-        }
-        .layoutPriority(1)
-        .todayMeasured("today-rollover-banner-text")
+        TodayCopy.text(TodayRolloverCopy.summary(count))
+            .font(.subheadline)
+            .monospacedDigit()
+            .foregroundStyle(TodayInk.primary)
+            .fixedSize(horizontal: !wraps && !posture.isNarrowTwoPane, vertical: true)
+            .layoutPriority(1)
+            .accessibilityIdentifier("today-rollover-banner-text")
+            .todayMeasured("today-rollover-banner-text")
     }
 
     private var reviewButton: some View {
@@ -202,102 +179,5 @@ struct TodayRolloverBanner: View {
         .accessibilityHint(TodayRolloverCopy.reviewHint)
         .accessibilityIdentifier("today-rollover-review")
         .todayMeasured("today-rollover-review")
-    }
-}
-
-struct TodayWordWrapText: View {
-    var text: String
-    var font: Font
-    var monospacedDigit: Bool = false
-    var color: Color = TodayInk.primary
-    var identifier: String? = nil
-    var header: Bool = false
-
-    init(
-        _ text: String,
-        font: Font,
-        monospacedDigit: Bool = false,
-        color: Color = TodayInk.primary,
-        identifier: String? = nil,
-        header: Bool = false
-    ) {
-        self.text = text
-        self.font = font
-        self.monospacedDigit = monospacedDigit
-        self.color = color
-        self.identifier = identifier
-        self.header = header
-    }
-
-    var body: some View {
-        TodayWordFlow(spacing: 4) {
-            ForEach(Array(text.split(separator: " ").enumerated()), id: \.offset) { _, word in
-                Text(String(word))
-                    .font(font)
-                    .foregroundStyle(color)
-                    .fixedSize()
-                    .modifier(TodayMonospacedDigit(enabled: monospacedDigit))
-            }
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(text)
-        .accessibilityAddTraits(.isStaticText)
-        .modifier(TodayHeaderTrait(enabled: header))
-        .accessibilityIdentifier(identifier ?? text)
-    }
-}
-
-private struct TodayHeaderTrait: ViewModifier {
-    var enabled: Bool
-    func body(content: Content) -> some View {
-        if enabled { content.accessibilityAddTraits(.isHeader) } else { content }
-    }
-}
-
-private struct TodayMonospacedDigit: ViewModifier {
-    var enabled: Bool
-    func body(content: Content) -> some View {
-        if enabled { content.monospacedDigit() } else { content }
-    }
-}
-
-struct TodayWordFlow: Layout {
-    var spacing: CGFloat = 4
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        arrange(in: proposal.width ?? .infinity, subviews: subviews).size
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let placed = arrange(in: bounds.width, subviews: subviews)
-        for (index, origin) in placed.origins.enumerated() {
-            subviews[index].place(
-                at: CGPoint(x: bounds.minX + origin.x, y: bounds.minY + origin.y),
-                proposal: ProposedViewSize(placed.sizes[index])
-            )
-        }
-    }
-
-    private func arrange(in maxWidth: CGFloat, subviews: Subviews) -> (size: CGSize, origins: [CGPoint], sizes: [CGSize]) {
-        var origins: [CGPoint] = []
-        var sizes: [CGSize] = []
-        var x: CGFloat = 0
-        var y: CGFloat = 0
-        var rowHeight: CGFloat = 0
-        var width: CGFloat = 0
-        for subview in subviews {
-            let size = subview.sizeThatFits(.unspecified)
-            if x > 0, x + size.width > maxWidth {
-                y += rowHeight + spacing
-                x = 0
-                rowHeight = 0
-            }
-            origins.append(CGPoint(x: x, y: y))
-            sizes.append(size)
-            x += size.width + spacing
-            rowHeight = max(rowHeight, size.height)
-            width = max(width, x - spacing)
-        }
-        return (CGSize(width: min(width, maxWidth), height: y + rowHeight), origins, sizes)
     }
 }

@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import DuoPlannerCore
 
 private struct TodayEmbedsInParentScrollKey: EnvironmentKey {
@@ -56,6 +57,7 @@ struct TodaySpreadView<Left: View, Right: View>: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(TabPlaceholderView.canvas.ignoresSafeArea())
+        .modifier(TodayNarrowScreenCap(enabled: posture.isNarrowTwoPane))
     }
 
     private var pendingReviewCount: Int { session?.pendingReviewCount ?? 0 }
@@ -86,7 +88,7 @@ struct TodaySpreadView<Left: View, Right: View>: View {
         if stacked || !showsRolloverChrome || posture.isNarrowTwoPane {
             right()
                 .modifier(TodayPaneMargins(pane: .second))
-                .safeAreaPadding(.top)
+                .modifier(TodayNarrowTrailingClearance(enabled: posture.isNarrowTwoPane))
         } else {
             ScrollView {
                 VStack(alignment: .trailing, spacing: 12) {
@@ -124,7 +126,7 @@ struct TodaySpreadView<Left: View, Right: View>: View {
             right()
         }
         .modifier(TodayPaneMargins(pane: .second))
-        .safeAreaPadding(.top)
+        .modifier(TodayNarrowTrailingClearance(enabled: true))
     }
 
     private var accessibilityFirstPane: some View {
@@ -196,7 +198,6 @@ struct TodayHeaderView: View {
             }
         }
         .padding(.vertical, 12)
-        .modifier(TodayNarrowChromeCap(enabled: narrowAX))
     }
 
     private func spanningHeader(_ layout: SpreadLayout) -> some View {
@@ -220,51 +221,43 @@ struct TodayHeaderView: View {
     }
 
     private func titleRow(showsRollover: Bool) -> some View {
-        HStack(alignment: .center, spacing: 12) {
-            Image(systemName: "calendar.day.timeline.left")
-                .foregroundStyle(Self.accent)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 0) {
-                Group {
-                    if posture.isNarrowTwoPane {
-                        TodayWordWrapText(
-                            "Today",
-                            font: narrowAX ? .headline : (twoPanes ? .largeTitle.bold() : .title.bold()),
-                            color: Self.titleInk,
-                            identifier: "today-title",
-                            header: true
-                        )
-                    } else {
-                        Text("Today")
-                            .font(twoPanes ? .largeTitle.bold() : .title.bold())
-                            .foregroundStyle(Self.titleInk)
-                            .fixedSize()
-                            .accessibilityAddTraits(.isHeader)
-                            .accessibilityIdentifier("today-title")
-                    }
-                }
+        let titles = VStack(alignment: .leading, spacing: 0) {
+            TodayCopy.text("Today")
+                .font(narrowAX ? .headline : (twoPanes ? .largeTitle.bold() : .title.bold()))
+                .foregroundStyle(Self.titleInk)
+                .fixedSize(horizontal: true, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("today-title")
                 .todayMeasured("today-title")
-                Group {
-                    if posture.isNarrowTwoPane {
-                        TodayWordWrapText(
-                            Self.dateText(period: period),
-                            font: narrowAX ? .title3.weight(.semibold) : .subheadline,
-                            color: Self.dateInk,
-                            identifier: "today-date"
-                        )
-                    } else {
-                        Text(Self.dateText(period: period))
-                            .font(.subheadline)
-                            .foregroundStyle(Self.dateInk)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
+            TodayCopy.text(Self.dateText(period: period))
+                .font(narrowAX ? .title3.weight(.semibold) : .subheadline)
+                .foregroundStyle(Self.dateInk)
+                .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("today-date")
                 .todayMeasured("today-date")
-            }
-            Spacer(minLength: 0)
-            if showsRollover { TodayRolloverCountLabel(count: pendingReviewCount) }
         }
+        return Group {
+            if narrowAX {
+                VStack(alignment: .leading, spacing: 0) {
+                    headerGlyph
+                    titles
+                }
+            } else {
+                HStack(alignment: .center, spacing: 12) {
+                    headerGlyph
+                    titles
+                    Spacer(minLength: 0)
+                    if showsRollover { TodayRolloverCountLabel(count: pendingReviewCount) }
+                }
+            }
+        }
+    }
+
+    private var headerGlyph: some View {
+        Image(systemName: "calendar.day.timeline.left")
+            .foregroundStyle(Self.accent)
+            .frame(minWidth: narrowAX ? 44 : nil, minHeight: narrowAX ? 44 : nil, alignment: .leading)
+            .accessibilityHidden(true)
     }
 
     static func dateText(
@@ -295,15 +288,112 @@ struct TodayHeaderView: View {
     private static let dateInk = Color(red: 0x57 / 255, green: 0x53 / 255, blue: 0x4E / 255)
 }
 
-struct TodayNarrowChromeCap: ViewModifier {
+struct TodayNarrowScreenCap: ViewModifier {
     var enabled: Bool
 
     func body(content: Content) -> some View {
         if enabled {
-            content.dynamicTypeSize(...DynamicTypeSize.accessibility3)
+            content.dynamicTypeSize(...TodayNarrowTypeCap.resolved)
         } else {
             content
         }
+    }
+}
+
+struct TodayNarrowTrailingClearance: ViewModifier {
+    var enabled: Bool
+
+    func body(content: Content) -> some View {
+        if enabled {
+            content.safeAreaPadding(.trailing)
+        } else {
+            content
+        }
+    }
+}
+
+enum TodayNarrowTypeCap {
+    static let textWidth: CGFloat = 150
+
+    static var resolved: DynamicTypeSize {
+        fits(.accessibility1) ? .accessibility1 : .xxxLarge
+    }
+
+    static func fits(_ size: DynamicTypeSize) -> Bool {
+        measurements(for: size).allSatisfy { $0.width <= textWidth }
+    }
+
+    static func measurements(for size: DynamicTypeSize) -> [(word: String, width: CGFloat)] {
+        samples.map { sample in
+            (sample.word, width(of: sample.word, style: sample.style, weight: sample.weight, size: size, tracking: sample.tracking))
+        }
+    }
+
+    private static let samples: [(word: String, style: UIFont.TextStyle, weight: UIFont.Weight, tracking: CGFloat)] = {
+        let weekdays = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
+        let months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December", "Jan", "Feb", "Mar", "Apr", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+        var rows: [(String, UIFont.TextStyle, UIFont.Weight, CGFloat)] = [
+            ("Today", .headline, .semibold, 0),
+            ("today's", .headline, .semibold, 0),
+            ("unfinished", .subheadline, .regular, 0),
+            ("calendar", .body, .regular, 0),
+            ("today's", .body, .regular, 0),
+            ("TODAY'S", .caption1, .semibold, 0.7),
+            ("TASKS", .caption1, .semibold, 0.7),
+            ("(0)", .caption1, .semibold, 0.7),
+            ("View", .caption1, .semibold, 0),
+            ("only", .caption1, .semibold, 0),
+            ("Review", .subheadline, .semibold, 0),
+            ("Rollover", .body, .semibold, 0),
+            ("Add", .body, .semibold, 0),
+            ("goal…", .body, .regular, 0)
+        ]
+        rows += weekdays.map { ($0, .title3, .semibold, 0) }
+        rows += months.map { ($0, .title3, .semibold, 0) }
+        return rows
+    }()
+
+    private static func width(
+        of word: String,
+        style: UIFont.TextStyle,
+        weight: UIFont.Weight,
+        size: DynamicTypeSize,
+        tracking: CGFloat
+    ) -> CGFloat {
+        let traits = UITraitCollection(preferredContentSizeCategory: size.contentSizeCategory)
+        let base = UIFont.preferredFont(forTextStyle: style, compatibleWith: traits)
+        let font = UIFont.systemFont(ofSize: base.pointSize, weight: weight)
+        let text = (word as NSString).size(withAttributes: [.font: font]).width
+        return text + tracking * CGFloat(max(word.count - 1, 0))
+    }
+}
+
+private extension DynamicTypeSize {
+    var contentSizeCategory: UIContentSizeCategory {
+        switch self {
+        case .xxxLarge: .extraExtraExtraLarge
+        case .accessibility1: .accessibilityMedium
+        default: .accessibilityMedium
+        }
+    }
+}
+
+enum TodayCopy {
+    static func text(_ string: String) -> Text {
+        attributed(string, lineBreak: .byWordWrapping)
+    }
+
+    static func userText(_ string: String) -> Text {
+        attributed(string, lineBreak: .byCharWrapping)
+    }
+
+    private static func attributed(_ string: String, lineBreak: NSLineBreakMode) -> Text {
+        var value = AttributedString(string)
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.hyphenationFactor = 0
+        paragraph.lineBreakMode = lineBreak
+        value.uiKit.paragraphStyle = paragraph
+        return Text(value)
     }
 }
 

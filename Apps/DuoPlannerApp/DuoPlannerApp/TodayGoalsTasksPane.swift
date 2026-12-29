@@ -69,19 +69,12 @@ struct TodayGoalsTasksPane: View {
     private var quickAddField: some View {
         HStack(spacing: 6) {
             Image(systemName: "plus").foregroundStyle(TodayInk.accent)
-            ZStack(alignment: .leading) {
-                if narrowTwoPane, session.draftTitle.isEmpty {
-                    TodayWordWrapText("Add today's goal…", font: .body, color: TodayInk.tertiary)
-                }
-                TextField(
-                    narrowTwoPane ? "" : "Add today's goal…",
-                    text: Bindable(session).draftTitle
-                )
+            TextField("Add today's goal…", text: Bindable(session).draftTitle)
+                .lineLimit(1)
                 .onSubmit { Task { await session.addGoal(period: period) } }
                 .accessibilityLabel("Add today's goal")
                 .accessibilityIdentifier("today-quick-add-field")
                 .todayMeasured("today-quick-add-field")
-            }
         }
         .padding(.horizontal, 6).frame(minHeight: 44).frame(maxWidth: .infinity, alignment: .leading)
         .background(Color.white, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
@@ -112,7 +105,6 @@ struct TodayGoalsTasksPane: View {
             }
         }
         .padding(16).todayCard().accessibilityIdentifier("today-quick-add").todayMeasured("today-quick-add")
-        .modifier(TodayNarrowChromeCap(enabled: narrowTwoPane && dynamicTypeSize.isAccessibilitySize))
     }
 
     private var goalsSection: some View {
@@ -133,10 +125,17 @@ struct TodayGoalsTasksPane: View {
 
     private var tasksSection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                sectionHeader("TODAY'S TASKS (\(tasks.count))", id: "today-tasks-header")
-                Spacer()
-                Text("View only").font(.caption.weight(.semibold)).foregroundStyle(TodayInk.tertiary)
+            if narrowTwoPane {
+                VStack(alignment: .leading, spacing: 4) {
+                    sectionHeader("TODAY'S TASKS (\(tasks.count))", id: "today-tasks-header")
+                    TodayCopy.text("View only").font(.caption.weight(.semibold)).foregroundStyle(TodayInk.tertiary)
+                }
+            } else {
+                HStack {
+                    sectionHeader("TODAY'S TASKS (\(tasks.count))", id: "today-tasks-header")
+                    Spacer()
+                    Text("View only").font(.caption.weight(.semibold)).foregroundStyle(TodayInk.tertiary)
+                }
             }
             VStack(alignment: .leading, spacing: 0) {
                 if let taskError {
@@ -183,7 +182,7 @@ struct TodayGoalsTasksPane: View {
     }
 
     private func goalTitle(_ goal: Goal) -> some View {
-        Text(goal.title).font(.body.weight(.medium))
+        TodayCopy.userText(goal.title).font(.body.weight(.medium))
             .foregroundStyle(goal.status == .cancelled ? TodayInk.tertiary : TodayInk.primary)
             .strikethrough(goal.status == .cancelled, color: TodayInk.tertiary)
             .fixedSize(horizontal: false, vertical: true)
@@ -249,7 +248,7 @@ struct TodayGoalsTasksPane: View {
 
     private func taskRow(_ task: TaskItem) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(task.title).font(.body.weight(.medium))
+            TodayCopy.userText(task.title).font(.body.weight(.medium))
                 .foregroundStyle(task.status == .cancelled ? TodayInk.tertiary : TodayInk.primary)
                 .strikethrough(task.status == .cancelled, color: TodayInk.tertiary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -299,7 +298,8 @@ struct TodayGoalsTasksPane: View {
     }
 
     private func sectionHeader(_ text: String, id: String) -> some View {
-        Text(text).font(.caption.weight(.semibold)).tracking(0.7).foregroundStyle(TodayInk.secondary)
+        TodayCopy.text(text).font(.caption.weight(.semibold)).tracking(0.7).foregroundStyle(TodayInk.secondary)
+            .fixedSize(horizontal: false, vertical: true)
             .accessibilityIdentifier(id).todayMeasured(id)
     }
 

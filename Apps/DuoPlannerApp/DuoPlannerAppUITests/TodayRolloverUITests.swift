@@ -371,7 +371,7 @@ final class TodayRolloverUITests: XCTestCase {
         if review.exists {
             assertFrameInsidePane(review, pane: second, name: "Review")
         }
-        let field = app.textFields["today-quick-add-field"]
+        let field = app.descendants(matching: .any)["today-quick-add-field"]
         XCTAssertTrue(field.waitForExistence(timeout: 10), "Quick-Add field missing")
         assertFrameInsidePane(field, pane: second, name: "Quick-Add field")
         let add = app.buttons["today-quick-add-button"]

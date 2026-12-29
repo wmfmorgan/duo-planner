@@ -21,6 +21,16 @@ struct TodayHeaderTests {
         try assertCanvasEdgesAndBarStrip(shell)
     }
 
+    @Test func narrowPaneStaticWordsFitOneHundredFiftyPoints() {
+        let cap = TodayNarrowTypeCap.resolved
+        let rows = TodayNarrowTypeCap.measurements(for: cap)
+        for row in rows {
+            #expect(row.width <= TodayNarrowTypeCap.textWidth, "\(row.word) width \(row.width) at \(cap)")
+        }
+        #expect(cap == .accessibility1 || cap == .xxxLarge)
+        #expect(TodayNarrowTypeCap.fits(.accessibility1) || cap == .xxxLarge)
+    }
+
     @Test func todayNarrowSideBySideProbeMarginsAre20OnBothPaneEdges() async throws {
         let size = CGSize(width: 444, height: 669)
         let host = try HostedTodaySpread(
