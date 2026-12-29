@@ -55,6 +55,7 @@
 		A100000000000000000000EA /* SchemaV2toV3MigrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000000000000000000EB /* SchemaV2toV3MigrationTests.swift */; };
 		A100000000000000000000EC /* TodayRolloverViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000000000000000000ED /* TodayRolloverViews.swift */; };
 		A100000000000000000000EE /* TodayRolloverTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000000000000000000EF /* TodayRolloverTests.swift */; };
+		A100000000000000000000F0 /* TodayRolloverUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000000000000000000F1 /* TodayRolloverUITests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -125,6 +126,7 @@
 		A100000000000000000000EB /* SchemaV2toV3MigrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SchemaV2toV3MigrationTests.swift; sourceTree = "<group>"; };
 		A100000000000000000000ED /* TodayRolloverViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayRolloverViews.swift; sourceTree = "<group>"; };
 		A100000000000000000000EF /* TodayRolloverTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayRolloverTests.swift; sourceTree = "<group>"; };
+		A100000000000000000000F1 /* TodayRolloverUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayRolloverUITests.swift; sourceTree = "<group>"; };
 		A10000000000000000000070 /* DuoPlannerApp-InfoAdditions.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "DuoPlannerApp-InfoAdditions.plist"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -222,6 +224,7 @@
 			isa = PBXGroup;
 			children = (
 				A100000000000000000000B0 /* TabTapUITests.swift */,
+				A100000000000000000000F1 /* TodayRolloverUITests.swift */,
 			);
 			path = DuoPlannerAppUITests;
 			sourceTree = "<group>";
@@ -449,6 +452,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				A100000000000000000000B2 /* TabTapUITests.swift in Sources */,
+				A100000000000000000000F0 /* TodayRolloverUITests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
