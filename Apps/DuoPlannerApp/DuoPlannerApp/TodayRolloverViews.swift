@@ -3,6 +3,7 @@ import DuoPlannerCore
 
 struct TodayRolloverCountLabel: View {
     var count: Int
+    var goalsPaneQuiet: Bool = false
     @Environment(PlannerRouter.self) private var router
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.displayPosture) private var posture
@@ -11,7 +12,9 @@ struct TodayRolloverCountLabel: View {
         Button {
             router.present(.rolloverReview)
         } label: {
-            if usesPlainAccessibilityLabel {
+            if goalsPaneQuiet {
+                quietGoalsLabel
+            } else if usesPlainAccessibilityLabel {
                 plainAccessibilityLabel
             } else {
                 capsuleLabel
@@ -19,23 +22,43 @@ struct TodayRolloverCountLabel: View {
         }
         .buttonStyle(.plain)
         .frame(
-            minWidth: usesPlainAccessibilityLabel ? nil : 44,
+            minWidth: usesPlainAccessibilityLabel || goalsPaneQuiet ? nil : 44,
             minHeight: 44,
-            alignment: usesPlainAccessibilityLabel ? .trailing : .center
+            alignment: goalsPaneQuiet ? .leading : (usesPlainAccessibilityLabel ? .trailing : .center)
         )
         .contentShape(Rectangle())
         .accessibilityLabel(TodayRolloverCopy.header(count))
         .accessibilityHint(TodayRolloverCopy.pillHint(count))
         .accessibilityIdentifier("today-rollover-count")
         .todayMeasured("today-rollover-count")
+        .modifier(TodayNarrowChromeCap(enabled: capsChrome && !goalsPaneQuiet))
+    }
+
+    private var capsChrome: Bool {
+        dynamicTypeSize.isAccessibilitySize && posture.isNarrowTwoPane
     }
 
     private var usesPlainAccessibilityLabel: Bool {
         guard dynamicTypeSize.isAccessibilitySize else { return false }
         if case .unfolded(let layout) = posture {
-            return layout.axis == .sideBySide
+            return layout.axis == .sideBySide && !posture.isNarrowTwoPane
         }
         return false
+    }
+
+    private var quietGoalsLabel: some View {
+        ViewThatFits(in: .horizontal) {
+            quietGoalsText.dynamicTypeSize(...DynamicTypeSize.accessibility3)
+            quietGoalsText.dynamicTypeSize(...DynamicTypeSize.accessibility2)
+        }
+    }
+
+    private var quietGoalsText: some View {
+        Text("Rollover")
+            .font(.body.weight(.semibold))
+            .foregroundStyle(TodayInk.accent)
+            .fixedSize()
+            .lineLimit(1)
     }
 
     private var plainAccessibilityLabel: some View {
@@ -72,11 +95,12 @@ struct TodayRolloverBanner: View {
     var count: Int
     @Environment(PlannerRouter.self) private var router
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.displayPosture) private var posture
 
     var body: some View {
         if count > 0 {
             Group {
-                if dynamicTypeSize.isAccessibilitySize {
+                if posture.isNarrowTwoPane || dynamicTypeSize.isAccessibilitySize {
                     bannerAccessibility
                 } else {
                     ViewThatFits(in: .horizontal) {
@@ -98,6 +122,7 @@ struct TodayRolloverBanner: View {
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("today-rollover-banner")
             .todayMeasured("today-rollover-banner")
+            .modifier(TodayNarrowChromeCap(enabled: dynamicTypeSize.isAccessibilitySize && posture.isNarrowTwoPane))
         }
     }
 
@@ -137,13 +162,19 @@ struct TodayRolloverBanner: View {
     }
 
     private func bannerText(wraps: Bool) -> some View {
-        Text(TodayRolloverCopy.summary(count))
-            .font(.subheadline)
-            .monospacedDigit()
-            .foregroundStyle(TodayInk.primary)
-            .fixedSize(horizontal: !wraps, vertical: true)
-            .layoutPriority(1)
-            .todayMeasured("today-rollover-banner-text")
+        Group {
+            if posture.isNarrowTwoPane {
+                TodayWordWrapText(TodayRolloverCopy.summary(count), font: .subheadline, monospacedDigit: true)
+            } else {
+                Text(TodayRolloverCopy.summary(count))
+                    .font(.subheadline)
+                    .monospacedDigit()
+                    .foregroundStyle(TodayInk.primary)
+                    .fixedSize(horizontal: !wraps, vertical: true)
+            }
+        }
+        .layoutPriority(1)
+        .todayMeasured("today-rollover-banner-text")
     }
 
     private var reviewButton: some View {
@@ -166,5 +197,81 @@ struct TodayRolloverBanner: View {
         .accessibilityHint(TodayRolloverCopy.reviewHint)
         .accessibilityIdentifier("today-rollover-review")
         .todayMeasured("today-rollover-review")
+    }
+}
+
+struct TodayWordWrapText: View {
+    var text: String
+    var font: Font
+    var monospacedDigit: Bool = false
+    var color: Color = TodayInk.primary
+
+    init(_ text: String, font: Font, monospacedDigit: Bool = false, color: Color = TodayInk.primary) {
+        self.text = text
+        self.font = font
+        self.monospacedDigit = monospacedDigit
+        self.color = color
+    }
+
+    var body: some View {
+        TodayWordFlow(spacing: 4) {
+            ForEach(Array(text.split(separator: " ").enumerated()), id: \.offset) { _, word in
+                Text(String(word))
+                    .font(font)
+                    .foregroundStyle(color)
+                    .fixedSize()
+                    .modifier(TodayMonospacedDigit(enabled: monospacedDigit))
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(text)
+    }
+}
+
+private struct TodayMonospacedDigit: ViewModifier {
+    var enabled: Bool
+    func body(content: Content) -> some View {
+        if enabled { content.monospacedDigit() } else { content }
+    }
+}
+
+struct TodayWordFlow: Layout {
+    var spacing: CGFloat = 4
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        arrange(in: proposal.width ?? .infinity, subviews: subviews).size
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let placed = arrange(in: bounds.width, subviews: subviews)
+        for (index, origin) in placed.origins.enumerated() {
+            subviews[index].place(
+                at: CGPoint(x: bounds.minX + origin.x, y: bounds.minY + origin.y),
+                proposal: ProposedViewSize(placed.sizes[index])
+            )
+        }
+    }
+
+    private func arrange(in maxWidth: CGFloat, subviews: Subviews) -> (size: CGSize, origins: [CGPoint], sizes: [CGSize]) {
+        var origins: [CGPoint] = []
+        var sizes: [CGSize] = []
+        var x: CGFloat = 0
+        var y: CGFloat = 0
+        var rowHeight: CGFloat = 0
+        var width: CGFloat = 0
+        for subview in subviews {
+            let size = subview.sizeThatFits(.unspecified)
+            if x > 0, x + size.width > maxWidth {
+                y += rowHeight + spacing
+                x = 0
+                rowHeight = 0
+            }
+            origins.append(CGPoint(x: x, y: y))
+            sizes.append(size)
+            x += size.width + spacing
+            rowHeight = max(rowHeight, size.height)
+            width = max(width, x - spacing)
+        }
+        return (CGSize(width: min(width, maxWidth), height: y + rowHeight), origins, sizes)
     }
 }

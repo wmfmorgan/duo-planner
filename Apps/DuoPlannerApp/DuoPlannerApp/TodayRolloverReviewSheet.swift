@@ -1,5 +1,4 @@
 import SwiftUI
-import UIKit
 import DuoPlannerCore
 
 struct TodayRolloverReviewSheet: View {
@@ -7,6 +6,7 @@ struct TodayRolloverReviewSheet: View {
     var session: SpreadSession
     @Bindable var router: PlannerRouter
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @ScaledMetric(relativeTo: .body) private var summaryDotNudge: CGFloat = 6
     @State private var ownChoices: [UUID: RolloverChoice] = [:]
     @State private var applying = false
 
@@ -324,8 +324,7 @@ struct TodayRolloverReviewSheet: View {
                     .fill(dot)
                     .frame(width: 8, height: 8)
                     .alignmentGuide(.firstTextBaseline) { dimensions in
-                        let capHeight = UIFont.preferredFont(forTextStyle: .body).capHeight
-                        return dimensions[VerticalAlignment.center] + capHeight / 2
+                        dimensions[VerticalAlignment.center] + summaryDotNudge
                     }
                     .accessibilityIdentifier(dotID)
                     .todayMeasured(dotID)

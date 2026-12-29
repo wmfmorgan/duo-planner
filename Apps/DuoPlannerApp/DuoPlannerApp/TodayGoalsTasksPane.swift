@@ -53,26 +53,65 @@ struct TodayGoalsTasksPane: View {
             if let message = session.lastErrorMessage {
                 Text(message).font(.caption).foregroundStyle(TodayInk.tertiary)
             }
+            if showsQuietRolloverRow {
+                TodayRolloverCountLabel(count: 0, goalsPaneQuiet: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
         }
     }
 
-    private var quickAdd: some View {
+    private var narrowTwoPane: Bool { posture.isNarrowTwoPane }
+
+    private var showsQuietRolloverRow: Bool {
+        narrowTwoPane && dynamicTypeSize.isAccessibilitySize && session.pendingReviewCount == 0
+    }
+
+    private var quickAddField: some View {
         HStack(spacing: 6) {
-            HStack(spacing: 6) {
-                Image(systemName: "plus").foregroundStyle(TodayInk.accent)
-                TextField("Add today's goal…", text: Bindable(session).draftTitle)
-                    .onSubmit { Task { await session.addGoal(period: period) } }
-                    .accessibilityIdentifier("today-quick-add-field")
+            Image(systemName: "plus").foregroundStyle(TodayInk.accent)
+            ZStack(alignment: .leading) {
+                if narrowTwoPane, dynamicTypeSize.isAccessibilitySize, session.draftTitle.isEmpty {
+                    TodayWordWrapText("Add today's goal…", font: .body, color: TodayInk.tertiary)
+                }
+                TextField(
+                    narrowTwoPane && dynamicTypeSize.isAccessibilitySize ? "" : "Add today's goal…",
+                    text: Bindable(session).draftTitle
+                )
+                .onSubmit { Task { await session.addGoal(period: period) } }
+                .accessibilityIdentifier("today-quick-add-field")
+                .todayMeasured("today-quick-add-field")
             }
-            .padding(.horizontal, 6).frame(minHeight: 44).frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.white, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            Button("Add") { Task { await session.addGoal(period: period) } }
-                .font(.body.weight(.semibold)).foregroundStyle(.white)
-                .frame(minWidth: 44, minHeight: 44).padding(.horizontal, 8)
-                .background(TodayInk.accent, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                .accessibilityIdentifier("today-quick-add-button").todayMeasured("today-quick-add-button")
+        }
+        .padding(.horizontal, 6).frame(minHeight: 44).frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.white, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .layoutPriority(narrowTwoPane ? 1 : 0)
+    }
+
+    private var quickAddButton: some View {
+        Button("Add") { Task { await session.addGoal(period: period) } }
+            .font(.body.weight(.semibold)).foregroundStyle(.white)
+            .frame(minWidth: 44, minHeight: 44).padding(.horizontal, 8)
+            .background(TodayInk.accent, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .fixedSize()
+            .accessibilityIdentifier("today-quick-add-button").todayMeasured("today-quick-add-button")
+    }
+
+    private var quickAdd: some View {
+        Group {
+            if narrowTwoPane {
+                VStack(alignment: .leading, spacing: 8) {
+                    quickAddField
+                    quickAddButton
+                }
+            } else {
+                HStack(spacing: 6) {
+                    quickAddField
+                    quickAddButton
+                }
+            }
         }
         .padding(16).todayCard().accessibilityIdentifier("today-quick-add").todayMeasured("today-quick-add")
+        .modifier(TodayNarrowChromeCap(enabled: narrowTwoPane && dynamicTypeSize.isAccessibilitySize))
     }
 
     private var goalsSection: some View {
