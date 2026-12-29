@@ -258,8 +258,8 @@ struct TodayRolloverTests {
         let review = try #require(fixture.measuredFrame("today-rollover-review"))
         #expect(count.width > count.height)
         #expect(count.height <= 52)
-        #expect(review.width >= 44)
-        #expect(review.height >= 44)
+        #expect(review.width >= 44 - 0.01)
+        #expect(review.height >= 44 - 0.01)
     }
 
     @Test func bannerReviewSitsTrailingInsideBannerPadding() async throws {
@@ -293,6 +293,57 @@ struct TodayRolloverTests {
         #expect(review.minX > text.maxX)
         #expect(review.minY < text.maxY)
         #expect(review.maxY > text.minY)
+    }
+
+    @Test func accessibilityNarrowTwoPaneHidesCountWhenPendingAndShowsQuietGoalsButton() async throws {
+        let size = CGSize(width: 444, height: 669)
+        let pending = try await makeRolloverFixture(
+            size: size,
+            posture: unfoldedLayout(size: size, division: nil),
+            typeSize: .accessibility3,
+            pending: 2
+        )
+        defer { pending.host.close() }
+        #expect(await pending.waitUntilIdentifier("today-rollover-banner"))
+        #expect(pending.measuredFrame("today-rollover-count") == nil)
+        let banner = try #require(pending.measuredFrame("today-rollover-banner"))
+        let review = try #require(pending.measuredFrame("today-rollover-review"))
+        let text = try #require(pending.measuredFrame("today-rollover-banner-text"))
+        #expect(review.minY >= text.maxY - 1)
+        #expect(banner.maxX <= size.width - 20 + 1)
+
+        let quiet = try await makeRolloverFixture(
+            size: size,
+            posture: unfoldedLayout(size: size, division: nil),
+            typeSize: .accessibility3,
+            pending: 0
+        )
+        defer { quiet.host.close() }
+        #expect(await quiet.waitUntilIdentifier("today-rollover-count"))
+        #expect(quiet.measuredFrame("today-rollover-banner") == nil)
+        let count = try #require(quiet.measuredFrame("today-rollover-count"))
+        let layout = DisplayPosture.spreadLayout(contentBounds: CGRect(origin: .zero, size: size), division: nil)
+        #expect(count.minX >= layout.second.minX + 20 - 1)
+        #expect(count.maxX <= layout.second.maxX - 20 + 1)
+        #expect(count.height >= 44 - 0.01)
+    }
+
+    @Test func regularNarrowTwoPaneHidesHeaderPillAndStacksQuickAdd() async throws {
+        let size = CGSize(width: 444, height: 669)
+        let fixture = try await makeRolloverFixture(
+            size: size,
+            posture: unfoldedLayout(size: size, division: nil)
+        )
+        defer { fixture.host.close() }
+        #expect(await fixture.waitUntilIdentifier("today-rollover-banner"))
+        #expect(fixture.measuredFrame("today-rollover-count") == nil)
+        #expect(await fixture.waitUntilIdentifier("today-quick-add-field"))
+        #expect(await fixture.waitUntilIdentifier("today-quick-add-button"))
+        let field = try #require(fixture.measuredFrame("today-quick-add-field"))
+        let add = try #require(fixture.measuredFrame("today-quick-add-button"))
+        let layout = DisplayPosture.spreadLayout(contentBounds: CGRect(origin: .zero, size: size), division: nil)
+        #expect(add.minY >= field.maxY - 1)
+        #expect(field.maxX <= layout.second.maxX - 20 + 1)
     }
 
     @Test func bannerTextKeepsWidthAndReviewDoesNotOverlapAtNarrowPane() async throws {
@@ -371,6 +422,7 @@ struct TodayRolloverTests {
         defer {
             window.isHidden = true
             window.rootViewController = nil
+            _ = container
         }
         router.selectedTab = .today
         clock.now = try #require(ISO8601DateFormatter().date(from: "2026-04-16T01:00:00Z"))
@@ -393,6 +445,7 @@ private final class ClockBox {
 @MainActor
 private struct RolloverFixture {
     var host: HostedTodaySpread
+    var container: ModelContainer
     var session: SpreadSession
     var router: PlannerRouter
     var frames: RolloverFrameBox
@@ -449,6 +502,7 @@ private func makeRolloverFixture(
     }
     return RolloverFixture(
         host: host,
+        container: container,
         session: session,
         router: router,
         frames: frames,

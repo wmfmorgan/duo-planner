@@ -12,6 +12,17 @@ extension EnvironmentValues {
     }
 }
 
+private struct TodayRequestedTypeSizeKey: EnvironmentKey {
+    static let defaultValue: DynamicTypeSize? = nil
+}
+
+extension EnvironmentValues {
+    var todayRequestedTypeSize: DynamicTypeSize? {
+        get { self[TodayRequestedTypeSizeKey.self] }
+        set { self[TodayRequestedTypeSizeKey.self] = newValue }
+    }
+}
+
 struct TodaySpreadView<Left: View, Right: View>: View {
     var period: PeriodKey
     @Bindable var router: PlannerRouter
@@ -36,6 +47,12 @@ struct TodaySpreadView<Left: View, Right: View>: View {
                 } right: {
                     accessibilityRightPane
                 }
+            } else if posture.isNarrowTwoPane {
+                TwoPageSpreadShell {
+                    regularNarrowFirstPane
+                } right: {
+                    regularNarrowRightPane
+                }
             } else {
                 TwoPageSpreadShell(header: {
                     standardHeader
@@ -50,6 +67,8 @@ struct TodaySpreadView<Left: View, Right: View>: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(TabPlaceholderView.canvas.ignoresSafeArea())
+        .environment(\.todayRequestedTypeSize, dynamicTypeSize)
+        .dynamicTypeSize(...(posture.isNarrowTwoPane ? TodayTypeCap.narrowCap : .accessibility5))
     }
 
     private var pendingReviewCount: Int { session?.pendingReviewCount ?? 0 }
@@ -77,9 +96,10 @@ struct TodaySpreadView<Left: View, Right: View>: View {
     }
 
     @ViewBuilder private var accessibilityRightPane: some View {
-        if stacked || !showsRolloverChrome {
+        if stacked || !showsRolloverChrome || posture.isNarrowTwoPane {
             right()
                 .modifier(TodayPaneMargins(pane: .second))
+                .narrowTrailingSystemPadding(posture.isNarrowTwoPane)
         } else {
             ScrollView {
                 VStack(alignment: .trailing, spacing: 12) {
@@ -92,6 +112,33 @@ struct TodaySpreadView<Left: View, Right: View>: View {
             .modifier(TodayPaneMargins(pane: .second))
             .safeAreaPadding(.top)
         }
+    }
+
+    private var regularNarrowFirstPane: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            TodayHeaderView(
+                period: period,
+                twoPanes: true,
+                pendingReviewCount: 0,
+                showsRollover: false
+            )
+            .modifier(TodayPaneMargins(pane: .header))
+            left()
+                .modifier(TodayPaneMargins(pane: .first))
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var regularNarrowRightPane: some View {
+        VStack(alignment: .trailing, spacing: 12) {
+            if showsRolloverChrome && pendingReviewCount == 0 {
+                TodayRolloverCountLabel(count: pendingReviewCount)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+            }
+            right()
+        }
+        .modifier(TodayPaneMargins(pane: .second))
+        .narrowTrailingSystemPadding(true)
     }
 
     private var accessibilityFirstPane: some View {
@@ -181,28 +228,48 @@ struct TodayHeaderView: View {
     }
 
     private func titleRow(showsRollover: Bool) -> some View {
-        HStack(alignment: .center, spacing: 12) {
-            Image(systemName: "calendar.day.timeline.left")
-                .foregroundStyle(Self.accent)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 0) {
-                Text("Today")
-                    .font(twoPanes ? .largeTitle.bold() : .title.bold())
-                    .foregroundStyle(Self.titleInk)
-                    .fixedSize()
-                    .accessibilityAddTraits(.isHeader)
-                    .accessibilityIdentifier("today-title")
-                    .todayMeasured("today-title")
-                Text(Self.dateText(period: period))
-                    .font(.subheadline)
-                    .foregroundStyle(Self.dateInk)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("today-date")
-                    .todayMeasured("today-date")
-            }
+        let titles = VStack(alignment: .leading, spacing: 0) {
+            TodayCopy.text("Today")
+                .font(twoPanes ? .largeTitle.bold() : .title.bold())
+                .foregroundStyle(Self.titleInk)
+                .fixedSize(horizontal: true, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("today-title")
+                .todayMeasured("today-title")
+            TodayCopy.text(Self.dateText(period: period))
+                .font(.subheadline)
+                .foregroundStyle(Self.dateInk)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("today-date")
+                .todayMeasured("today-date")
+        }
+        let inline = HStack(alignment: .center, spacing: 12) {
+            headerGlyph
+            titles
             Spacer(minLength: 0)
             if showsRollover { TodayRolloverCountLabel(count: pendingReviewCount) }
         }
+        let stacked = VStack(alignment: .leading, spacing: 0) {
+            headerGlyph
+            titles
+        }
+        return Group {
+            if posture.isNarrowTwoPane {
+                ViewThatFits(in: .horizontal) {
+                    inline
+                    stacked
+                }
+            } else {
+                inline
+            }
+        }
+    }
+
+    private var headerGlyph: some View {
+        Image(systemName: "calendar.day.timeline.left")
+            .foregroundStyle(Self.accent)
+            .frame(minWidth: posture.isNarrowTwoPane ? 44 : nil, minHeight: posture.isNarrowTwoPane ? 44 : nil, alignment: .leading)
+            .accessibilityHidden(true)
     }
 
     static func dateText(
@@ -233,8 +300,39 @@ struct TodayHeaderView: View {
     private static let dateInk = Color(red: 0x57 / 255, green: 0x53 / 255, blue: 0x4E / 255)
 }
 
+enum TodayTypeCap {
+    /// Fit at this cap is asserted by TodayHeaderTests.narrowPaneStaticWordsFitOneHundredFiftyPoints.
+    static let narrowCap: DynamicTypeSize = .xxxLarge
+}
+
+extension View {
+    func narrowTrailingSystemPadding(_ narrow: Bool) -> some View {
+        safeAreaPadding(.trailing, narrow ? nil : 0)
+    }
+}
+
+enum TodayCopy {
+    static func text(_ string: String) -> some View {
+        Text(unbroken(string)).accessibilityLabel(string)
+    }
+
+    static func userText(_ string: String) -> Text {
+        Text(string)
+    }
+
+    static func joined(_ string: String) -> String {
+        unbroken(string)
+    }
+
+    private static func unbroken(_ string: String) -> String {
+        string.split(separator: " ", omittingEmptySubsequences: false).map { word in
+            word.map(String.init).joined(separator: "\u{2060}")
+        }.joined(separator: " ")
+    }
+}
+
 struct TodayPaneMargins: ViewModifier {
-    enum Pane { case header, first, second }
+    typealias Pane = TodayPaneSlot
     var pane: Pane
     @Environment(\.displayPosture) private var posture
 
@@ -246,21 +344,24 @@ struct TodayPaneMargins: ViewModifier {
         if posture == .folded {
             return EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20)
         }
+        let narrow = (posture.paneWidth(pane) ?? DisplayPosture.narrowPaneWidth) < DisplayPosture.narrowPaneWidth
+        let outer: CGFloat = narrow ? 20 : 24
+        let gutter: CGFloat = narrow ? 20 : 16
         if case .unfolded(let layout) = posture, layout.axis == .stacked {
             switch pane {
             case .header:
-                return EdgeInsets(top: 0, leading: 24, bottom: 0, trailing: 24)
+                return EdgeInsets(top: 0, leading: outer, bottom: 0, trailing: outer)
             case .first:
-                return EdgeInsets(top: 0, leading: 24, bottom: 16, trailing: 24)
+                return EdgeInsets(top: 0, leading: outer, bottom: gutter, trailing: outer)
             case .second:
-                return EdgeInsets(top: 16, leading: 24, bottom: 0, trailing: 24)
+                return EdgeInsets(top: gutter, leading: outer, bottom: 0, trailing: outer)
             }
         }
         switch pane {
         case .header, .first:
-            return EdgeInsets(top: 0, leading: 24, bottom: 0, trailing: 16)
+            return EdgeInsets(top: 0, leading: outer, bottom: 0, trailing: gutter)
         case .second:
-            return EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 24)
+            return EdgeInsets(top: 0, leading: gutter, bottom: 0, trailing: outer)
         }
     }
 }

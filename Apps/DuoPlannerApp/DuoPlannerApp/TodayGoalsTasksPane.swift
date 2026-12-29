@@ -7,6 +7,7 @@ struct TodayGoalsTasksPane: View {
     var taskRepository: any TaskRepository
     @Environment(\.displayPosture) private var posture
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.todayRequestedTypeSize) private var requestedTypeSize
     @Environment(\.todayEmbedsInParentScroll) private var embedsInParentScroll
     @State private var tasks: [TaskItem] = []
     @State private var taskError: String?
@@ -53,26 +54,62 @@ struct TodayGoalsTasksPane: View {
             if let message = session.lastErrorMessage {
                 Text(message).font(.caption).foregroundStyle(TodayInk.tertiary)
             }
+            if showsQuietRolloverRow {
+                TodayRolloverCountLabel(count: 0, style: .quiet)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
         }
     }
 
-    private var quickAdd: some View {
-        HStack(spacing: 6) {
-            HStack(spacing: 6) {
-                Image(systemName: "plus").foregroundStyle(TodayInk.accent)
-                TextField("Add today's goal…", text: Bindable(session).draftTitle)
-                    .onSubmit { Task { await session.addGoal(period: period) } }
-                    .accessibilityIdentifier("today-quick-add-field")
-            }
-            .padding(.horizontal, 6).frame(minHeight: 44).frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.white, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            Button("Add") { Task { await session.addGoal(period: period) } }
-                .font(.body.weight(.semibold)).foregroundStyle(.white)
-                .frame(minWidth: 44, minHeight: 44).padding(.horizontal, 8)
-                .background(TodayInk.accent, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                .accessibilityIdentifier("today-quick-add-button").todayMeasured("today-quick-add-button")
+    private var narrowTwoPane: Bool { posture.isNarrowTwoPane }
+
+    private var showsQuietRolloverRow: Bool {
+        narrowTwoPane && (requestedTypeSize ?? dynamicTypeSize).isAccessibilitySize && session.pendingReviewCount == 0
+    }
+
+    private var quickAddField: some View {
+        HStack(spacing: narrowTwoPane ? 4 : 6) {
+            Image(systemName: "plus").foregroundStyle(TodayInk.accent)
+            TextField(narrowTwoPane ? "Add goal" : "Add today's goal…", text: Bindable(session).draftTitle)
+                .lineLimit(1)
+                .onSubmit { Task { await session.addGoal(period: period) } }
+                .accessibilityLabel("Add today's goal")
+                .accessibilityIdentifier("today-quick-add-field")
+                .todayMeasured("today-quick-add-field")
         }
-        .padding(16).todayCard().accessibilityIdentifier("today-quick-add").todayMeasured("today-quick-add")
+        .padding(.horizontal, narrowTwoPane ? 4 : 6).frame(minHeight: 44).frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.white, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .layoutPriority(narrowTwoPane ? 1 : 0)
+    }
+
+    private var quickAddButton: some View {
+        Button { Task { await session.addGoal(period: period) } } label: {
+            TodayCopy.text("Add").font(.body.weight(.semibold)).foregroundStyle(.white)
+        }
+            .accessibilityLabel("Add goal")
+            .frame(minWidth: 44, minHeight: 44).padding(.horizontal, 8)
+            .background(TodayInk.accent, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .fixedSize()
+            .accessibilityIdentifier("today-quick-add-button").todayMeasured("today-quick-add-button")
+    }
+
+    private var quickAdd: some View {
+        Group {
+            if narrowTwoPane {
+                VStack(alignment: .leading, spacing: 8) {
+                    quickAddField
+                    quickAddButton
+                }
+            } else {
+                HStack(spacing: 6) {
+                    quickAddField
+                    quickAddButton
+                }
+            }
+        }
+        .padding(.horizontal, narrowTwoPane ? 8 : 16).padding(.vertical, 16).todayCard()
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("today-quick-add").todayMeasured("today-quick-add")
     }
 
     private var goalsSection: some View {
@@ -93,10 +130,17 @@ struct TodayGoalsTasksPane: View {
 
     private var tasksSection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                sectionHeader("TODAY'S TASKS (\(tasks.count))", id: "today-tasks-header")
-                Spacer()
-                Text("View only").font(.caption.weight(.semibold)).foregroundStyle(TodayInk.tertiary)
+            if narrowTwoPane {
+                VStack(alignment: .leading, spacing: 4) {
+                    sectionHeader("TODAY'S TASKS (\(tasks.count))", id: "today-tasks-header")
+                    TodayCopy.text("View only").font(.caption.weight(.semibold)).foregroundStyle(TodayInk.tertiary)
+                }
+            } else {
+                HStack {
+                    sectionHeader("TODAY'S TASKS (\(tasks.count))", id: "today-tasks-header")
+                    Spacer()
+                    TodayCopy.text("View only").font(.caption.weight(.semibold)).foregroundStyle(TodayInk.tertiary)
+                }
             }
             VStack(alignment: .leading, spacing: 0) {
                 if let taskError {
@@ -143,7 +187,7 @@ struct TodayGoalsTasksPane: View {
     }
 
     private func goalTitle(_ goal: Goal) -> some View {
-        Text(goal.title).font(.body.weight(.medium))
+        TodayCopy.userText(goal.title).font(.body.weight(.medium))
             .foregroundStyle(goal.status == .cancelled ? TodayInk.tertiary : TodayInk.primary)
             .strikethrough(goal.status == .cancelled, color: TodayInk.tertiary)
             .fixedSize(horizontal: false, vertical: true)
@@ -209,7 +253,7 @@ struct TodayGoalsTasksPane: View {
 
     private func taskRow(_ task: TaskItem) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(task.title).font(.body.weight(.medium))
+            TodayCopy.userText(task.title).font(.body.weight(.medium))
                 .foregroundStyle(task.status == .cancelled ? TodayInk.tertiary : TodayInk.primary)
                 .strikethrough(task.status == .cancelled, color: TodayInk.tertiary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -259,12 +303,14 @@ struct TodayGoalsTasksPane: View {
     }
 
     private func sectionHeader(_ text: String, id: String) -> some View {
-        Text(text).font(.caption.weight(.semibold)).tracking(0.7).foregroundStyle(TodayInk.secondary)
+        Text(TodayCopy.joined(text)).font(.caption.weight(.semibold)).tracking(0.7).foregroundStyle(TodayInk.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityLabel(text)
             .accessibilityIdentifier(id).todayMeasured(id)
     }
 
     private func emptyCopy(_ text: String) -> some View {
-        Text(text).font(.subheadline).foregroundStyle(TodayInk.secondary)
+        TodayCopy.text(text).font(.subheadline).foregroundStyle(TodayInk.secondary)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 }

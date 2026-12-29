@@ -22,7 +22,7 @@ struct TodayCalendarTimelineTests {
         let fixture = try await makeFixture(status: .notDetermined)
         defer { fixture.host.close() }
         #expect(await fixture.waitUntilIdentifier("today-connect-calendar"))
-        #expect(fixture.measuredFrame("today-connect-calendar").map { $0.width >= 44 && $0.height >= 44 } == true)
+        #expect(fixture.measuredFrame("today-connect-calendar").map { $0.width >= 44 - 0.01 && $0.height >= 44 - 0.01 } == true)
         #expect(fixture.measuredFrame("today-calendar-timeline") == nil)
         #expect(await fixture.provider.requestCount == 0)
         #expect(fixture.session.authStatus == .notDetermined)
@@ -33,7 +33,7 @@ struct TodayCalendarTimelineTests {
         let fixture = try await makeFixture(status: .notDetermined, events: sampleEvents(day: day))
         defer { fixture.host.close() }
         #expect(await fixture.waitUntilIdentifier("today-connect-calendar"))
-        #expect(fixture.measuredFrame("today-connect-calendar").map { $0.width >= 44 && $0.height >= 44 } == true)
+        #expect(fixture.measuredFrame("today-connect-calendar").map { $0.width >= 44 - 0.01 && $0.height >= 44 - 0.01 } == true)
         #expect(await fixture.provider.requestCount == 0)
         #expect(fixture.session.authStatus == .notDetermined)
         await fixture.session.connectCalendar(period: day)

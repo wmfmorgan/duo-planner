@@ -21,6 +21,35 @@ struct TodayHeaderTests {
         try assertCanvasEdgesAndBarStrip(shell)
     }
 
+    @Test func narrowPaneStaticWordsFitOneHundredFiftyPoints() {
+        let cap = TodayTypeCap.narrowCap
+        print("cap: \(cap)")
+        for row in narrowPaneWordMeasurements(cap) {
+            print("\(row.word) \(row.width) limit \(row.limit)")
+            #expect(row.width <= row.limit, "\(row.word) width \(row.width) limit \(row.limit) at \(cap)")
+        }
+    }
+
+    @Test func todayNarrowSideBySideProbeMarginsAre20OnBothPaneEdges() async throws {
+        let size = CGSize(width: 444, height: 669)
+        let host = try HostedTodaySpread(
+            size: size,
+            posture: unfoldedLayout(size: size, division: nil)
+        )
+        defer { host.close() }
+        #expect(await host.waitForProbes())
+        let layout = DisplayPosture.spreadLayout(contentBounds: host.window.bounds, division: nil)
+        let first = try #require(host.probeFrame(identifier: "spread-first"))
+        let second = try #require(host.probeFrame(identifier: "spread-second"))
+        #expect(abs((first.minX - layout.first.minX) - 20) <= 1)
+        #expect(abs((layout.first.maxX - first.maxX) - 20) <= 1)
+        #expect(abs((second.minX - layout.second.minX) - 20) <= 1)
+        let trailingInset = layout.second.maxX - second.maxX
+        #expect(trailingInset + 1 >= 20)
+        let trailingSafe = host.window.safeAreaInsets.right
+        #expect(second.maxX <= host.window.bounds.maxX - trailingSafe + 1)
+    }
+
     @Test func todaySideBySideProbeMarginsAre24OutsideAnd16AtTheGutter() async throws {
         let host = try HostedTodaySpread(
             size: CGSize(width: 951, height: 669),
@@ -738,4 +767,38 @@ private func assertHeaderInkInFirstPane(
     #expect(inside)
     #expect(ink.width > 0)
     #expect(ink.height > 0)
+}
+
+private func narrowPaneWordMeasurements(_ size: DynamicTypeSize) -> [(word: String, width: CGFloat, limit: CGFloat)] {
+    let pane: CGFloat = 150
+    let weekdays = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
+    let months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December", "Jan", "Feb", "Mar", "Apr", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+    var rows: [(String, UIFont.TextStyle, UIFont.Weight, CGFloat, CGFloat)] = [
+        ("Today", .largeTitle, .bold, 0, pane),
+        ("today's", .headline, .semibold, 0, pane),
+        ("unfinished", .subheadline, .regular, 0, pane),
+        ("calendar", .body, .regular, 0, pane),
+        ("today's", .body, .regular, 0, pane),
+        ("TODAY'S", .caption1, .semibold, 0.7, pane),
+        ("TASKS", .caption1, .semibold, 0.7, pane),
+        ("(0)", .caption1, .semibold, 0.7, pane),
+        ("View", .caption1, .semibold, 0, pane),
+        ("only", .caption1, .semibold, 0, pane),
+        ("Review", .subheadline, .semibold, 0, pane - 16 - 20),
+        ("Rollover", .body, .semibold, 0, pane),
+        ("Add", .body, .semibold, 0, pane - 32 - 16),
+        ("Connect", .body, .semibold, 0, pane - 32 - 8),
+        ("Calendar", .body, .semibold, 0, pane - 32 - 8),
+        ("goal", .body, .regular, 0, pane),
+        ("Add goal", .body, .regular, 0, pane - 16 - 8 - 20)
+    ]
+    rows += weekdays.map { ($0, .subheadline, .regular, 0, pane) }
+    rows += months.map { ($0, .subheadline, .regular, 0, pane) }
+    let traits = UITraitCollection(preferredContentSizeCategory: .extraExtraExtraLarge)
+    return rows.map { word, style, weight, tracking, limit in
+        let base = UIFont.preferredFont(forTextStyle: style, compatibleWith: traits)
+        let font = UIFont.systemFont(ofSize: base.pointSize, weight: weight)
+        let width = (word as NSString).size(withAttributes: [.font: font]).width + tracking * CGFloat(max(word.count - 1, 0))
+        return (word, width, limit)
+    }
 }

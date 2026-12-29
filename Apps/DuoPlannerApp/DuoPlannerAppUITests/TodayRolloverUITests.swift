@@ -17,15 +17,12 @@ final class TodayRolloverUITests: XCTestCase {
         launchRollover()
         unfoldForTwoPanes()
 
-        let count = app.buttons["today-rollover-count"]
         let bannerText = app.staticTexts["2 unfinished goals rolled over"]
         let review = app.buttons["today-rollover-review"]
-        XCTAssertTrue(count.waitForExistence(timeout: 10), "Rollover count button missing")
+        XCTAssertFalse(app.buttons["today-rollover-count"].waitForExistence(timeout: 2), "Narrow two-pane hides the Rollover pill when N>0")
         XCTAssertTrue(bannerText.waitForExistence(timeout: 10), "Rollover banner text missing")
         XCTAssertTrue(review.waitForExistence(timeout: 10), "Review button missing")
-        XCTAssertEqual(count.label, "Rollover (2)")
         XCTAssertEqual(review.label, "Review")
-        XCTAssertEqual(count.elementType, .button)
         XCTAssertEqual(review.elementType, .button)
         XCTAssertGreaterThan(bannerText.frame.width, 0)
         XCTAssertEqual(
@@ -38,12 +35,12 @@ final class TodayRolloverUITests: XCTestCase {
     func testPillAndReviewOpenRolloverReview() {
         launchRollover()
         unfoldForTwoPanes()
-        let count = app.buttons["today-rollover-count"]
-        XCTAssertTrue(count.waitForExistence(timeout: 10))
-        count.tap()
+        XCTAssertFalse(app.buttons["today-rollover-count"].waitForExistence(timeout: 2))
+        let review = app.buttons["today-rollover-review"]
+        XCTAssertTrue(review.waitForExistence(timeout: 10))
+        review.tap()
         XCTAssertTrue(app.navigationBars["Rollover Review"].waitForExistence(timeout: 5))
         app.buttons["Cancel"].tap()
-        let review = app.buttons["today-rollover-review"]
         XCTAssertTrue(review.waitForExistence(timeout: 5))
         review.tap()
         XCTAssertTrue(app.navigationBars["Rollover Review"].waitForExistence(timeout: 5))
@@ -73,31 +70,46 @@ final class TodayRolloverUITests: XCTestCase {
         launchRollover(contentSizeCategory: "UICTContentSizeCategoryAccessibilityXL")
         unfoldForTwoPanes()
 
-        let matches = app.buttons.matching(identifier: "today-rollover-count")
-        XCTAssertTrue(matches.element.waitForExistence(timeout: 10), "Rollover count accessibility element missing")
-        XCTAssertEqual(matches.count, 1, "Accessibility side-by-side must expose exactly one Rollover count")
+        XCTAssertFalse(
+            app.buttons["today-rollover-count"].waitForExistence(timeout: 2),
+            "N>0 accessibility narrow two-pane must hide the header Rollover pill"
+        )
+        let bannerText = app.staticTexts["2 unfinished goals rolled over"]
+        let review = app.buttons["today-rollover-review"]
+        XCTAssertTrue(bannerText.waitForExistence(timeout: 10), "Rollover banner text missing")
+        XCTAssertTrue(review.waitForExistence(timeout: 10), "Review button missing")
+        XCTAssertEqual(review.label, "Review")
+        review.tap()
+        XCTAssertTrue(app.navigationBars["Rollover Review"].waitForExistence(timeout: 5))
+        app.buttons["Cancel"].tap()
 
-        let first = app.descendants(matching: .any)["spread-first"]
-        XCTAssertTrue(first.waitForExistence(timeout: 5), "Left pane missing")
-        let count = matches.element(boundBy: 0)
-        XCTAssertEqual(count.label, "Rollover (2)")
-        let strictOptions = XCTExpectedFailure.Options()
-        strictOptions.isStrict = true
-        XCTExpectFailure(
-            "Narrow-pane AX XL: Rollover pill overflows the ~210pt right pane (see #38); fixed in the narrow-pane AX follow-up PR after #37.",
-            options: strictOptions
-        ) {
-            XCTAssertGreaterThanOrEqual(
-                count.frame.minX,
-                first.frame.maxX - 1,
-                "Rollover count must sit in the right pane, not the left pane"
-            )
+        launchRollover(seed: false, contentSizeCategory: "UICTContentSizeCategoryAccessibilityXL")
+        unfoldForTwoPanes()
+        let quiet = app.buttons["today-rollover-count"]
+        let second = app.descendants(matching: .any)["spread-second"]
+        XCTAssertTrue(second.waitForExistence(timeout: 10), "Right pane missing")
+        let goalsScroll = app.scrollViews.containing(.button, identifier: "today-rollover-count").firstMatch
+        for _ in 0..<12 where !(quiet.exists && quiet.isHittable) {
+            if goalsScroll.exists {
+                goalsScroll.swipeUp(velocity: .slow)
+            } else {
+                app.swipeUp()
+            }
         }
-        XCTAssertTrue(app.buttons["today-rollover-count"].exists)
+        XCTAssertTrue(quiet.waitForExistence(timeout: 10), "Quiet Rollover button missing")
+        XCTAssertEqual(quiet.label, "Rollover")
+        XCTAssertGreaterThanOrEqual(quiet.frame.height, 44 - 0.01)
+        XCTAssertGreaterThanOrEqual(quiet.frame.minX, second.frame.minX - 1)
+        XCTAssertLessThanOrEqual(quiet.frame.maxX, second.frame.maxX + 1)
+        XCTAssertGreaterThanOrEqual(quiet.frame.minY, second.frame.minY - 1)
+        XCTAssertLessThanOrEqual(quiet.frame.maxY, second.frame.maxY + 1)
+        quiet.tap()
+        XCTAssertTrue(app.staticTexts["Nothing to review"].waitForExistence(timeout: 5))
+    }
 
-        let posture = app.buttons["Posture"]
-        XCTAssertTrue(posture.waitForExistence(timeout: 5))
-        XCTAssertFalse(posture.frame.intersects(count.frame), "Posture control must not cover the Rollover pill")
+    func testNarrowTwoPaneSliceATextStaysInsidePaneBounds() {
+        assertSliceATextInsidePanes(contentSizeCategory: nil)
+        assertSliceATextInsidePanes(contentSizeCategory: "UICTContentSizeCategoryAccessibilityXL")
     }
 
     func testAccessibilitySummaryRowsStackLabelThenCount() {
@@ -153,13 +165,44 @@ final class TodayRolloverUITests: XCTestCase {
         XCTAssertLessThanOrEqual(dot.frame.midY, firstLineBottom + 1)
     }
 
+    func testStaticCopyAccessibilityLabelsHaveNoWordJoiners() {
+        launchRollover(seed: false)
+        unfoldForTwoPanes()
+        assertPlainLabel(app.descendants(matching: .any)["today-title"], "Today")
+        let date = app.descendants(matching: .any)["today-date"]
+        XCTAssertTrue(date.waitForExistence(timeout: 5))
+        XCTAssertFalse(date.label.contains("\u{2060}"))
+        assertPlainLabel(app.descendants(matching: .any)["today-goals-header"], "TODAY'S GOALS (0)")
+        assertPlainLabel(app.descendants(matching: .any)["today-tasks-header"], "TODAY'S TASKS (0)")
+        assertPlainLabel(app.staticTexts["No goals for today yet."], "No goals for today yet.")
+        assertPlainLabel(app.staticTexts["No tasks for today."], "No tasks for today.")
+        assertPlainLabel(app.buttons["today-quick-add-button"], "Add goal")
+        assertPlainLabel(app.buttons["today-connect-calendar"], "Connect Calendar")
+
+        launchRollover()
+        unfoldForTwoPanes()
+        assertPlainLabel(app.descendants(matching: .any)["today-rollover-banner-text"], "2 unfinished goals rolled over")
+        assertPlainLabel(app.buttons["today-rollover-review"], "Review")
+    }
+
+    private func assertPlainLabel(_ element: XCUIElement, _ expected: String) {
+        XCTAssertTrue(element.waitForExistence(timeout: 5), "\(expected) missing")
+        XCTAssertEqual(element.label, expected)
+        XCTAssertFalse(element.label.contains("\u{2060}"))
+    }
+
     func testSheetCancelLeavesSeededGoalsUnreviewed() {
         launchRollover(presentReview: true)
         XCTAssertTrue(app.buttons["Cancel"].waitForExistence(timeout: 5))
         app.buttons["Cancel"].tap()
         XCTAssertTrue(app.staticTexts["today-title"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["today-rollover-count"].waitForExistence(timeout: 5))
-        XCTAssertEqual(app.buttons["today-rollover-count"].label, "Rollover (2)")
+        let second = app.descendants(matching: .any)["spread-second"]
+        if second.waitForExistence(timeout: 2) {
+            XCTAssertFalse(app.buttons["today-rollover-count"].exists)
+            XCTAssertTrue(app.buttons["today-rollover-review"].waitForExistence(timeout: 5))
+        } else {
+            XCTAssertTrue(app.buttons["today-rollover-count"].waitForExistence(timeout: 5))
+        }
     }
 
     func testKeepAllTodayClearsPendingReview() {
@@ -331,6 +374,53 @@ final class TodayRolloverUITests: XCTestCase {
                 "Rollover Review sheet missing"
             )
         }
+    }
+
+    private func assertSliceATextInsidePanes(contentSizeCategory: String?) {
+        launchRollover(contentSizeCategory: contentSizeCategory)
+        unfoldForTwoPanes()
+        let first = app.descendants(matching: .any)["spread-first"]
+        let second = app.descendants(matching: .any)["spread-second"]
+        XCTAssertTrue(first.waitForExistence(timeout: 10), "Left pane missing")
+        XCTAssertTrue(second.waitForExistence(timeout: 10), "Right pane missing")
+
+        let title = app.descendants(matching: .any)["today-title"]
+        assertFrameInsidePane(title, pane: first, name: "today-title")
+        if contentSizeCategory != nil {
+            XCTAssertLessThanOrEqual(title.frame.height, 64, "Today must stay on one line at AX XL narrow")
+        }
+        assertFrameInsidePane(app.descendants(matching: .any)["today-date"], pane: first, name: "today-date")
+
+        let banner = app.staticTexts["2 unfinished goals rolled over"]
+        if banner.waitForExistence(timeout: 5) {
+            assertFrameInsidePane(banner, pane: second, name: "banner text")
+        }
+        let review = app.buttons["today-rollover-review"]
+        if review.exists {
+            assertFrameInsidePane(review, pane: second, name: "Review")
+        }
+        let field = app.descendants(matching: .any)["today-quick-add-field"]
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "Quick-Add field missing")
+        assertFrameInsidePane(field, pane: second, name: "Quick-Add field")
+        let add = app.buttons["today-quick-add-button"]
+        XCTAssertTrue(add.waitForExistence(timeout: 5), "Add button missing")
+        assertFrameInsidePane(add, pane: second, name: "Add")
+
+        if contentSizeCategory == nil {
+            XCTAssertFalse(app.buttons["today-rollover-count"].exists, "Narrow two-pane hides the Rollover pill when N>0")
+            assertFrameInsidePane(app.buttons["today-rollover-review"], pane: second, name: "Review")
+        } else {
+            XCTAssertFalse(app.buttons["today-rollover-count"].exists)
+        }
+    }
+
+    private func assertFrameInsidePane(_ element: XCUIElement, pane: XCUIElement, name: String) {
+        XCTAssertTrue(element.waitForExistence(timeout: 5), "\(name) missing")
+        let frame = element.frame
+        let bounds = pane.frame
+        XCTAssertGreaterThan(frame.width, 0, "\(name) has empty width")
+        XCTAssertGreaterThanOrEqual(frame.minX, bounds.minX - 1, "\(name) crosses the pane leading edge")
+        XCTAssertLessThanOrEqual(frame.maxX, bounds.maxX + 1, "\(name) crosses the pane trailing edge")
     }
 
     private func unfoldForTwoPanes() {

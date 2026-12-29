@@ -3,6 +3,9 @@ import DuoPlannerCore
 
 struct TodayRolloverCountLabel: View {
     var count: Int
+    var style: Style = .capsule
+
+    enum Style { case capsule, plain, quiet }
     @Environment(PlannerRouter.self) private var router
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.displayPosture) private var posture
@@ -11,17 +14,17 @@ struct TodayRolloverCountLabel: View {
         Button {
             router.present(.rolloverReview)
         } label: {
-            if usesPlainAccessibilityLabel {
-                plainAccessibilityLabel
-            } else {
-                capsuleLabel
+            switch resolvedStyle {
+            case .quiet: quietGoalsLabel
+            case .plain: plainAccessibilityLabel
+            case .capsule: capsuleLabel
             }
         }
         .buttonStyle(.plain)
         .frame(
-            minWidth: usesPlainAccessibilityLabel ? nil : 44,
+            minWidth: resolvedStyle == .capsule ? 44 : nil,
             minHeight: 44,
-            alignment: usesPlainAccessibilityLabel ? .trailing : .center
+            alignment: resolvedStyle == .quiet ? .leading : (resolvedStyle == .plain ? .trailing : .center)
         )
         .contentShape(Rectangle())
         .accessibilityLabel(TodayRolloverCopy.header(count))
@@ -30,16 +33,25 @@ struct TodayRolloverCountLabel: View {
         .todayMeasured("today-rollover-count")
     }
 
-    private var usesPlainAccessibilityLabel: Bool {
-        guard dynamicTypeSize.isAccessibilitySize else { return false }
-        if case .unfolded(let layout) = posture {
-            return layout.axis == .sideBySide
+    private var resolvedStyle: Style {
+        if style == .quiet { return .quiet }
+        guard dynamicTypeSize.isAccessibilitySize else { return style }
+        if case .unfolded(let layout) = posture, layout.axis == .sideBySide, !posture.isNarrowTwoPane {
+            return .plain
         }
-        return false
+        return style
+    }
+
+    private var quietGoalsLabel: some View {
+        TodayCopy.text("Rollover")
+            .font(.body.weight(.semibold))
+            .foregroundStyle(TodayInk.accent)
+            .fixedSize()
+            .lineLimit(1)
     }
 
     private var plainAccessibilityLabel: some View {
-        Text(TodayRolloverCopy.header(count))
+        TodayCopy.text(TodayRolloverCopy.header(count))
             .font(.subheadline.weight(.semibold))
             .foregroundStyle(TodayInk.accent)
             .multilineTextAlignment(.trailing)
@@ -47,7 +59,7 @@ struct TodayRolloverCountLabel: View {
     }
 
     private var capsuleLabel: some View {
-        Text(TodayRolloverCopy.header(count))
+        TodayCopy.text(TodayRolloverCopy.header(count))
             .font(.subheadline.weight(.semibold))
             .monospacedDigit()
             .foregroundStyle(count > 0 ? TodayInk.primary : TodayInk.secondary)
@@ -72,11 +84,12 @@ struct TodayRolloverBanner: View {
     var count: Int
     @Environment(PlannerRouter.self) private var router
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.displayPosture) private var posture
 
     var body: some View {
         if count > 0 {
             Group {
-                if dynamicTypeSize.isAccessibilitySize {
+                if posture.isNarrowTwoPane || dynamicTypeSize.isAccessibilitySize {
                     bannerAccessibility
                 } else {
                     ViewThatFits(in: .horizontal) {
@@ -86,7 +99,7 @@ struct TodayRolloverBanner: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(16)
+            .padding(posture.isNarrowTwoPane ? 8 : 16)
             .background(
                 TodayInk.bannerFill,
                 in: RoundedRectangle(cornerRadius: 14, style: .continuous)
@@ -137,18 +150,21 @@ struct TodayRolloverBanner: View {
     }
 
     private func bannerText(wraps: Bool) -> some View {
-        Text(TodayRolloverCopy.summary(count))
+        TodayCopy.text(TodayRolloverCopy.summary(count))
             .font(.subheadline)
             .monospacedDigit()
             .foregroundStyle(TodayInk.primary)
-            .fixedSize(horizontal: !wraps, vertical: true)
+            .fixedSize(horizontal: !wraps && !posture.isNarrowTwoPane, vertical: true)
             .layoutPriority(1)
+            .accessibilityIdentifier("today-rollover-banner-text")
             .todayMeasured("today-rollover-banner-text")
     }
 
     private var reviewButton: some View {
-        Button("Review") {
+        Button {
             router.present(.rolloverReview)
+        } label: {
+            TodayCopy.text("Review")
         }
         .font(.subheadline.weight(.semibold))
         .foregroundStyle(TodayInk.accent)

@@ -5,6 +5,10 @@ enum SplitAxis: Equatable, Sendable {
     case stacked
 }
 
+enum TodayPaneSlot: Equatable, Sendable {
+    case header, first, second
+}
+
 struct SpreadLayout: Equatable, Sendable {
     var axis: SplitAxis
     var first: CGRect
@@ -17,6 +21,20 @@ enum DisplayPosture: Equatable, Sendable {
     case unfolded(SpreadLayout)
 
     static let gutterMinimum: CGFloat = 24
+    static let narrowPaneWidth: CGFloat = 320
+
+    var isNarrowTwoPane: Bool {
+        guard case .unfolded(let layout) = self else { return false }
+        return layout.first.width < Self.narrowPaneWidth || layout.second.width < Self.narrowPaneWidth
+    }
+
+    func paneWidth(_ pane: TodayPaneSlot) -> CGFloat? {
+        guard case .unfolded(let layout) = self else { return nil }
+        switch pane {
+        case .header, .first: return layout.first.width
+        case .second: return layout.second.width
+        }
+    }
 
     static func derive(
         contentBounds: CGRect,
