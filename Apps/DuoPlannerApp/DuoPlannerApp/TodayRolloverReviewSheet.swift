@@ -58,12 +58,9 @@ struct TodayRolloverReviewSheet: View {
                 .padding(.vertical, 16)
             }
             .background(TabPlaceholderView.canvas)
+            .navigationTitle("Rollover Review")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .principal) {
-                    Text("Rollover Review")
-                        .font(.headline)
-                }
                 if !pending.isEmpty {
                     ToolbarItem(placement: .cancellationAction) {
                         Button("Cancel") { router.dismissSheet() }
