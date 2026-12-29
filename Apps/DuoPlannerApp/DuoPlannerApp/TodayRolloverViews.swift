@@ -164,7 +164,12 @@ struct TodayRolloverBanner: View {
     private func bannerText(wraps: Bool) -> some View {
         Group {
             if posture.isNarrowTwoPane {
-                TodayWordWrapText(TodayRolloverCopy.summary(count), font: .subheadline, monospacedDigit: true)
+                TodayWordWrapText(
+                    TodayRolloverCopy.summary(count),
+                    font: .subheadline,
+                    monospacedDigit: true,
+                    identifier: "today-rollover-banner-text"
+                )
             } else {
                 Text(TodayRolloverCopy.summary(count))
                     .font(.subheadline)
@@ -205,12 +210,23 @@ struct TodayWordWrapText: View {
     var font: Font
     var monospacedDigit: Bool = false
     var color: Color = TodayInk.primary
+    var identifier: String? = nil
+    var header: Bool = false
 
-    init(_ text: String, font: Font, monospacedDigit: Bool = false, color: Color = TodayInk.primary) {
+    init(
+        _ text: String,
+        font: Font,
+        monospacedDigit: Bool = false,
+        color: Color = TodayInk.primary,
+        identifier: String? = nil,
+        header: Bool = false
+    ) {
         self.text = text
         self.font = font
         self.monospacedDigit = monospacedDigit
         self.color = color
+        self.identifier = identifier
+        self.header = header
     }
 
     var body: some View {
@@ -225,6 +241,16 @@ struct TodayWordWrapText: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(text)
+        .accessibilityAddTraits(.isStaticText)
+        .modifier(TodayHeaderTrait(enabled: header))
+        .accessibilityIdentifier(identifier ?? text)
+    }
+}
+
+private struct TodayHeaderTrait: ViewModifier {
+    var enabled: Bool
+    func body(content: Content) -> some View {
+        if enabled { content.accessibilityAddTraits(.isHeader) } else { content }
     }
 }
 

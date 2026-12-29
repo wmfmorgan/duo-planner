@@ -356,7 +356,11 @@ final class TodayRolloverUITests: XCTestCase {
         XCTAssertTrue(first.waitForExistence(timeout: 10), "Left pane missing")
         XCTAssertTrue(second.waitForExistence(timeout: 10), "Right pane missing")
 
-        assertFrameInsidePane(app.descendants(matching: .any)["today-title"], pane: first, name: "today-title")
+        let title = app.descendants(matching: .any)["today-title"]
+        assertFrameInsidePane(title, pane: first, name: "today-title")
+        if contentSizeCategory != nil {
+            XCTAssertLessThanOrEqual(title.frame.height, 64, "Today must stay on one line at AX XL narrow")
+        }
         assertFrameInsidePane(app.descendants(matching: .any)["today-date"], pane: first, name: "today-date")
 
         let banner = app.staticTexts["2 unfinished goals rolled over"]

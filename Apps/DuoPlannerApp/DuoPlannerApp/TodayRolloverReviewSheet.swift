@@ -318,13 +318,14 @@ struct TodayRolloverReviewSheet: View {
         let labelID = "today-rollover-summary-\(key)-label"
         let countID = "today-rollover-summary-\(key)-count"
         let dotID = "today-rollover-summary-\(key)-dot"
+        let nudge = summaryDotNudge
         return layout {
             HStack(alignment: stacked ? .firstTextBaseline : .center, spacing: 8) {
                 Circle()
                     .fill(dot)
                     .frame(width: 8, height: 8)
                     .alignmentGuide(.firstTextBaseline) { dimensions in
-                        dimensions[VerticalAlignment.center] + summaryDotNudge
+                        dimensions[VerticalAlignment.center] + nudge
                     }
                     .accessibilityIdentifier(dotID)
                     .todayMeasured(dotID)

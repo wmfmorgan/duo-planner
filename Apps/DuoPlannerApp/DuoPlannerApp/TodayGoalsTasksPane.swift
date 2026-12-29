@@ -70,14 +70,15 @@ struct TodayGoalsTasksPane: View {
         HStack(spacing: 6) {
             Image(systemName: "plus").foregroundStyle(TodayInk.accent)
             ZStack(alignment: .leading) {
-                if narrowTwoPane, dynamicTypeSize.isAccessibilitySize, session.draftTitle.isEmpty {
+                if narrowTwoPane, session.draftTitle.isEmpty {
                     TodayWordWrapText("Add today's goal…", font: .body, color: TodayInk.tertiary)
                 }
                 TextField(
-                    narrowTwoPane && dynamicTypeSize.isAccessibilitySize ? "" : "Add today's goal…",
+                    narrowTwoPane ? "" : "Add today's goal…",
                     text: Bindable(session).draftTitle
                 )
                 .onSubmit { Task { await session.addGoal(period: period) } }
+                .accessibilityLabel("Add today's goal")
                 .accessibilityIdentifier("today-quick-add-field")
                 .todayMeasured("today-quick-add-field")
             }

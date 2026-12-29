@@ -86,6 +86,7 @@ struct TodaySpreadView<Left: View, Right: View>: View {
         if stacked || !showsRolloverChrome || posture.isNarrowTwoPane {
             right()
                 .modifier(TodayPaneMargins(pane: .second))
+                .safeAreaPadding(.top)
         } else {
             ScrollView {
                 VStack(alignment: .trailing, spacing: 12) {
@@ -123,6 +124,7 @@ struct TodaySpreadView<Left: View, Right: View>: View {
             right()
         }
         .modifier(TodayPaneMargins(pane: .second))
+        .safeAreaPadding(.top)
     }
 
     private var accessibilityFirstPane: some View {
@@ -223,19 +225,32 @@ struct TodayHeaderView: View {
                 .foregroundStyle(Self.accent)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 0) {
-                Text("Today")
-                    .font(narrowAX ? .headline : (twoPanes ? .largeTitle.bold() : .title.bold()))
-                    .foregroundStyle(Self.titleInk)
-                    .fixedSize(horizontal: !posture.isNarrowTwoPane, vertical: true)
-                    .accessibilityAddTraits(.isHeader)
-                    .accessibilityIdentifier("today-title")
-                    .todayMeasured("today-title")
+                Group {
+                    if posture.isNarrowTwoPane {
+                        TodayWordWrapText(
+                            "Today",
+                            font: narrowAX ? .headline : (twoPanes ? .largeTitle.bold() : .title.bold()),
+                            color: Self.titleInk,
+                            identifier: "today-title",
+                            header: true
+                        )
+                    } else {
+                        Text("Today")
+                            .font(twoPanes ? .largeTitle.bold() : .title.bold())
+                            .foregroundStyle(Self.titleInk)
+                            .fixedSize()
+                            .accessibilityAddTraits(.isHeader)
+                            .accessibilityIdentifier("today-title")
+                    }
+                }
+                .todayMeasured("today-title")
                 Group {
                     if posture.isNarrowTwoPane {
                         TodayWordWrapText(
                             Self.dateText(period: period),
                             font: narrowAX ? .title3.weight(.semibold) : .subheadline,
-                            color: Self.dateInk
+                            color: Self.dateInk,
+                            identifier: "today-date"
                         )
                     } else {
                         Text(Self.dateText(period: period))
