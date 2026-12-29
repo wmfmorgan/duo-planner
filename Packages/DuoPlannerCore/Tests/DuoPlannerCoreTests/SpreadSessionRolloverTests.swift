@@ -18,7 +18,6 @@ import Testing
     #expect(session.goals.first?.periodKey == today)
     #expect(session.goals.first?.rolloverReviewDay == today)
     #expect(session.pendingReviewCount == 1)
-    #expect(session.lastRolloverCheckAt != nil)
     #expect(session.lastErrorMessage == nil)
 }
 
@@ -121,6 +120,7 @@ private actor MemoryRolloverStore: RolloverStore {
 private struct FailingRolloverService: RolloverService {
     func runRollover(today: PeriodKey) async throws -> [Goal] { throw GoalCascadeError.parentNotFound }
     func apply(_ choice: RolloverChoice, to goalID: UUID, today: PeriodKey) async throws {}
+    func applyReview(_ choices: [UUID: RolloverChoice], today: PeriodKey) async throws {}
 }
 
 private actor CountingRolloverService: RolloverService {
@@ -133,5 +133,8 @@ private actor CountingRolloverService: RolloverService {
     }
     func apply(_ choice: RolloverChoice, to goalID: UUID, today: PeriodKey) async throws {
         try await DefaultRolloverService(store: store).apply(choice, to: goalID, today: today)
+    }
+    func applyReview(_ choices: [UUID: RolloverChoice], today: PeriodKey) async throws {
+        try await DefaultRolloverService(store: store).applyReview(choices, today: today)
     }
 }

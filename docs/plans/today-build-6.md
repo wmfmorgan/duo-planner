@@ -412,7 +412,7 @@ Do not guess these.
 
 1. Confirm review Apply must stop using `RolloverPlanner.moves`, and that `applyReview` is the batch API SAD Flow 4 describes.
 2. Confirm ADR-13 needs no `periodFits` change in Build 6, because the save check already shipped.
-3. 30-02: SAD Flow 4 says every rollover run sets the in-memory last-checked timestamp. The nit says set it only on success, or drop `lastRolloverCheckAt`. Which rule wins?
+3. 30-02 landed in 6a1 by deleting `lastRolloverCheckAt`. Nothing on `main` read it outside tests.
 4. Unlisted Done or Cancelled Day descendants: after a parent Apply to Tomorrow, do those descendants stay on today? This plan leaves them, because only listed goals receive review choices.
 
 ### Jared (product)

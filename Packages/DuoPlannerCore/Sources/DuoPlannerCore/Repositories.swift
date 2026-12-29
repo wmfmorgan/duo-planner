@@ -50,4 +50,5 @@ public protocol RolloverStore: Sendable {
 public protocol RolloverService: Sendable {
     func runRollover(today: PeriodKey) async throws -> [Goal]
     func apply(_ choice: RolloverChoice, to goalID: UUID, today: PeriodKey) async throws
+    func applyReview(_ choices: [UUID: RolloverChoice], today: PeriodKey) async throws
 }

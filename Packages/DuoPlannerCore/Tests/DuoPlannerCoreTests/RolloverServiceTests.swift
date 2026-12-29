@@ -72,6 +72,32 @@ import Testing
     try GoalCascade.validateSave(doneParentAgain, replacing: doneParent, in: goals)
 }
 
+@Test func validateSaveAllowsDoneAfterReviewApplyParentChildSplit() async throws {
+    let today = try #require(PeriodKey(rawValue: "2026-04-04"))
+    var parent = Goal(title: "Parent", periodKey: today, status: .doing)
+    parent.rolloverReviewDay = today
+    var child = Goal(title: "Child", periodKey: today, parentID: parent.id, status: .doing)
+    child.rolloverReviewDay = today
+    let store = MemoryRolloverStore(goals: [parent, child])
+    let service = DefaultRolloverService(store: store)
+    try await service.applyReview(
+        [parent.id: .tomorrow, child.id: .keepToday],
+        today: today
+    )
+    let goals = try await store.allGoals()
+    let storedParent = try #require(goals.first { $0.id == parent.id })
+    let storedChild = try #require(goals.first { $0.id == child.id })
+    #expect(storedParent.periodKey.rawValue == "2026-04-05")
+    #expect(storedChild.periodKey == today)
+    #expect(storedChild.parentID == parent.id)
+    var doneChild = storedChild
+    doneChild.status = .done
+    try GoalCascade.validateSave(doneChild, replacing: storedChild, in: goals)
+    var doneParent = storedParent
+    doneParent.status = .done
+    try GoalCascade.validateSave(doneParent, replacing: storedParent, in: goals)
+}
+
 @Test func validateSaveAllowsDoneWhenParentMovesAheadOfChild() throws {
     let yesterday = try #require(PeriodKey(rawValue: "2026-04-02"))
     let today = try #require(PeriodKey(rawValue: "2026-04-03"))
