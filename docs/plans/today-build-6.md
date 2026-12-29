@@ -1,6 +1,6 @@
 # Today Build 6 plan. Rollover Review sheet
 
-Plan-only. No production code in this PR.
+Approved. This PR builds 6a1, the non-UI core. 6a2 builds the sheet UI next. 6b, the banner glyph and calendar scrollbar, is a separate PR off `main`.
 
 Base is `main` at `399e5db9912a18a17ad6aa02edefb1e828addc05` (Today Build 5, GitHub PR #30). Open PRs on that repo were empty when this plan was written. No remote branch named `feat/v2-today-rollover-review` existed. Build 6 is not merged.
 
@@ -21,22 +21,25 @@ A parent and a Day sub-goal may land on different days after Apply and must stay
 
 ## Landing order
 
-Two build PRs. Combined production churn is over the ~300 target, so this is the split.
+Three slices. Combined production churn is over the ~300 target, so this is the split.
 
 | Id | Lands | Depends on | Production files it may touch |
 | --- | --- | --- | --- |
-| 6a | First | `main` at `399e5db` or later | Core review resolver and batch apply. `SpreadSession`. `RootShellView`. New sheet view. `TodayRolloverViews`. `TodaySpreadView`. `TodayOnePaneView`. `TodayGoalsTasksPane`. Tests and `project.pbxproj` excluded from the cap. |
-| 6b | Second | 6a merged | `TodayRolloverViews` glyph. `TodayCalendarTimelinePane`. `TodaySpreadView` accessibility calendar scroll. `TodayOnePaneView` Schedule scroll. Optional nits only if 6b stays under the cap. |
+| 6a1 | First | `main` at `399e5db` or later | `DuoPlannerCore` review resolver, `applyReview`, `SpreadSession` reload, nit 30-02. No SwiftUI. Tests excluded from the cap. |
+| 6a2 | Second | 6a1 | Sheet UI, pill and banner open path, `RootShellView` presentation. No 6b files. |
+| 6b | Separate PR off `main` | `main` | Banner glyph and calendar scrollbar only. Already in flight. This branch does not touch those files. |
 
-6a is the sheet and choices. 6b is the banner glyph, the calendar scrollbar, and leftover nits. Split parent and sub-goal days ride with 6a, because Apply can put them on different days. ADR-13 does not get its own PR. The `periodFits` relaxation named in the kickoff is not the locked ADR-13 rule, and the save-check that is ADR-13 is already on `main`.
+6a1 is core. 6a2 is the sheet UI. 6b is the banner glyph and the calendar scrollbar. Split parent and sub-goal days ride with 6a1, because Apply can put them on different days. ADR-13 does not get its own PR. The `periodFits` relaxation named in the kickoff is not the locked ADR-13 rule, and the save-check that is ADR-13 is already on `main`.
 
 ```
 main 399e5db
-  -> 6a sheet, choices, independent apply, pill and banner open D7
-    -> 6b glyph, calendar scrollbar, optional nits
+  -> 6a1 core applyReview, resolver, SpreadSession reload
+    -> 6a2 sheet UI, pill and banner open D7
+main 399e5db
+  -> 6b glyph and calendar scrollbar, separate PR
 ```
 
-6a and 6b are not independent. 6b branches from trunk after 6a merges.
+6a2 depends on 6a1. 6b does not wait for 6a1 or 6a2.
 
 ## Already on main
 
@@ -69,7 +72,24 @@ What Build 6 still has to do for split days is stop review Apply from moving a l
 
 Automatic `RolloverPlanner.plan` still moves Day descendants that share the old day. That is rollover-on-open, not review Apply.
 
-## 6a. Sheet and choices
+## 6a1. Core applyReview
+
+Non-UI. `DuoPlannerCore` plus `SpreadSession` reload. Estimate about 142 production lines.
+
+Gilfoyle rulings, binding:
+
+- Review Apply never calls `RolloverPlanner.moves`.
+- `applyReview(_:today:)` rewrites each still-pending listed goal with `RolloverPlanner.apply(_:to:today:)` and saves once through `applyPeriodMoves`, parents first.
+- A sub-goal's own resolved choice wins. Cancel Goal on a parent does not spread.
+- Re-read the pending list at Apply time. Skip IDs that are finished, deleted, or moved off today, without an error.
+- Keep All Today is `applyReview` with every pending ID set to Keep Today.
+- Keep `apply(_:to:today:)` for existing tests.
+- Automatic `plan` still moves same-day Day descendants.
+- ADR-13: no `periodFits` change. Add the review-apply path to the split-day save tests.
+- Nit 30-02: delete `lastRolloverCheckAt` if nothing on `main` reads it outside tests. Best-effort rollover on load stays non-fatal.
+- Unlisted Done, Cancelled, or never-rolled-over sub-goals stay on today and stay linked.
+
+## 6a2. Sheet and choices
 
 ### Depends on
 
@@ -156,7 +176,7 @@ N updates live because `SpreadSession` is `@Observable` and `pendingReviewCount`
 
 Once the sheet exists, the pill is always shown. Build 5 hid it at N = 0. UX Rev 2.3 §4.6 replaces that interim rule.
 
-### Files 6a touches
+### Files 6a2 touches
 
 Production:
 
@@ -181,7 +201,7 @@ Tests, excluded from the cap:
 - `Apps/DuoPlannerApp/DuoPlannerAppUITests/TodayRolloverUITests.swift`
 - `Apps/DuoPlannerApp/DuoPlannerApp.xcodeproj/project.pbxproj`
 
-Out of 6a: schema files, `GoalCascade.periodFits`, `TodayCalendarTimelinePane` scrollbar, banner glyph, PR #30 nits other than 30-04.
+Out of 6a2: schema files, `GoalCascade.periodFits`, `TodayCalendarTimelinePane` scrollbar, banner glyph. 30-02 lands in 6a1. 30-04 lands with the pill and banner open path.
 
 ### Pill and banner after the sheet exists
 
@@ -194,7 +214,7 @@ UX Rev 2.3 §4.6, once the sheet is built:
 - One pane still has no banner. The pill opens D7.
 - Interim static text, no button trait, and hide-at-zero all end.
 
-30-04 is in 6a. `pendingReviewCount > 0` for the banner lives in one helper, for example `TodayRolloverChrome.showsBanner(count:posture:)`. The pill no longer uses that helper, because the pill is always visible.
+30-04 is in 6a2. `pendingReviewCount > 0` for the banner lives in one helper, for example `TodayRolloverChrome.showsBanner(count:posture:)`. The pill no longer uses that helper, because the pill is always visible.
 
 ### D7 behaviour the sheet must implement
 
@@ -216,7 +236,7 @@ Locked by UX §4.6, SAD Flow 4, and Jared's defaults:
 
 D7 frame sample, already named in the UX doc: `Draft v2.0 milestone brief` on Tomorrow, sub-goal `Collect reviewer comments` indented on Tomorrow with `Following parent goal`, `Call bike shop about tune-up` on Keep Today, summary `1 / 2 / 0`.
 
-### 6a production churn estimate
+### 6a2 production churn estimate
 
 Hand-written production additions plus deletions. Tests, docs, and `project.pbxproj` excluded.
 
@@ -232,27 +252,11 @@ Hand-written production additions plus deletions. Tests, docs, and `project.pbxp
 | `TodaySpreadView.swift` | 10 |
 | `TodayOnePaneView.swift` | 4 |
 | `TodayGoalsTasksPane.swift` | 6 |
-| **6a total** | **~401** |
+| **6a2 sheet estimate before the 6a1 split** | **~401** |
 
-~401 is over the ~300 target and over the 380 hard cap. Cut 6a to the cap before coding:
+6a1 takes the resolver, `applyReview`, and session reload, about 142 lines. 6a2 then holds the sheet, presentation, and pill/banner open path.
 
-- Keep the resolver, `applyReview`, sheet, presentation, and pill/banner open path.
-- Build the two-pane D7 columns only after Mugatu locks the compact layout. If compact D7 is a single scrolling column, that is less chrome, not more.
-- Do not add 6b work to 6a.
-- If the sheet file still pushes 6a over 380, split the sheet chrome into a follow-up only after the choices, Apply, and open path land. Do not raise the cap.
-
-A tighter 6a that still ships a usable sheet:
-
-| Slice inside 6a | Est. |
-| --- | ---: |
-| Resolver, `applyReview`, session reload | 142 |
-| Sheet list, three choices, Apply, Done, Cancel, Keep All Today, empty state, manual check | 175 |
-| Pill and banner become buttons, RootShell sheet, 30-04 helper | 50 |
-| **Usable 6a** | **~367** |
-
-~367 is under 380 and over ~300. That is the 6a budget. Sub-goal indent, captions, and VoiceOver announcements stay in 6a because D7 is not done without them. They are inside the 175.
-
-### 6a tests
+### 6a2 tests
 
 Core, Linux `swift test`:
 
@@ -291,7 +295,7 @@ UI tests:
 - VoiceOver labels for the three choices, selected trait, and the locked sub-goal announcements.
 - Sheet Cancel leaves the seeded goals unreviewed.
 
-### 6a verification
+### 6a2 verification
 
 - [ ] `make ci` passes.
 - [ ] macOS app tests named above pass.
@@ -304,7 +308,7 @@ UI tests:
 
 ### Depends on
 
-- [ ] 6a merged.
+- [ ] Built off `main`. Does not wait for 6a1.
 - [ ] Mugatu's banner glyph note: leading `clock.arrow.circlepath`, `ink.secondary`, `.accessibilityHidden(true)`.
 
 ### Banner glyph
@@ -327,9 +331,9 @@ The all-day strip already uses `showsIndicators: false`. Leave it.
 
 | Nit | Decision | Why |
 | --- | --- | --- |
-| 30-02 `SpreadSession` best-effort rollover and `lastRolloverCheckAt` | Out of 6a. In 6b only if 6b stays under ~80 production lines after glyph and scrollbar. | Unrelated to D7. SAD Flow 4 still says every run sets the in-memory timestamp. Dropping the field or setting it only on success needs Gilfoyle, because SAD and the nit disagree. |
-| 30-03 `RootShellView` `resolvedNow` uses `self.clock()` | In 6b if the line change is tiny. | Local cleanup. No behaviour change if `clock` is already stored. |
-| 30-04 one `count > 0` check | In 6a. | Pill and banner rules change in 6a. |
+| 30-02 `SpreadSession` best-effort rollover and `lastRolloverCheckAt` | In 6a1. Delete `lastRolloverCheckAt` because nothing on `main` reads it outside tests. Keep rollover failure non-fatal. | Gilfoyle ruling 3. |
+| 30-03 `RootShellView` `resolvedNow` uses `self.clock()` | Out of 6a1 and 6b. | 6b is glyph and scrollbar only. |
+| 30-04 one `count > 0` check | In 6a2. | Pill and banner rules change in 6a2. |
 | 30-05 share one ink token set | Out. | Touches `TodayInk`, `CalendarInk`, `TodayRolloverInk`, and header colours. Easy to blow the cap. |
 | 30-06 `spanningHeader` reuses `TodayPaneMargins` | Out. | Header padding is already locked to PR #21 numbers. A refactor is not required for D7. |
 | Quick-Add `TextField` placeholder follows Dynamic Type | Out. | Not D7. Do it in a later Today polish PR. |
@@ -398,7 +402,7 @@ Do not guess these.
 
 ### Mugatu (UX)
 
-1. UX Rev 2.3 §4.6 still says Pending Bill, do not build the review sheet choices until Bill answers whether a sub-goal may sit on a different day from its parent. SAD Rev 2.2 records Bill's 2026-12-27 yes. Confirm the Pending Bill gate is retired so 6a may build the choices.
+1. UX Rev 2.3 §4.6 still says Pending Bill, do not build the review sheet choices until Bill answers whether a sub-goal may sit on a different day from its parent. SAD Rev 2.2 records Bill's 2026-12-27 yes. Confirm the Pending Bill gate is retired so 6a2 may build the choices.
 2. D7 is drawn as inner landscape with two columns. What is the one-pane and compact sheet layout? What is the horizontal-fold layout?
 3. Lock the missing D7 chrome: sheet title, Cancel / Done / Keep All Today / Apply placement, summary labels for Keep Today / Tomorrow / Cancel Goal counts, Review button title and style, Cancelled rollup note copy, and sheet margins.
 4. After the sheet ships, what VoiceOver label does the quiet `Rollover` pill use when N is 0?
