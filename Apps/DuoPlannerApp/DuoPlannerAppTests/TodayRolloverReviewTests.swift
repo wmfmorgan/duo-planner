@@ -105,6 +105,26 @@ struct TodayRolloverReviewTests {
         #expect(keep.height >= 44)
     }
 
+    @Test func keepTodayChoiceIsWideEnoughOnCompactSheet() async throws {
+        let fixture = try await makeReviewFixture(size: CGSize(width: 390, height: 844), posture: .folded)
+        defer { fixture.host.close() }
+        fixture.router.present(.rolloverReview)
+        #expect(await fixture.waitUntilIdentifier("today-rollover-choice-keepToday"))
+        let keep = try #require(fixture.measuredFrame("today-rollover-choice-keepToday"))
+        #expect(keep.width >= 72)
+    }
+
+    @Test func keepAllTodaySitsBelowHeaderSubtitle() async throws {
+        let fixture = try await makeReviewFixture(size: CGSize(width: 390, height: 844), posture: .folded)
+        defer { fixture.host.close() }
+        fixture.router.present(.rolloverReview)
+        #expect(await fixture.waitUntilIdentifier("today-rollover-header-subtitle"))
+        #expect(await fixture.waitUntilIdentifier("today-rollover-keep-all"))
+        let subtitle = try #require(fixture.measuredFrame("today-rollover-header-subtitle"))
+        let keepAll = try #require(fixture.measuredFrame("today-rollover-keep-all"))
+        #expect(keepAll.minY >= subtitle.maxY - 1)
+    }
+
     @Test func listedSubGoalIndentsSixteenPointsOnce() async throws {
         let fixture = try await makeReviewFixture(
             size: CGSize(width: 390, height: 844),

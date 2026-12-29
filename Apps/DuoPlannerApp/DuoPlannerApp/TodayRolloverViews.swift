@@ -6,7 +6,8 @@ private enum TodayOpenRolloverKey: EnvironmentKey {
 }
 extension EnvironmentValues {
     var todayOpenRollover: (@MainActor () -> Void)? {
-        get { self[TodayOpenRolloverKey.self] }; set { self[TodayOpenRolloverKey.self] = newValue }
+        get { self[TodayOpenRolloverKey.self] }
+        set { self[TodayOpenRolloverKey.self] = newValue }
     }
 }
 

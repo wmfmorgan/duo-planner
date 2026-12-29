@@ -41,7 +41,8 @@ struct DuoPlannerApp: App {
         var records: [UUID: DuoPlannerSchemaV3.GoalRecord] = [:]
         for goal in goals {
             let stored = DuoPlannerSchemaV3.GoalRecord()
-            stored.apply(goal); context.insert(stored)
+            stored.apply(goal)
+            context.insert(stored)
             if let p = goal.parentID { stored.parent = records[p] }
             records[goal.id] = stored
         }

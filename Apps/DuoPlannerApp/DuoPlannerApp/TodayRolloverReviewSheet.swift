@@ -7,7 +7,6 @@ struct TodayRolloverReviewSheet: View {
     var session: SpreadSession
     @Bindable var router: PlannerRouter
     @State private var ownChoices: [UUID: RolloverChoice] = [:]
-    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         NavigationStack {
@@ -56,20 +55,15 @@ struct TodayRolloverReviewSheet: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(TodayRolloverCopy.unfinishedTitle(pending.count)).font(.body.weight(.semibold)).foregroundStyle(TodayInk.primary)
                     Text("Auto-rolled to Today on day open · Manual rollover ready anytime").font(.footnote).foregroundStyle(TodayInk.secondary)
+                        .todayMeasured("today-rollover-header-subtitle")
                 }
-                Spacer(minLength: 8)
-                if !typeSize.isAccessibilitySize { keepAll }
             }
-            if typeSize.isAccessibilitySize { keepAll.frame(maxWidth: .infinity) }
+            Button("Keep All Today") { apply(Dictionary(uniqueKeysWithValues: pending.map { ($0.id, .keepToday) })) }
+                .font(.subheadline.weight(.semibold)).foregroundStyle(TodayInk.accent).padding(.horizontal, 12).frame(maxWidth: .infinity, minHeight: 44)
+                .background(Color(red: 0xEF / 255, green: 0xF6 / 255, blue: 0xFF / 255), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .accessibilityIdentifier("today-rollover-keep-all").todayMeasured("today-rollover-keep-all")
         }
         .padding(16).background(TodayInk.hairline.opacity(0.35), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-    }
-
-    private var keepAll: some View {
-        Button("Keep All Today") { apply(Dictionary(uniqueKeysWithValues: pending.map { ($0.id, .keepToday) })) }
-            .font(.subheadline.weight(.semibold)).foregroundStyle(TodayInk.accent).padding(.horizontal, 12).frame(minHeight: 44)
-            .background(Color(red: 0xEF / 255, green: 0xF6 / 255, blue: 0xFF / 255), in: RoundedRectangle(cornerRadius: 12))
-            .accessibilityIdentifier("today-rollover-keep-all")
     }
 
     private func section(_ title: String, _ trailing: String) -> some View {
@@ -109,28 +103,6 @@ struct TodayRolloverReviewSheet: View {
                     .padding(.horizontal, 8).padding(.vertical, 4).background(colors.fill, in: Capsule())
             }
         }.font(.caption).foregroundStyle(TodayInk.secondary)
-    }
-
-    private func choices(_ goal: Goal) -> some View {
-        let selected = resolved[goal.id] ?? .keepToday
-        let buttons = [RolloverChoice.keepToday, .tomorrow, .cancel].map { choice in
-            Button { tap(goal, choice) } label: {
-                HStack(spacing: 2) {
-                    if selected == choice { Image(systemName: "checkmark") }
-                    Text(choice == .keepToday ? "Keep Today" : choice == .tomorrow ? "Tomorrow" : "Cancel Goal").lineLimit(1)
-                }
-                .font(.subheadline.weight(.semibold)).foregroundStyle(selected == choice ? Color.white : TodayInk.primary).padding(.horizontal, 4)
-                .frame(maxWidth: .infinity, minHeight: 44)
-                .background(selected == choice ? TodayInk.accent : Color.white, in: RoundedRectangle(cornerRadius: 12))
-                .overlay(RoundedRectangle(cornerRadius: 12).stroke(selected == choice ? Color.clear : TodayInk.hairline, lineWidth: 1))
-            }
-            .buttonStyle(.plain).accessibilityAddTraits(selected == choice ? .isSelected : [])
-            .todayMeasured("today-rollover-choice-\(choice.rawValue)")
-        }
-        return Group {
-            if typeSize.isAccessibilitySize { VStack(spacing: 8) { ForEach(0..<3, id: \.self) { buttons[$0] } } }
-            else { HStack(spacing: 4) { ForEach(0..<3, id: \.self) { buttons[$0] } } }
-        }
     }
 
     private var summaryCard: some View {
@@ -193,6 +165,34 @@ struct TodayRolloverReviewSheet: View {
         if let text = TodayRolloverCopy.followAnnouncement(choice: resolved[goal.id] ?? choice, count: count) {
             UIAccessibility.post(notification: .announcement, argument: text)
         }
+    }
+
+    private func choices(_ goal: Goal) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 4) { choiceTriple(goal) }
+            VStack(spacing: 8) { choiceTriple(goal) }
+        }
+    }
+
+    @ViewBuilder
+    private func choiceTriple(_ goal: Goal) -> some View {
+        ForEach([RolloverChoice.keepToday, .tomorrow, .cancel], id: \.self) { rolloverChoiceButton(goal, $0) }
+    }
+
+    private func rolloverChoiceButton(_ goal: Goal, _ choice: RolloverChoice) -> some View {
+        let selected = resolved[goal.id] ?? .keepToday
+        let isSelected = selected == choice
+        let title = choice == .keepToday ? "Keep Today" : choice == .tomorrow ? "Tomorrow" : "Cancel Goal"
+        return Button { tap(goal, choice) } label: {
+            Text(title)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(isSelected ? Color.white : TodayInk.primary)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .background(isSelected ? TodayInk.accent : Color.white, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(isSelected ? Color.clear : TodayInk.hairline, lineWidth: 1))
+        }
+        .buttonStyle(.plain).accessibilityAddTraits(isSelected ? .isSelected : [])
+        .todayMeasured("today-rollover-choice-\(choice.rawValue)")
     }
 
     private func apply(_ choices: [UUID: RolloverChoice]) {

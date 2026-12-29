@@ -148,6 +148,24 @@ final class TodayRolloverUITests: XCTestCase {
         XCTAssertTrue(keep.isSelected)
     }
 
+    func testSelectedChoiceShowsNoCheckmarkGlyph() {
+        launchRollover(accessibilitySize: false)
+        app.buttons["today-rollover-count"].tap()
+        let keep = app.buttons.matching(NSPredicate(format: "label == %@", "Keep Today")).element(boundBy: 0)
+        XCTAssertTrue(keep.waitForExistence(timeout: 5))
+        XCTAssertTrue(keep.isSelected)
+        XCTAssertFalse(app.images["checkmark"].exists)
+    }
+
+    func testKeepTodayLabelIsNotTruncatedAtCompactWidth() {
+        launchRollover(accessibilitySize: false)
+        app.buttons["today-rollover-count"].tap()
+        let keep = app.buttons.matching(NSPredicate(format: "label == %@", "Keep Today")).element(boundBy: 0)
+        XCTAssertTrue(keep.waitForExistence(timeout: 5))
+        XCTAssertEqual(keep.label, "Keep Today")
+        XCTAssertGreaterThan(keep.frame.width, 70)
+    }
+
     func testSubGoalFollowAnnouncementsMatchUXCopy() {
         launchRollover(accessibilitySize: false, trio: true)
         app.buttons["today-rollover-count"].tap()
