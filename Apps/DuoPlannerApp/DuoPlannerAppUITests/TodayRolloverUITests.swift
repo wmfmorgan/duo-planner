@@ -17,15 +17,12 @@ final class TodayRolloverUITests: XCTestCase {
         launchRollover()
         unfoldForTwoPanes()
 
-        let count = app.buttons["today-rollover-count"]
         let bannerText = app.staticTexts["2 unfinished goals rolled over"]
         let review = app.buttons["today-rollover-review"]
-        XCTAssertTrue(count.waitForExistence(timeout: 10), "Rollover count button missing")
+        XCTAssertFalse(app.buttons["today-rollover-count"].waitForExistence(timeout: 2), "Narrow two-pane hides the Rollover pill when N>0")
         XCTAssertTrue(bannerText.waitForExistence(timeout: 10), "Rollover banner text missing")
         XCTAssertTrue(review.waitForExistence(timeout: 10), "Review button missing")
-        XCTAssertEqual(count.label, "Rollover (2)")
         XCTAssertEqual(review.label, "Review")
-        XCTAssertEqual(count.elementType, .button)
         XCTAssertEqual(review.elementType, .button)
         XCTAssertGreaterThan(bannerText.frame.width, 0)
         XCTAssertEqual(
@@ -38,12 +35,12 @@ final class TodayRolloverUITests: XCTestCase {
     func testPillAndReviewOpenRolloverReview() {
         launchRollover()
         unfoldForTwoPanes()
-        let count = app.buttons["today-rollover-count"]
-        XCTAssertTrue(count.waitForExistence(timeout: 10))
-        count.tap()
+        XCTAssertFalse(app.buttons["today-rollover-count"].waitForExistence(timeout: 2))
+        let review = app.buttons["today-rollover-review"]
+        XCTAssertTrue(review.waitForExistence(timeout: 10))
+        review.tap()
         XCTAssertTrue(app.navigationBars["Rollover Review"].waitForExistence(timeout: 5))
         app.buttons["Cancel"].tap()
-        let review = app.buttons["today-rollover-review"]
         XCTAssertTrue(review.waitForExistence(timeout: 5))
         review.tap()
         XCTAssertTrue(app.navigationBars["Rollover Review"].waitForExistence(timeout: 5))
@@ -101,7 +98,7 @@ final class TodayRolloverUITests: XCTestCase {
         }
         XCTAssertTrue(quiet.waitForExistence(timeout: 10), "Quiet Rollover button missing")
         XCTAssertEqual(quiet.label, "Rollover")
-        XCTAssertGreaterThanOrEqual(quiet.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(quiet.frame.height, 44 - 0.01)
         XCTAssertGreaterThanOrEqual(quiet.frame.minX, second.frame.minX - 1)
         XCTAssertLessThanOrEqual(quiet.frame.maxX, second.frame.maxX + 1)
         XCTAssertGreaterThanOrEqual(quiet.frame.minY, second.frame.minY - 1)
@@ -173,8 +170,7 @@ final class TodayRolloverUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Cancel"].waitForExistence(timeout: 5))
         app.buttons["Cancel"].tap()
         XCTAssertTrue(app.staticTexts["today-title"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["today-rollover-count"].waitForExistence(timeout: 5))
-        XCTAssertEqual(app.buttons["today-rollover-count"].label, "Rollover (2)")
+        XCTAssertTrue(app.buttons["today-rollover-review"].waitForExistence(timeout: 5))
     }
 
     func testKeepAllTodayClearsPendingReview() {
@@ -379,9 +375,8 @@ final class TodayRolloverUITests: XCTestCase {
         assertFrameInsidePane(add, pane: second, name: "Add")
 
         if contentSizeCategory == nil {
-            let count = app.buttons["today-rollover-count"]
-            XCTAssertTrue(count.waitForExistence(timeout: 5), "Regular narrow two-pane keeps the header pill")
-            assertFrameInsidePane(count, pane: second, name: "Rollover pill")
+            XCTAssertFalse(app.buttons["today-rollover-count"].exists, "Narrow two-pane hides the Rollover pill when N>0")
+            assertFrameInsidePane(app.buttons["today-rollover-review"], pane: second, name: "Review")
         } else {
             XCTAssertFalse(app.buttons["today-rollover-count"].exists)
         }

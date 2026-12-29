@@ -25,6 +25,7 @@ struct TodayHeaderTests {
         let cap = TodayNarrowTypeCap.resolved
         let expected: DynamicTypeSize = TodayNarrowTypeCap.fits(.accessibility1) ? .accessibility1 : .xxxLarge
         #expect(cap == expected)
+        print("resolved cap: \(cap)")
         for size in [DynamicTypeSize.accessibility1, .xxxLarge] {
             for row in TodayNarrowTypeCap.measurements(for: size) {
                 print("\(size) \(row.word) \(row.width)")

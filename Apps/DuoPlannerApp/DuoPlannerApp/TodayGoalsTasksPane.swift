@@ -52,7 +52,7 @@ struct TodayGoalsTasksPane: View {
             goalsSection
             tasksSection
             if let message = session.lastErrorMessage {
-                Text(message).font(.caption).foregroundStyle(TodayInk.tertiary)
+                TodayCopy.text(message).font(.caption).foregroundStyle(TodayInk.tertiary)
             }
             if showsQuietRolloverRow {
                 TodayRolloverCountLabel(count: 0, goalsPaneQuiet: true)
@@ -83,8 +83,10 @@ struct TodayGoalsTasksPane: View {
     }
 
     private var quickAddButton: some View {
-        Button("Add") { Task { await session.addGoal(period: period) } }
-            .font(.body.weight(.semibold)).foregroundStyle(.white)
+        Button { Task { await session.addGoal(period: period) } } label: {
+            TodayCopy.text("Add").font(.body.weight(.semibold)).foregroundStyle(.white)
+        }
+            .accessibilityLabel("Add")
             .frame(minWidth: 44, minHeight: 44).padding(.horizontal, 8)
             .background(TodayInk.accent, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             .fixedSize()
@@ -137,12 +139,12 @@ struct TodayGoalsTasksPane: View {
                 HStack {
                     sectionHeader("TODAY'S TASKS (\(tasks.count))", id: "today-tasks-header")
                     Spacer()
-                    Text("View only").font(.caption.weight(.semibold)).foregroundStyle(TodayInk.tertiary)
+                    TodayCopy.text("View only").font(.caption.weight(.semibold)).foregroundStyle(TodayInk.tertiary)
                 }
             }
             VStack(alignment: .leading, spacing: 0) {
                 if let taskError {
-                    Text(taskError).font(.caption).foregroundStyle(TodayInk.tertiary)
+                    TodayCopy.text(taskError).font(.caption).foregroundStyle(TodayInk.tertiary)
                 } else if tasks.isEmpty {
                     emptyCopy("No tasks for today.").todayMeasured("today-tasks-empty")
                 }
@@ -307,7 +309,7 @@ struct TodayGoalsTasksPane: View {
     }
 
     private func emptyCopy(_ text: String) -> some View {
-        Text(text).font(.subheadline).foregroundStyle(TodayInk.secondary)
+        TodayCopy.text(text).font(.subheadline).foregroundStyle(TodayInk.secondary)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 }

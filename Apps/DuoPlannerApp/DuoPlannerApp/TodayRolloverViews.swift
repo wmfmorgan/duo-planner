@@ -42,7 +42,7 @@ struct TodayRolloverCountLabel: View {
     }
 
     private var quietGoalsLabel: some View {
-        Text("Rollover")
+        TodayCopy.text("Rollover")
             .font(.body.weight(.semibold))
             .foregroundStyle(TodayInk.accent)
             .fixedSize()
@@ -50,7 +50,7 @@ struct TodayRolloverCountLabel: View {
     }
 
     private var plainAccessibilityLabel: some View {
-        Text(TodayRolloverCopy.header(count))
+        TodayCopy.text(TodayRolloverCopy.header(count))
             .font(.subheadline.weight(.semibold))
             .foregroundStyle(TodayInk.accent)
             .multilineTextAlignment(.trailing)
@@ -58,7 +58,7 @@ struct TodayRolloverCountLabel: View {
     }
 
     private var capsuleLabel: some View {
-        Text(TodayRolloverCopy.header(count))
+        TodayCopy.text(TodayRolloverCopy.header(count))
             .font(.subheadline.weight(.semibold))
             .monospacedDigit()
             .foregroundStyle(count > 0 ? TodayInk.primary : TodayInk.secondary)
@@ -160,9 +160,12 @@ struct TodayRolloverBanner: View {
     }
 
     private var reviewButton: some View {
-        Button("Review") {
+        Button {
             router.present(.rolloverReview)
+        } label: {
+            TodayCopy.text("Review")
         }
+        .accessibilityLabel("Review")
         .font(.subheadline.weight(.semibold))
         .foregroundStyle(TodayInk.accent)
         .padding(.horizontal, 10)

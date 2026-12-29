@@ -38,7 +38,7 @@ struct TodayCalendarTimelinePane: View {
         let allDay = session.events.filter(\.isAllDay)
         let content = VStack(alignment: .leading, spacing: 8) {
             if session.events.isEmpty {
-                Text("No events today").font(.footnote).foregroundStyle(CalendarInk.secondary)
+                TodayCopy.text("No events today").font(.footnote).foregroundStyle(CalendarInk.secondary)
                     .accessibilityIdentifier("today-calendar-empty").todayMeasured("today-calendar-empty")
             } else if !allDay.isEmpty { allDayStrip(allDay) }
             hourGrid(range: range, placed: placed)
@@ -140,7 +140,12 @@ struct TodayCalendarTimelinePane: View {
             TodayCopy.text(message).font(.body).foregroundStyle(CalendarInk.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             if let button {
-                Button(button, action: action).font(.body.weight(.semibold)).foregroundStyle(.white)
+                Button(action: action) {
+                    TodayCopy.text(button).font(.body.weight(.semibold)).foregroundStyle(.white)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                    .accessibilityLabel(button)
                     .frame(minWidth: 44, minHeight: 44).padding(.horizontal, 12)
                     .background(CalendarInk.accent, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     .accessibilityIdentifier(id).todayMeasured(id)

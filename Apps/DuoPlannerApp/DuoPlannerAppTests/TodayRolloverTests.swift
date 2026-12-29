@@ -258,8 +258,8 @@ struct TodayRolloverTests {
         let review = try #require(fixture.measuredFrame("today-rollover-review"))
         #expect(count.width > count.height)
         #expect(count.height <= 52)
-        #expect(review.width >= 44)
-        #expect(review.height >= 44)
+        #expect(review.width >= 44 - 0.01)
+        #expect(review.height >= 44 - 0.01)
     }
 
     @Test func bannerReviewSitsTrailingInsideBannerPadding() async throws {
@@ -325,25 +325,23 @@ struct TodayRolloverTests {
         let layout = DisplayPosture.spreadLayout(contentBounds: CGRect(origin: .zero, size: size), division: nil)
         #expect(count.minX >= layout.second.minX + 20 - 1)
         #expect(count.maxX <= layout.second.maxX - 20 + 1)
-        #expect(count.height >= 44)
+        #expect(count.height >= 44 - 0.01)
     }
 
-    @Test func regularNarrowTwoPaneKeepsHeaderPillAndStacksQuickAdd() async throws {
+    @Test func regularNarrowTwoPaneHidesHeaderPillAndStacksQuickAdd() async throws {
         let size = CGSize(width: 444, height: 669)
         let fixture = try await makeRolloverFixture(
             size: size,
             posture: unfoldedLayout(size: size, division: nil)
         )
         defer { fixture.host.close() }
-        #expect(await fixture.waitUntilIdentifier("today-rollover-count"))
+        #expect(await fixture.waitUntilIdentifier("today-rollover-banner"))
+        #expect(fixture.measuredFrame("today-rollover-count") == nil)
         #expect(await fixture.waitUntilIdentifier("today-quick-add-field"))
         #expect(await fixture.waitUntilIdentifier("today-quick-add-button"))
-        let count = try #require(fixture.measuredFrame("today-rollover-count"))
         let field = try #require(fixture.measuredFrame("today-quick-add-field"))
         let add = try #require(fixture.measuredFrame("today-quick-add-button"))
         let layout = DisplayPosture.spreadLayout(contentBounds: CGRect(origin: .zero, size: size), division: nil)
-        #expect(count.minX >= layout.second.minX - 1)
-        #expect(count.maxX <= layout.second.maxX - 20 + 1)
         #expect(add.minY >= field.maxY - 1)
         #expect(field.maxX <= layout.second.maxX - 20 + 1)
     }

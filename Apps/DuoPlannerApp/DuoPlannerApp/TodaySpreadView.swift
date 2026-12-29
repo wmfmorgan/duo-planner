@@ -132,7 +132,7 @@ struct TodaySpreadView<Left: View, Right: View>: View {
 
     private var regularNarrowRightPane: some View {
         VStack(alignment: .trailing, spacing: 12) {
-            if showsRolloverChrome {
+            if showsRolloverChrome && pendingReviewCount == 0 {
                 TodayRolloverCountLabel(count: pendingReviewCount)
                     .frame(maxWidth: .infinity, alignment: .trailing)
             }
@@ -189,12 +189,6 @@ struct TodayHeaderView: View {
     var showsRollover: Bool = true
     @Environment(\.displayPosture) private var posture
     @Environment(\.layoutDirection) private var layoutDirection
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @Environment(\.todayRequestedTypeSize) private var requestedTypeSize
-
-    private var narrowAX: Bool {
-        (requestedTypeSize ?? dynamicTypeSize).isAccessibilitySize && posture.isNarrowTwoPane
-    }
 
     var body: some View {
         Group {
@@ -237,33 +231,37 @@ struct TodayHeaderView: View {
     private func titleRow(showsRollover: Bool) -> some View {
         let titles = VStack(alignment: .leading, spacing: 0) {
             TodayCopy.text("Today")
-                .font(narrowAX ? .headline : (twoPanes ? .largeTitle.bold() : .title.bold()))
+                .font(twoPanes ? .largeTitle.bold() : .title.bold())
                 .foregroundStyle(Self.titleInk)
-                .fixedSize(horizontal: false, vertical: true)
-                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: true)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("today-title")
                 .todayMeasured("today-title")
             TodayCopy.text(Self.dateText(period: period))
-                .font(narrowAX ? .title3.weight(.semibold) : .subheadline)
+                .font(.subheadline)
                 .foregroundStyle(Self.dateInk)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("today-date")
                 .todayMeasured("today-date")
         }
+        let inline = HStack(alignment: .center, spacing: 12) {
+            headerGlyph
+            titles
+            Spacer(minLength: 0)
+            if showsRollover { TodayRolloverCountLabel(count: pendingReviewCount) }
+        }
+        let stacked = VStack(alignment: .leading, spacing: 0) {
+            headerGlyph
+            titles
+        }
         return Group {
-            if narrowAX {
-                VStack(alignment: .leading, spacing: 0) {
-                    headerGlyph
-                    titles
+            if posture.isNarrowTwoPane {
+                ViewThatFits(in: .horizontal) {
+                    inline
+                    stacked
                 }
             } else {
-                HStack(alignment: .center, spacing: 12) {
-                    headerGlyph
-                    titles
-                    Spacer(minLength: 0)
-                    if showsRollover { TodayRolloverCountLabel(count: pendingReviewCount) }
-                }
+                inline
             }
         }
     }
@@ -271,7 +269,7 @@ struct TodayHeaderView: View {
     private var headerGlyph: some View {
         Image(systemName: "calendar.day.timeline.left")
             .foregroundStyle(Self.accent)
-            .frame(minWidth: narrowAX ? 44 : nil, minHeight: narrowAX ? 44 : nil, alignment: .leading)
+            .frame(minWidth: posture.isNarrowTwoPane ? 44 : nil, minHeight: posture.isNarrowTwoPane ? 44 : nil, alignment: .leading)
             .accessibilityHidden(true)
     }
 

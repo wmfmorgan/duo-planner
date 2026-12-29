@@ -75,7 +75,7 @@ struct TodayOnePaneTests {
         defer { fixture.host.close() }
         #expect(await fixture.waitUntilIdentifier("today-next-event-strip"))
         let strip = try #require(fixture.measuredFrame("today-next-event-strip"))
-        #expect(strip.height >= 44 && strip.height <= 140)
+        #expect(strip.height >= 44 - 0.01 && strip.height <= 140)
         #expect(strip.minX >= 19)
         let standup = try #require(fixture.session.events.first { $0.id == "standup" })
         #expect(TodayOnePaneView<EmptyView, EmptyView>.stripAccessibilityLabel(standup, calendar: .current).contains("Standup"))

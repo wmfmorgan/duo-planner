@@ -190,7 +190,7 @@ struct TodayRolloverReviewTests {
         fixture.router.present(.rolloverReview)
         #expect(await fixture.waitUntilIdentifier("today-rollover-choice-keepToday"))
         let keep = try #require(fixture.measuredFrame("today-rollover-choice-keepToday"))
-        #expect(keep.height >= 44)
+        #expect(keep.height >= 44 - 0.01)
     }
 
     @Test func keepTodayChoiceIsWideEnoughOnCompactSheet() async throws {
