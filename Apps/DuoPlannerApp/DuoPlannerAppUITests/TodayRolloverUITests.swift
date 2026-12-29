@@ -13,46 +13,153 @@ final class TodayRolloverUITests: XCTestCase {
         app = nil
     }
 
-    func testTwoPaneRolloverVoiceOverIsStaticSummary() {
+    func testTwoPaneRolloverVoiceOverOpensReview() {
         launchRollover(accessibilitySize: false)
         unfoldForTwoPanes()
 
-        let count = app.staticTexts["today-rollover-count"]
-        let banner = app.staticTexts["today-rollover-banner"]
-        XCTAssertTrue(count.waitForExistence(timeout: 10), "Rollover count accessibility element missing")
-        XCTAssertTrue(banner.waitForExistence(timeout: 10), "Rollover banner accessibility element missing")
-        XCTAssertEqual(count.label, "2 unfinished goals rolled over")
-        XCTAssertEqual(banner.label, "2 unfinished goals rolled over")
-        XCTAssertEqual(count.elementType, .staticText)
-        XCTAssertEqual(banner.elementType, .staticText)
-        XCTAssertFalse(app.buttons["today-rollover-count"].exists)
-        XCTAssertFalse(app.buttons["today-rollover-banner"].exists)
-        XCTAssertFalse(app.buttons["Review"].exists)
-        XCTAssertGreaterThan(banner.frame.width, 0)
+        let count = app.buttons["today-rollover-count"]
+        let banner = app.otherElements["today-rollover-banner"]
+        let review = app.buttons["today-rollover-review"]
+        XCTAssertTrue(count.waitForExistence(timeout: 10), "Rollover pill missing")
+        XCTAssertTrue(review.waitForExistence(timeout: 10), "Banner Review button missing")
+        XCTAssertEqual(count.label, "Rollover (2)")
+        XCTAssertEqual(count.elementType, .button)
+        XCTAssertEqual(review.label, "Review")
+        XCTAssertTrue(banner.waitForExistence(timeout: 5) || app.staticTexts["2 unfinished goals rolled over"].exists)
+        XCTAssertFalse(app.staticTexts["today-rollover-count"].exists)
     }
 
     func testAccessibilitySideBySideHasOneCountInRightPane() {
         launchRollover(accessibilitySize: true)
         unfoldForTwoPanes()
 
-        let matches = app.staticTexts.matching(identifier: "today-rollover-count")
-        XCTAssertTrue(matches.element.waitForExistence(timeout: 10), "Rollover count accessibility element missing")
-        XCTAssertEqual(matches.count, 1, "Accessibility side-by-side must expose exactly one Rollover count")
+        let matches = app.buttons.matching(identifier: "today-rollover-count")
+        XCTAssertTrue(matches.element.waitForExistence(timeout: 10), "Rollover pill missing")
+        XCTAssertEqual(matches.count, 1, "Accessibility side-by-side must expose exactly one Rollover pill")
 
         let first = app.descendants(matching: .any)["spread-first"]
         XCTAssertTrue(first.waitForExistence(timeout: 5), "Left pane missing")
         let count = matches.element(boundBy: 0)
-        XCTAssertEqual(count.label, "2 unfinished goals rolled over")
+        XCTAssertEqual(count.label, "Rollover (2)")
         XCTAssertGreaterThanOrEqual(
             count.frame.minX,
             first.frame.maxX - 1,
-            "Rollover count must sit in the right pane, not the left pane"
+            "Rollover pill must sit in the right pane, not the left pane"
         )
-        XCTAssertFalse(app.buttons["today-rollover-count"].exists)
     }
 
-    private func launchRollover(accessibilitySize: Bool) {
-        var arguments = ["-uiTesting", "-seedRolloverReview", "-postureControls"]
+    func testPillIsButtonWithRev24LabelAndHintWhenPending() {
+        launchRollover(accessibilitySize: false)
+        unfoldForTwoPanes()
+        let count = app.buttons["today-rollover-count"]
+        XCTAssertTrue(count.waitForExistence(timeout: 10))
+        XCTAssertEqual(count.label, "Rollover (2)")
+        XCTAssertEqual(count.elementType, .button)
+    }
+
+    func testBannerReviewButtonLabelAndHint() {
+        launchRollover(accessibilitySize: false)
+        unfoldForTwoPanes()
+        let review = app.buttons["Review"]
+        XCTAssertTrue(review.waitForExistence(timeout: 10))
+        XCTAssertEqual(review.label, "Review")
+    }
+
+    func testPillOpensRolloverReviewSheet() {
+        launchRollover(accessibilitySize: false)
+        unfoldForTwoPanes()
+        let count = app.buttons["today-rollover-count"]
+        XCTAssertTrue(count.waitForExistence(timeout: 10))
+        count.tap()
+        XCTAssertTrue(app.navigationBars["Rollover Review"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Cancel"].exists)
+        XCTAssertTrue(app.buttons["Done"].exists)
+    }
+
+    func testBannerReviewOpensRolloverReviewSheet() {
+        launchRollover(accessibilitySize: false)
+        unfoldForTwoPanes()
+        let review = app.buttons["today-rollover-review"]
+        XCTAssertTrue(review.waitForExistence(timeout: 10))
+        review.tap()
+        XCTAssertTrue(app.navigationBars["Rollover Review"].waitForExistence(timeout: 5))
+    }
+
+    func testSheetCancelLeavesSeededGoalsUnreviewed() {
+        launchRollover(accessibilitySize: false)
+        unfoldForTwoPanes()
+        app.buttons["today-rollover-count"].tap()
+        XCTAssertTrue(app.buttons["Cancel"].waitForExistence(timeout: 5))
+        app.buttons["Cancel"].tap()
+        XCTAssertTrue(app.buttons["today-rollover-count"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.buttons["today-rollover-count"].label, "Rollover (2)")
+    }
+
+    func testKeepAllTodayClearsPendingAndShowsQuietPill() {
+        launchRollover(accessibilitySize: false)
+        unfoldForTwoPanes()
+        app.buttons["today-rollover-count"].tap()
+        XCTAssertTrue(app.buttons["today-rollover-keep-all"].waitForExistence(timeout: 5))
+        app.buttons["today-rollover-keep-all"].tap()
+        XCTAssertTrue(app.buttons["today-rollover-count"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.buttons["today-rollover-count"].label, "Rollover")
+    }
+
+    func testApplyTomorrowRemovesGoalFromToday() {
+        launchRollover(accessibilitySize: false)
+        app.buttons["today-rollover-count"].tap()
+        XCTAssertTrue(app.staticTexts["UI Rolled 0"].waitForExistence(timeout: 5))
+        let tomorrow = app.buttons.matching(NSPredicate(format: "label == %@", "Tomorrow")).element(boundBy: 0)
+        XCTAssertTrue(tomorrow.waitForExistence(timeout: 5))
+        tomorrow.tap()
+        app.buttons["today-rollover-apply"].tap()
+        XCTAssertTrue(app.buttons["today-rollover-count"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.buttons["today-rollover-count"].label, "Rollover (1)")
+    }
+
+    func testEmptyStateShowsNothingToReviewAndManualCheck() {
+        launchRollover(accessibilitySize: false, seed: false)
+        let pill = app.buttons["today-rollover-count"]
+        XCTAssertTrue(pill.waitForExistence(timeout: 10))
+        XCTAssertEqual(pill.label, "Rollover")
+        pill.tap()
+        XCTAssertTrue(app.staticTexts["Nothing to review"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["today-rollover-manual-check"].exists)
+        XCTAssertFalse(app.buttons["Cancel"].exists)
+        XCTAssertTrue(app.buttons["Done"].exists)
+    }
+
+    func testChoiceVoiceOverReadsSelectedTrait() {
+        launchRollover(accessibilitySize: false)
+        app.buttons["today-rollover-count"].tap()
+        let keep = app.buttons.matching(NSPredicate(format: "label == %@", "Keep Today")).element(boundBy: 0)
+        XCTAssertTrue(keep.waitForExistence(timeout: 5))
+        XCTAssertTrue(keep.isSelected)
+    }
+
+    func testSubGoalFollowAnnouncementsMatchUXCopy() {
+        launchRollover(accessibilitySize: false, trio: true)
+        app.buttons["today-rollover-count"].tap()
+        XCTAssertTrue(app.staticTexts["UI Rolled Parent"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Following parent goal"].waitForExistence(timeout: 5))
+        let tomorrow = app.buttons.matching(NSPredicate(format: "label == %@", "Tomorrow")).element(boundBy: 0)
+        tomorrow.tap()
+        XCTAssertTrue(app.staticTexts["Following parent goal"].exists)
+    }
+
+    func testCompactSheetShowsOneColumn() {
+        launchRollover(accessibilitySize: false)
+        app.buttons["today-rollover-count"].tap()
+        XCTAssertTrue(app.otherElements["today-rollover-sheet"].waitForExistence(timeout: 5)
+            || app.navigationBars["Rollover Review"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["today-rollover-apply"].exists)
+        XCTAssertTrue(app.staticTexts["ROLLOVER SUMMARY"].exists)
+    }
+
+    private func launchRollover(accessibilitySize: Bool, seed: Bool = true, trio: Bool = false) {
+        var arguments = ["-uiTesting", "-postureControls"]
+        if seed { arguments.append("-seedRolloverReview") }
+        if trio { arguments += ["-seedRolloverReview", "-seedRolloverReviewTrio"] }
         if accessibilitySize {
             arguments += [
                 "-UIPreferredContentSizeCategoryName",

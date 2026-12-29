@@ -8,6 +8,7 @@ struct TodayGoalsTasksPane: View {
     @Environment(\.displayPosture) private var posture
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.todayEmbedsInParentScroll) private var embedsInParentScroll
+    @Environment(\.todayOpenRollover) private var openRollover
     @State private var tasks: [TaskItem] = []
     @State private var taskError: String?
     @State private var doneHaptic = 0
@@ -40,7 +41,9 @@ struct TodayGoalsTasksPane: View {
     }
 
     @ViewBuilder private var paneLead: some View {
-        if showsRolloverBanner { TodayRolloverBanner(count: session.pendingReviewCount) }
+        if showsRolloverBanner {
+            TodayRolloverBanner(count: session.pendingReviewCount, onReview: openRollover)
+        }
         quickAdd
     }
 
@@ -267,7 +270,7 @@ struct TodayGoalsTasksPane: View {
     }
 }
 
-private enum TodayInk {
+enum TodayInk {
     static let primary = Color(red: 0x1C / 255, green: 0x19 / 255, blue: 0x17 / 255)
     static let secondary = Color(red: 0x57 / 255, green: 0x53 / 255, blue: 0x4E / 255)
     static let tertiary = Color(red: 0x6B / 255, green: 0x65 / 255, blue: 0x5F / 255)

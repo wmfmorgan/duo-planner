@@ -20,7 +20,7 @@ struct DuoPlannerApp: App {
             container = try ModelContainer(for: schema, migrationPlan: DuoPlannerMigrationPlan.self, configurations: config)
             let args = ProcessInfo.processInfo.arguments
             if args.contains("-uiTesting") && args.contains("-seedRolloverReview") {
-                try Self.seedRolloverReview(in: container.mainContext)
+                try Self.seedRolloverReview(in: container.mainContext, trio: args.contains("-seedRolloverReviewTrio"))
             }
             #else
             container = try ModelContainer(for: schema, migrationPlan: DuoPlannerMigrationPlan.self)
@@ -31,14 +31,16 @@ struct DuoPlannerApp: App {
     }
 
     #if DEBUG
-    private static func seedRolloverReview(in context: ModelContext) throws {
+    private static func seedRolloverReview(in context: ModelContext, trio: Bool) throws {
         let today = PeriodKey.day(containing: Date(), timeZone: .current)
-        for index in 0..<2 {
+        let yesterday = PeriodKey.day(containing: Date().addingTimeInterval(-86_400), timeZone: .current)
+        let parent = Goal(title: "UI Rolled Parent", periodKey: today, status: .doing, sortOrder: 0, rolledOverFromPeriodKey: yesterday, rolloverReviewDay: today)
+        let goals = trio
+            ? [parent, Goal(title: "UI Rolled Child", periodKey: today, parentID: parent.id, status: .doing, sortOrder: 1, rolledOverFromPeriodKey: yesterday, rolloverReviewDay: today), Goal(title: "UI Rolled Other", periodKey: today, status: .toDo, sortOrder: 2, rolledOverFromPeriodKey: yesterday, rolloverReviewDay: today)]
+            : (0..<2).map { Goal(title: "UI Rolled \($0)", periodKey: today, status: .doing, sortOrder: $0, rolledOverFromPeriodKey: yesterday, rolloverReviewDay: today) }
+        for goal in goals {
             let stored = DuoPlannerSchemaV3.GoalRecord()
-            stored.apply(Goal(
-                title: "UI Rolled \(index)", periodKey: today, status: .doing,
-                sortOrder: index, rolloverReviewDay: today
-            ))
+            stored.apply(goal)
             context.insert(stored)
         }
         try context.save()

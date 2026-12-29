@@ -108,6 +108,16 @@ struct RootShellView: View {
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
             refreshFromClock()
         }
+        .environment(\.todayOpenRollover) { router.present(.rolloverReview) }
+        .sheet(isPresented: Binding(
+            get: { router.presentedSheet == .rolloverReview },
+            set: { if !$0 { router.dismissSheet() } }
+        )) {
+            if let session {
+                TodayRolloverReviewSheet(period: todayPeriod, session: session, router: router)
+                    .presentationDetents([.large])
+            }
+        }
     }
 
     private func refreshFromClock() {

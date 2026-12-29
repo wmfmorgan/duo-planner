@@ -74,16 +74,14 @@ struct TodaySpreadView<Left: View, Right: View>: View {
     }
 
     @ViewBuilder private var accessibilityRightPane: some View {
-        if stacked || pendingReviewCount == 0 {
+        if stacked {
             right()
                 .modifier(TodayPaneMargins(pane: .second))
         } else {
             ScrollView {
                 VStack(alignment: .trailing, spacing: 12) {
-                    if pendingReviewCount > 0 {
-                        TodayRolloverCountLabel(count: pendingReviewCount)
-                            .frame(maxWidth: .infinity, alignment: .trailing)
-                    }
+                    TodayRolloverCountLabel(count: pendingReviewCount)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
                     right()
                 }
             }
@@ -99,8 +97,9 @@ struct TodaySpreadView<Left: View, Right: View>: View {
                     TodayHeaderView(
                         period: period,
                         twoPanes: true,
-                        pendingReviewCount: stacked ? pendingReviewCount : 0,
-                        rolloverBelowDate: stacked
+                        pendingReviewCount: pendingReviewCount,
+                        rolloverBelowDate: stacked,
+                        showsRollover: stacked
                     )
                     .modifier(TodayPaneMargins(pane: .header))
                     left()
@@ -134,6 +133,7 @@ struct TodayHeaderView: View {
     var pendingReviewCount: Int = 0
     var spansBothPanes: Bool = false
     var rolloverBelowDate: Bool = false
+    var showsRollover: Bool = true
     @Environment(\.displayPosture) private var posture
     @Environment(\.layoutDirection) private var layoutDirection
 
@@ -144,10 +144,10 @@ struct TodayHeaderView: View {
             } else if rolloverBelowDate {
                 VStack(alignment: .leading, spacing: 0) {
                     titleRow(showsRollover: false)
-                    TodayRolloverCountLabel(count: pendingReviewCount)
+                    if showsRollover { TodayRolloverCountLabel(count: pendingReviewCount) }
                 }
             } else {
-                titleRow(showsRollover: true)
+                titleRow(showsRollover: showsRollover)
             }
         }
         .padding(.vertical, 12)

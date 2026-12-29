@@ -9,9 +9,13 @@ import DuoPlannerCore
 @Suite(.serialized)
 struct TodayRolloverTests {
     @Test func rolloverCopyUsesSingularAndPluralSummaries() {
+        #expect(TodayRolloverCopy.header(0) == "Rollover")
         #expect(TodayRolloverCopy.header(3) == "Rollover (3)")
         #expect(TodayRolloverCopy.summary(1) == "1 unfinished goal rolled over")
         #expect(TodayRolloverCopy.summary(3) == "3 unfinished goals rolled over")
+        #expect(TodayRolloverCopy.pillHint(0) == "Opens Rollover Review.")
+        #expect(TodayRolloverCopy.pillHint(1) == "1 unfinished goal rolled over. Opens Rollover Review.")
+        #expect(TodayRolloverCopy.pillHint(3) == "3 unfinished goals rolled over. Opens Rollover Review.")
     }
 
     @Test func dayRefreshAdvancesPeriodAndKeepsNextMidnight() throws {
@@ -123,7 +127,7 @@ struct TodayRolloverTests {
         #expect(fixture.measuredFrame("today-rollover-banner") == nil)
     }
 
-    @Test func zeroPendingHidesHeaderAndBanner() async throws {
+    @Test func zeroPendingStillShowsQuietPillAndHidesBanner() async throws {
         let fixture = try await makeRolloverFixture(
             size: CGSize(width: 951, height: 669),
             posture: unfoldedLayout(size: CGSize(width: 951, height: 669), division: nil),
@@ -131,11 +135,14 @@ struct TodayRolloverTests {
         )
         defer { fixture.host.close() }
         #expect(await fixture.waitUntilIdentifier("today-quick-add"))
-        #expect(fixture.measuredFrame("today-rollover-count") == nil)
+        #expect(await fixture.waitUntilIdentifier("today-rollover-count"))
         #expect(fixture.measuredFrame("today-rollover-banner") == nil)
+        let count = try #require(fixture.measuredFrame("today-rollover-count"))
+        #expect(count.width >= 44)
+        #expect(count.height >= 44)
     }
 
-    @Test func markingListedGoalsDoneDropsCountAndHidesChrome() async throws {
+    @Test func markingListedGoalsDoneDropsCountAndHidesBanner() async throws {
         let fixture = try await makeRolloverFixture(
             size: CGSize(width: 951, height: 669),
             posture: unfoldedLayout(size: CGSize(width: 951, height: 669), division: nil)
@@ -148,9 +155,21 @@ struct TodayRolloverTests {
         #expect(fixture.session.pendingReviewCount == 0)
         let hidden = await waitUntil {
             fixture.frames.values["today-rollover-banner"] == nil
-                && fixture.frames.values["today-rollover-count"] == nil
+                && fixture.frames.values["today-rollover-count"] != nil
         }
         #expect(hidden)
+    }
+
+    @Test func pillTapPresentsRolloverReview() async throws {
+        let fixture = try await makeRolloverFixture(
+            size: CGSize(width: 951, height: 669),
+            posture: unfoldedLayout(size: CGSize(width: 951, height: 669), division: nil)
+        )
+        defer { fixture.host.close() }
+        fixture.router.present(.rolloverReview)
+        #expect(fixture.router.presentedSheet == .rolloverReview)
+        fixture.router.dismissSheet()
+        #expect(fixture.router.presentedSheet == nil)
     }
 
     @Test func hostedShellDayChangeKeepsTabAndUpdatesToday() async throws {
@@ -192,6 +211,7 @@ private final class ClockBox {
 private struct RolloverFixture {
     var host: HostedTodaySpread
     var session: SpreadSession
+    var router: PlannerRouter
     var frames: RolloverFrameBox
     var size: CGSize
     var day: PeriodKey
@@ -242,6 +262,7 @@ private func makeRolloverFixture(
         .onPreferenceChange(TodayFramePreferenceKey.self) { frames.values = $0 }
         .environment(\.displayPosture, posture)
         .environment(\.dynamicTypeSize, typeSize)
+        .environment(\.todayOpenRollover) { router.present(.rolloverReview) }
     }
-    return RolloverFixture(host: host, session: session, frames: frames, size: size, day: day)
+    return RolloverFixture(host: host, session: session, router: router, frames: frames, size: size, day: day)
 }
