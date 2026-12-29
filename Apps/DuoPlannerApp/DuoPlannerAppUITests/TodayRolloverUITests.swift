@@ -137,9 +137,9 @@ final class TodayRolloverUITests: XCTestCase {
         XCTAssertEqual(movingCount.frame.minX, movingLabel.frame.minX, accuracy: 1)
         XCTAssertEqual(cancelledCount.frame.minX, cancelledLabel.frame.minX, accuracy: 1)
         let leading = card.frame.minX + 16
-        XCTAssertEqual(keepingLabel.frame.minX, leading, accuracy: 4)
-        XCTAssertEqual(movingLabel.frame.minX, leading, accuracy: 4)
-        XCTAssertEqual(cancelledLabel.frame.minX, leading, accuracy: 4)
+        XCTAssertEqual(keepingDot.frame.minX, leading, accuracy: 2)
+        XCTAssertEqual(movingDot.frame.minX, leading, accuracy: 2)
+        XCTAssertEqual(cancelledDot.frame.minX, leading, accuracy: 2)
         XCTAssertEqual(keepingLabel.frame.minX, movingLabel.frame.minX, accuracy: 1)
         XCTAssertEqual(keepingLabel.frame.minX, cancelledLabel.frame.minX, accuracy: 1)
         assertDotSitsOnFirstLine(dot: keepingDot, label: keepingLabel, count: keepingCount)
