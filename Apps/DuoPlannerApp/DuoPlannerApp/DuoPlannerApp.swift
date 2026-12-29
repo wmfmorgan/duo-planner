@@ -18,7 +18,8 @@ struct DuoPlannerApp: App {
             let memory = ProcessInfo.processInfo.arguments.contains("-uiTesting")
             let config = ModelConfiguration(schema: schema, isStoredInMemoryOnly: memory)
             container = try ModelContainer(for: schema, migrationPlan: DuoPlannerMigrationPlan.self, configurations: config)
-            if ProcessInfo.processInfo.arguments.contains("-seedRolloverReview") {
+            let args = ProcessInfo.processInfo.arguments
+            if args.contains("-uiTesting") && args.contains("-seedRolloverReview") {
                 try Self.seedRolloverReview(in: container.mainContext)
             }
             #else
