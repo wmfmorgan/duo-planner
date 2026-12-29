@@ -3,7 +3,9 @@ import DuoPlannerCore
 
 struct TodayRolloverCountLabel: View {
     var count: Int
-    var goalsPaneQuiet: Bool = false
+    var style: Style = .capsule
+
+    enum Style { case capsule, plain, quiet }
     @Environment(PlannerRouter.self) private var router
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.displayPosture) private var posture
@@ -12,19 +14,17 @@ struct TodayRolloverCountLabel: View {
         Button {
             router.present(.rolloverReview)
         } label: {
-            if goalsPaneQuiet {
-                quietGoalsLabel
-            } else if usesPlainAccessibilityLabel {
-                plainAccessibilityLabel
-            } else {
-                capsuleLabel
+            switch resolvedStyle {
+            case .quiet: quietGoalsLabel
+            case .plain: plainAccessibilityLabel
+            case .capsule: capsuleLabel
             }
         }
         .buttonStyle(.plain)
         .frame(
-            minWidth: usesPlainAccessibilityLabel || goalsPaneQuiet ? nil : 44,
+            minWidth: resolvedStyle == .capsule ? 44 : nil,
             minHeight: 44,
-            alignment: goalsPaneQuiet ? .leading : (usesPlainAccessibilityLabel ? .trailing : .center)
+            alignment: resolvedStyle == .quiet ? .leading : (resolvedStyle == .plain ? .trailing : .center)
         )
         .contentShape(Rectangle())
         .accessibilityLabel(TodayRolloverCopy.header(count))
@@ -33,12 +33,13 @@ struct TodayRolloverCountLabel: View {
         .todayMeasured("today-rollover-count")
     }
 
-    private var usesPlainAccessibilityLabel: Bool {
-        guard dynamicTypeSize.isAccessibilitySize else { return false }
-        if case .unfolded(let layout) = posture {
-            return layout.axis == .sideBySide && !posture.isNarrowTwoPane
+    private var resolvedStyle: Style {
+        if style == .quiet { return .quiet }
+        guard dynamicTypeSize.isAccessibilitySize else { return style }
+        if case .unfolded(let layout) = posture, layout.axis == .sideBySide, !posture.isNarrowTwoPane {
+            return .plain
         }
-        return false
+        return style
     }
 
     private var quietGoalsLabel: some View {
@@ -165,7 +166,6 @@ struct TodayRolloverBanner: View {
         } label: {
             TodayCopy.text("Review")
         }
-        .accessibilityLabel("Review")
         .font(.subheadline.weight(.semibold))
         .foregroundStyle(TodayInk.accent)
         .padding(.horizontal, 10)

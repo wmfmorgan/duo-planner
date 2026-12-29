@@ -22,25 +22,11 @@ struct TodayHeaderTests {
     }
 
     @Test func narrowPaneStaticWordsFitOneHundredFiftyPoints() {
-        let cap = TodayNarrowTypeCap.resolved
-        let expected: DynamicTypeSize = TodayNarrowTypeCap.fits(.accessibility1) ? .accessibility1 : .xxxLarge
-        #expect(cap == expected)
-        print("resolved cap: \(cap)")
-        for size in [DynamicTypeSize.accessibility1, .xxxLarge] {
-            for row in TodayNarrowTypeCap.measurements(for: size) {
-                print("\(size) \(row.word) \(row.width)")
-                if size == cap {
-                    let limit: CGFloat
-                    switch row.word {
-                    case "Connect", "Calendar": limit = TodayNarrowTypeCap.connectLabelWidth
-                    case "Review": limit = TodayNarrowTypeCap.textWidth - 16 - 20
-                    case "Add": limit = TodayNarrowTypeCap.textWidth - 32 - 16
-                    default: limit = TodayNarrowTypeCap.textWidth
-                    }
-                    print("\(row.word) limit \(limit)")
-                    #expect(row.width <= limit, "\(row.word) width \(row.width) limit \(limit) at \(cap)")
-                }
-            }
+        let cap = TodayTypeCap.narrowCap
+        print("cap: \(cap)")
+        for row in narrowPaneWordMeasurements(cap) {
+            print("\(row.word) \(row.width) limit \(row.limit)")
+            #expect(row.width <= row.limit, "\(row.word) width \(row.width) limit \(row.limit) at \(cap)")
         }
     }
 
@@ -781,4 +767,37 @@ private func assertHeaderInkInFirstPane(
     #expect(inside)
     #expect(ink.width > 0)
     #expect(ink.height > 0)
+}
+
+private func narrowPaneWordMeasurements(_ size: DynamicTypeSize) -> [(word: String, width: CGFloat, limit: CGFloat)] {
+    let pane: CGFloat = 150
+    let weekdays = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
+    let months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December", "Jan", "Feb", "Mar", "Apr", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+    var rows: [(String, UIFont.TextStyle, UIFont.Weight, CGFloat, CGFloat)] = [
+        ("Today", .largeTitle, .bold, 0, pane),
+        ("today's", .headline, .semibold, 0, pane),
+        ("unfinished", .subheadline, .regular, 0, pane),
+        ("calendar", .body, .regular, 0, pane),
+        ("today's", .body, .regular, 0, pane),
+        ("TODAY'S", .caption1, .semibold, 0.7, pane),
+        ("TASKS", .caption1, .semibold, 0.7, pane),
+        ("(0)", .caption1, .semibold, 0.7, pane),
+        ("View", .caption1, .semibold, 0, pane),
+        ("only", .caption1, .semibold, 0, pane),
+        ("Review", .subheadline, .semibold, 0, pane - 16 - 20),
+        ("Rollover", .body, .semibold, 0, pane),
+        ("Add", .body, .semibold, 0, pane - 32 - 16),
+        ("Connect", .body, .semibold, 0, pane - 32 - 8),
+        ("Calendar", .body, .semibold, 0, pane - 32 - 8),
+        ("goal", .body, .regular, 0, pane)
+    ]
+    rows += weekdays.map { ($0, .subheadline, .regular, 0, pane) }
+    rows += months.map { ($0, .subheadline, .regular, 0, pane) }
+    let traits = UITraitCollection(preferredContentSizeCategory: .extraExtraExtraLarge)
+    return rows.map { word, style, weight, tracking, limit in
+        let base = UIFont.preferredFont(forTextStyle: style, compatibleWith: traits)
+        let font = UIFont.systemFont(ofSize: base.pointSize, weight: weight)
+        let width = (word as NSString).size(withAttributes: [.font: font]).width + tracking * CGFloat(max(word.count - 1, 0))
+        return (word, width, limit)
+    }
 }

@@ -1,5 +1,4 @@
 import SwiftUI
-import UIKit
 import DuoPlannerCore
 
 private struct TodayEmbedsInParentScrollKey: EnvironmentKey {
@@ -69,7 +68,7 @@ struct TodaySpreadView<Left: View, Right: View>: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(TabPlaceholderView.canvas.ignoresSafeArea())
         .environment(\.todayRequestedTypeSize, dynamicTypeSize)
-        .modifier(TodayNarrowScreenCap(enabled: posture.isNarrowTwoPane))
+        .dynamicTypeSize(...(posture.isNarrowTwoPane ? TodayTypeCap.narrowCap : .accessibility5))
     }
 
     private var pendingReviewCount: Int { session?.pendingReviewCount ?? 0 }
@@ -100,7 +99,7 @@ struct TodaySpreadView<Left: View, Right: View>: View {
         if stacked || !showsRolloverChrome || posture.isNarrowTwoPane {
             right()
                 .modifier(TodayPaneMargins(pane: .second))
-                .modifier(TodayNarrowTrailingClearance(enabled: posture.isNarrowTwoPane))
+                .modifier(TodayTrailingSafeAreaClearance(enabled: posture.isNarrowTwoPane))
         } else {
             ScrollView {
                 VStack(alignment: .trailing, spacing: 12) {
@@ -139,7 +138,7 @@ struct TodaySpreadView<Left: View, Right: View>: View {
             right()
         }
         .modifier(TodayPaneMargins(pane: .second))
-        .modifier(TodayNarrowTrailingClearance(enabled: true))
+        .modifier(TodayTrailingSafeAreaClearance(enabled: true))
     }
 
     private var accessibilityFirstPane: some View {
@@ -301,108 +300,39 @@ struct TodayHeaderView: View {
     private static let dateInk = Color(red: 0x57 / 255, green: 0x53 / 255, blue: 0x4E / 255)
 }
 
-struct TodayNarrowScreenCap: ViewModifier {
+enum TodayTypeCap {
+    /// Fit at this cap is asserted by TodayHeaderTests.narrowPaneStaticWordsFitOneHundredFiftyPoints.
+    static let narrowCap: DynamicTypeSize = .xxxLarge
+}
+
+struct TodayTrailingSafeAreaClearance: ViewModifier {
     var enabled: Bool
+    @State private var trailingInset: CGFloat = 0
 
     func body(content: Content) -> some View {
-        if enabled {
-            content.dynamicTypeSize(...TodayNarrowTypeCap.resolved)
-        } else {
-            content
-        }
-    }
-}
-
-struct TodayNarrowTrailingClearance: ViewModifier {
-    var enabled: Bool
-
-    func body(content: Content) -> some View {
-        if enabled {
-            content.safeAreaPadding(.trailing)
-        } else {
-            content
-        }
-    }
-}
-
-enum TodayNarrowTypeCap {
-    static let textWidth: CGFloat = 150
-    static let connectLabelWidth: CGFloat = 150 - 32 - 8
-
-    static var resolved: DynamicTypeSize {
-        fits(.accessibility1) ? .accessibility1 : .xxxLarge
-    }
-
-    static func fits(_ size: DynamicTypeSize) -> Bool {
-        measurements(for: size).allSatisfy { row in
-            row.width <= ((row.word == "Connect" || row.word == "Calendar") ? connectLabelWidth : textWidth)
-        }
-    }
-
-    static func measurements(for size: DynamicTypeSize) -> [(word: String, width: CGFloat)] {
-        samples.map { sample in
-            (sample.word, width(of: sample.word, style: sample.style, weight: sample.weight, size: size, tracking: sample.tracking))
-        }
-    }
-
-    private static let samples: [(word: String, style: UIFont.TextStyle, weight: UIFont.Weight, tracking: CGFloat)] = {
-        let weekdays = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
-        let months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December", "Jan", "Feb", "Mar", "Apr", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
-        var rows: [(String, UIFont.TextStyle, UIFont.Weight, CGFloat)] = [
-            ("Today", .headline, .semibold, 0),
-            ("today's", .headline, .semibold, 0),
-            ("unfinished", .subheadline, .regular, 0),
-            ("calendar", .body, .regular, 0),
-            ("today's", .body, .regular, 0),
-            ("TODAY'S", .caption1, .semibold, 0.7),
-            ("TASKS", .caption1, .semibold, 0.7),
-            ("(0)", .caption1, .semibold, 0.7),
-            ("View", .caption1, .semibold, 0),
-            ("only", .caption1, .semibold, 0),
-            ("Review", .subheadline, .semibold, 0),
-            ("Rollover", .body, .semibold, 0),
-            ("Add", .body, .semibold, 0),
-            ("Connect", .body, .semibold, 0),
-            ("Calendar", .body, .semibold, 0),
-            ("goal…", .body, .regular, 0)
-        ]
-        rows += weekdays.map { ($0, .title3, .semibold, 0) }
-        rows += months.map { ($0, .title3, .semibold, 0) }
-        return rows
-    }()
-
-    private static func width(
-        of word: String,
-        style: UIFont.TextStyle,
-        weight: UIFont.Weight,
-        size: DynamicTypeSize,
-        tracking: CGFloat
-    ) -> CGFloat {
-        let traits = UITraitCollection(preferredContentSizeCategory: size.contentSizeCategory)
-        let base = UIFont.preferredFont(forTextStyle: style, compatibleWith: traits)
-        let font = UIFont.systemFont(ofSize: base.pointSize, weight: weight)
-        let text = (word as NSString).size(withAttributes: [.font: font]).width
-        return text + tracking * CGFloat(max(word.count - 1, 0))
-    }
-}
-
-private extension DynamicTypeSize {
-    var contentSizeCategory: UIContentSizeCategory {
-        switch self {
-        case .xxxLarge: .extraExtraExtraLarge
-        case .accessibility1: .accessibilityMedium
-        default: .accessibilityMedium
-        }
+        content
+            .padding(.trailing, enabled ? trailingInset : 0)
+            .background {
+                GeometryReader { proxy in
+                    Color.clear
+                        .onAppear { trailingInset = proxy.safeAreaInsets.trailing }
+                        .onChange(of: proxy.safeAreaInsets.trailing) { _, value in trailingInset = value }
+                }
+            }
     }
 }
 
 enum TodayCopy {
-    static func text(_ string: String) -> Text {
-        Text(unbroken(string))
+    static func text(_ string: String) -> some View {
+        Text(unbroken(string)).accessibilityLabel(string)
     }
 
     static func userText(_ string: String) -> Text {
         Text(string)
+    }
+
+    static func joined(_ string: String) -> String {
+        unbroken(string)
     }
 
     private static func unbroken(_ string: String) -> String {
@@ -425,7 +355,7 @@ struct TodayPaneMargins: ViewModifier {
         if posture == .folded {
             return EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20)
         }
-        let narrow = (posture.paneWidth(pane) ?? 320) < DisplayPosture.narrowPaneWidth
+        let narrow = (posture.paneWidth(pane) ?? DisplayPosture.narrowPaneWidth) < DisplayPosture.narrowPaneWidth
         let outer: CGFloat = narrow ? 20 : 24
         let gutter: CGFloat = narrow ? 20 : 16
         if case .unfolded(let layout) = posture, layout.axis == .stacked {

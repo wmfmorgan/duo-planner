@@ -147,7 +147,6 @@ struct TodayCalendarTimelinePane: View {
                         .padding(.horizontal, posture.isNarrowTwoPane ? 4 : 12)
                         .frame(maxWidth: posture.isNarrowTwoPane ? .infinity : nil, minHeight: 44)
                 }
-                    .accessibilityLabel(button)
                     .frame(minWidth: 44, minHeight: 44)
                     .background(CalendarInk.accent, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     .accessibilityIdentifier(id).todayMeasured(id)

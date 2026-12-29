@@ -165,6 +165,32 @@ final class TodayRolloverUITests: XCTestCase {
         XCTAssertLessThanOrEqual(dot.frame.midY, firstLineBottom + 1)
     }
 
+    func testStaticCopyAccessibilityLabelsHaveNoWordJoiners() {
+        launchRollover(seed: false)
+        unfoldForTwoPanes()
+        assertPlainLabel(app.descendants(matching: .any)["today-title"], "Today")
+        let date = app.descendants(matching: .any)["today-date"]
+        XCTAssertTrue(date.waitForExistence(timeout: 5))
+        XCTAssertFalse(date.label.contains("\u{2060}"))
+        assertPlainLabel(app.descendants(matching: .any)["today-goals-header"], "TODAY'S GOALS (0)")
+        assertPlainLabel(app.descendants(matching: .any)["today-tasks-header"], "TODAY'S TASKS (0)")
+        assertPlainLabel(app.staticTexts["No goals for today yet."], "No goals for today yet.")
+        assertPlainLabel(app.staticTexts["No tasks for today."], "No tasks for today.")
+        assertPlainLabel(app.buttons["today-quick-add-button"], "Add goal")
+        assertPlainLabel(app.buttons["today-connect-calendar"], "Connect Calendar")
+
+        launchRollover()
+        unfoldForTwoPanes()
+        assertPlainLabel(app.staticTexts["2 unfinished goals rolled over"], "2 unfinished goals rolled over")
+        assertPlainLabel(app.buttons["today-rollover-review"], "Review")
+    }
+
+    private func assertPlainLabel(_ element: XCUIElement, _ expected: String) {
+        XCTAssertTrue(element.waitForExistence(timeout: 5), "\(expected) missing")
+        XCTAssertEqual(element.label, expected)
+        XCTAssertFalse(element.label.contains("\u{2060}"))
+    }
+
     func testSheetCancelLeavesSeededGoalsUnreviewed() {
         launchRollover(presentReview: true)
         XCTAssertTrue(app.buttons["Cancel"].waitForExistence(timeout: 5))

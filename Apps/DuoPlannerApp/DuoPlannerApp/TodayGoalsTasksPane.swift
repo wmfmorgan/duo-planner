@@ -52,10 +52,10 @@ struct TodayGoalsTasksPane: View {
             goalsSection
             tasksSection
             if let message = session.lastErrorMessage {
-                TodayCopy.text(message).font(.caption).foregroundStyle(TodayInk.tertiary)
+                Text(message).font(.caption).foregroundStyle(TodayInk.tertiary)
             }
             if showsQuietRolloverRow {
-                TodayRolloverCountLabel(count: 0, goalsPaneQuiet: true)
+                TodayRolloverCountLabel(count: 0, style: .quiet)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
@@ -70,7 +70,7 @@ struct TodayGoalsTasksPane: View {
     private var quickAddField: some View {
         HStack(spacing: 6) {
             Image(systemName: "plus").foregroundStyle(TodayInk.accent)
-            TextField("Add today's goal…", text: Bindable(session).draftTitle)
+            TextField(narrowTwoPane ? "Add goal" : "Add today's goal…", text: Bindable(session).draftTitle)
                 .lineLimit(1)
                 .onSubmit { Task { await session.addGoal(period: period) } }
                 .accessibilityLabel("Add today's goal")
@@ -86,7 +86,7 @@ struct TodayGoalsTasksPane: View {
         Button { Task { await session.addGoal(period: period) } } label: {
             TodayCopy.text("Add").font(.body.weight(.semibold)).foregroundStyle(.white)
         }
-            .accessibilityLabel("Add")
+            .accessibilityLabel("Add goal")
             .frame(minWidth: 44, minHeight: 44).padding(.horizontal, 8)
             .background(TodayInk.accent, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             .fixedSize()
@@ -144,7 +144,7 @@ struct TodayGoalsTasksPane: View {
             }
             VStack(alignment: .leading, spacing: 0) {
                 if let taskError {
-                    TodayCopy.text(taskError).font(.caption).foregroundStyle(TodayInk.tertiary)
+                    Text(taskError).font(.caption).foregroundStyle(TodayInk.tertiary)
                 } else if tasks.isEmpty {
                     emptyCopy("No tasks for today.").todayMeasured("today-tasks-empty")
                 }
@@ -303,8 +303,9 @@ struct TodayGoalsTasksPane: View {
     }
 
     private func sectionHeader(_ text: String, id: String) -> some View {
-        TodayCopy.text(text).font(.caption.weight(.semibold)).tracking(0.7).foregroundStyle(TodayInk.secondary)
+        Text(TodayCopy.joined(text)).font(.caption.weight(.semibold)).tracking(0.7).foregroundStyle(TodayInk.secondary)
             .fixedSize(horizontal: false, vertical: true)
+            .accessibilityLabel(text)
             .accessibilityIdentifier(id).todayMeasured(id)
     }
 
