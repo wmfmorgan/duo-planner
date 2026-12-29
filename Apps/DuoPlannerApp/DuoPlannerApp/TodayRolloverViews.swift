@@ -37,7 +37,6 @@ struct TodayRolloverBanner: View {
                 Image(systemName: "clock.arrow.circlepath")
                     .foregroundStyle(TodayRolloverInk.secondary)
                     .accessibilityHidden(true)
-                    .accessibilityIdentifier("today-rollover-banner-glyph")
                     .todayMeasured("today-rollover-banner-glyph")
                 Text(TodayRolloverCopy.summary(count))
                     .font(.subheadline)
