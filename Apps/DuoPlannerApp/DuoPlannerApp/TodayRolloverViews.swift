@@ -5,45 +5,68 @@ struct TodayRolloverCountLabel: View {
     var count: Int
     var router: PlannerRouter
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.displayPosture) private var posture
 
     var body: some View {
         Button {
             router.present(.rolloverReview)
         } label: {
-            Text(TodayRolloverCopy.header(count))
-                .font(.subheadline.weight(.semibold))
-                .monospacedDigit()
-                .foregroundStyle(count > 0 ? TodayInk.primary : TodayInk.secondary)
-                .multilineTextAlignment(.center)
-                .fixedSize(
-                    horizontal: !dynamicTypeSize.isAccessibilitySize,
-                    vertical: true
-                )
-                .padding(.horizontal, 10)
-                .padding(.vertical, 6)
-                .background(
-                    count > 0 ? TodayInk.bannerFill : TodayInk.quietFill,
-                    in: Capsule()
-                )
-                .overlay {
-                    Capsule()
-                        .stroke(
-                            count > 0 ? TodayInk.bannerBorder : Color.clear,
-                            lineWidth: 1
-                        )
-                }
+            if usesPlainAccessibilityLabel {
+                plainAccessibilityLabel
+            } else {
+                capsuleLabel
+            }
         }
         .buttonStyle(.plain)
-        .frame(maxWidth: dynamicTypeSize.isAccessibilitySize ? .infinity : nil)
-        .background {
-            Color.clear
-                .frame(minHeight: 44)
-                .contentShape(Rectangle())
-        }
+        .frame(
+            minWidth: 44,
+            minHeight: 44,
+            alignment: usesPlainAccessibilityLabel ? .trailing : .center
+        )
+        .frame(maxWidth: usesPlainAccessibilityLabel ? .infinity : nil, alignment: .trailing)
+        .contentShape(Rectangle())
         .accessibilityLabel(TodayRolloverCopy.header(count))
         .accessibilityHint(TodayRolloverCopy.pillHint(count))
         .accessibilityIdentifier("today-rollover-count")
         .todayMeasured("today-rollover-count")
+    }
+
+    private var usesPlainAccessibilityLabel: Bool {
+        guard dynamicTypeSize.isAccessibilitySize else { return false }
+        if case .unfolded(let layout) = posture {
+            return layout.axis == .sideBySide
+        }
+        return false
+    }
+
+    private var plainAccessibilityLabel: some View {
+        Text(TodayRolloverCopy.header(count))
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(TodayInk.accent)
+            .multilineTextAlignment(.trailing)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .trailing)
+    }
+
+    private var capsuleLabel: some View {
+        Text(TodayRolloverCopy.header(count))
+            .font(.subheadline.weight(.semibold))
+            .monospacedDigit()
+            .foregroundStyle(count > 0 ? TodayInk.primary : TodayInk.secondary)
+            .fixedSize()
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(
+                count > 0 ? TodayInk.bannerFill : TodayInk.quietFill,
+                in: Capsule()
+            )
+            .overlay {
+                Capsule()
+                    .stroke(
+                        count > 0 ? TodayInk.bannerBorder : Color.clear,
+                        lineWidth: 1
+                    )
+            }
     }
 }
 
@@ -56,9 +79,12 @@ struct TodayRolloverBanner: View {
         if count > 0 {
             Group {
                 if dynamicTypeSize.isAccessibilitySize {
-                    bannerStack
+                    bannerAccessibility
                 } else {
-                    bannerRow
+                    ViewThatFits(in: .horizontal) {
+                        bannerRow
+                        bannerReviewBelow
+                    }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -80,24 +106,27 @@ struct TodayRolloverBanner: View {
     private var bannerRow: some View {
         HStack(alignment: .center, spacing: 8) {
             bannerGlyph
-            Text(TodayRolloverCopy.summary(count))
-                .font(.subheadline)
-                .monospacedDigit()
-                .foregroundStyle(TodayInk.primary)
-                .fixedSize(horizontal: false, vertical: true)
-                .layoutPriority(1)
-                .accessibilityLabel(TodayRolloverCopy.summary(count))
-                .todayMeasured("today-rollover-banner-text")
+            bannerIdealText
+            Spacer(minLength: 8)
             reviewButton
         }
     }
 
-    private var bannerStack: some View {
-        VStack(alignment: .leading, spacing: 8) {
+    private var bannerReviewBelow: some View {
+        VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .center, spacing: 8) {
                 bannerGlyph
-                bannerText
+                bannerWrappingText
             }
+            reviewButton
+        }
+    }
+
+    private var bannerAccessibility: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            bannerGlyph
+            bannerWrappingText
+                .frame(maxWidth: .infinity, alignment: .leading)
             reviewButton
         }
     }
@@ -109,7 +138,18 @@ struct TodayRolloverBanner: View {
             .accessibilityHidden(true)
     }
 
-    private var bannerText: some View {
+    private var bannerIdealText: some View {
+        Text(TodayRolloverCopy.summary(count))
+            .font(.subheadline)
+            .monospacedDigit()
+            .foregroundStyle(TodayInk.primary)
+            .fixedSize()
+            .layoutPriority(1)
+            .accessibilityLabel(TodayRolloverCopy.summary(count))
+            .todayMeasured("today-rollover-banner-text")
+    }
+
+    private var bannerWrappingText: some View {
         Text(TodayRolloverCopy.summary(count))
             .font(.subheadline)
             .monospacedDigit()

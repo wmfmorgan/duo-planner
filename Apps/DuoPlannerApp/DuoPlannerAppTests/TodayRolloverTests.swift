@@ -283,18 +283,29 @@ struct TodayRolloverTests {
         #expect(review.maxY > text.minY)
     }
 
-    @Test func bannerTextKeepsWidthAndBannerStaysShortAtDefaultSize() async throws {
-        let fixture = try await makeRolloverFixture(
-            size: CGSize(width: 951, height: 669),
-            posture: unfoldedLayout(size: CGSize(width: 951, height: 669), division: nil)
-        )
-        defer { fixture.host.close() }
-        #expect(await fixture.waitUntilIdentifier("today-rollover-banner"))
-        #expect(await fixture.waitUntilIdentifier("today-rollover-banner-text"))
-        let banner = try #require(fixture.measuredFrame("today-rollover-banner"))
-        let text = try #require(fixture.measuredFrame("today-rollover-banner-text"))
+    @Test func bannerTextKeepsWidthAndReviewDoesNotOverlapAtNarrowPane() async throws {
+        let frames = RolloverFrameBox()
+        let router = PlannerRouter()
+        let host = try HostedTodaySpread(size: CGSize(width: 210, height: 240)) {
+            TodayRolloverBanner(count: 2, router: router)
+                .frame(width: 210)
+                .onPreferenceChange(TodayFramePreferenceKey.self) { frames.values = $0 }
+        }
+        defer { host.close() }
+        let ready = await waitUntil {
+            frames.values["today-rollover-banner-text"] != nil
+                && frames.values["today-rollover-review"] != nil
+        }
+        #expect(ready)
+        let text = try #require(frames.values["today-rollover-banner-text"])
+        let review = try #require(frames.values["today-rollover-review"])
         #expect(text.width > 40)
-        #expect(banner.height < 120)
+        let trailing = review.minX >= text.maxX - 1
+            && review.minY < text.maxY
+            && review.maxY > text.minY
+        let below = review.minY >= text.maxY - 1
+        #expect(trailing || below)
+        #expect(!review.intersects(text))
     }
 
     @Test func onePaneHasNoBanner() async throws {
