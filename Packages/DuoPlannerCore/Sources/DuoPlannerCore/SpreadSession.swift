@@ -24,6 +24,7 @@ public final class SpreadSession {
     public static let updateGoalErrorMessage = "Couldn't update your goal."
     public static let updateGoalLinkErrorMessage = "Couldn't update the goal link."
     public static let applyReviewErrorMessage = "Couldn't apply rollover choices."
+    public static let rolloverErrorMessage = "Couldn't check rollover."
 
     public var goals: [Goal] = []
     public var events: [CalendarEventItem] = []
@@ -35,28 +36,37 @@ public final class SpreadSession {
     public var lastErrorMessage: String?
     public private(set) var catalog: [Goal] = []
     public private(set) var pendingReviewCount = 0
+    public private(set) var lastRolloverCheckedAt: Date?
 
     private let repository: any GoalRepository
     private let calendar: any CalendarEventProvider
     private let rollover: (any RolloverService)?
+    private let now: @Sendable () -> Date
     private var loadGeneration = 0
 
     public init(
         repository: any GoalRepository,
         calendar: any CalendarEventProvider,
-        rollover: (any RolloverService)? = nil
+        rollover: (any RolloverService)? = nil,
+        now: @escaping @Sendable () -> Date = Date.init
     ) {
         self.repository = repository
         self.calendar = calendar
         self.rollover = rollover
+        self.now = now
     }
 
     public func load(period: PeriodKey) async {
         loadGeneration += 1
         let generation = loadGeneration
+        var rolloverError: String?
         if period.level == .day, let rollover {
-            // Best-effort: a rollover failure must not block Today.
-            _ = try? await rollover.runRollover(today: period)
+            do {
+                _ = try await rollover.runRollover(today: period)
+                lastRolloverCheckedAt = now()
+            } catch {
+                rolloverError = Self.rolloverErrorMessage
+            }
         }
         guard loadGeneration == generation, !Task.isCancelled else { return }
         do {
@@ -85,7 +95,7 @@ public final class SpreadSession {
             events = loadedEvents
             pendingReviewCount = period.level == .day
                 ? RolloverPlanner.pendingReview(in: loadedCatalog, today: period).count : 0
-            lastErrorMessage = nil
+            lastErrorMessage = rolloverError
         } catch {
             guard loadGeneration == generation, !Task.isCancelled else { return }
             lastErrorMessage = Self.loadErrorMessage
@@ -150,8 +160,10 @@ public final class SpreadSession {
             lastErrorMessage = Self.applyReviewErrorMessage
             return
         }
+        let generation = loadGeneration
         do {
             try await rollover.applyReview(choices, today: period)
+            guard loadGeneration == generation, !Task.isCancelled else { return }
             lastErrorMessage = nil
             await load(period: period)
         } catch {
