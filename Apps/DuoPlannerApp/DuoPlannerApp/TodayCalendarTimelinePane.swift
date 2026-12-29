@@ -135,18 +135,8 @@ struct TodayCalendarTimelinePane: View {
 
     private func card(_ title: String, _ message: String, _ button: String?, _ id: String, action: @escaping () -> Void) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(title)
-                .font(.headline)
-                .foregroundStyle(CalendarInk.primary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .fixedSize(horizontal: false, vertical: true)
-                .todayMeasured("today-calendar-card-title")
-            Text(message)
-                .font(.body)
-                .foregroundStyle(CalendarInk.secondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .fixedSize(horizontal: false, vertical: true)
-                .todayMeasured("today-calendar-card-message")
+            Text(title).font(.headline).foregroundStyle(CalendarInk.primary)
+            Text(message).font(.body).foregroundStyle(CalendarInk.secondary).fixedSize(horizontal: false, vertical: true)
             if let button {
                 Button(button, action: action).font(.body.weight(.semibold)).foregroundStyle(.white)
                     .frame(minWidth: 44, minHeight: 44).padding(.horizontal, 12)

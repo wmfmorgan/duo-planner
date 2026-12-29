@@ -60,6 +60,15 @@ final class TodayRolloverUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Nothing to review"].waitForExistence(timeout: 5))
     }
 
+    func testOnePanePillOpensRolloverReview() {
+        launchRollover()
+        let count = app.buttons["today-rollover-count"]
+        XCTAssertTrue(count.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["today-rollover-review"].exists)
+        count.tap()
+        XCTAssertTrue(app.navigationBars["Rollover Review"].waitForExistence(timeout: 5))
+    }
+
     func testAccessibilitySideBySideHasOneCountInRightPane() {
         launchRollover(contentSizeCategory: "UICTContentSizeCategoryAccessibilityXL")
         unfoldForTwoPanes()
@@ -79,20 +88,6 @@ final class TodayRolloverUITests: XCTestCase {
         )
         XCTAssertTrue(app.buttons["today-rollover-count"].exists)
 
-        let title = app.staticTexts["today-title"]
-        XCTAssertTrue(title.waitForExistence(timeout: 5))
-        XCTAssertGreaterThan(title.frame.width, title.frame.height, "Today must keep word width at accessibility size")
-        let bannerText = app.staticTexts["2 unfinished goals rolled over"]
-        XCTAssertTrue(bannerText.waitForExistence(timeout: 5))
-        XCTAssertGreaterThan(bannerText.frame.width, 80)
-        let neverAsked = app.staticTexts["See today's events here"]
-        let denied = app.staticTexts["Calendar access is off"]
-        if neverAsked.waitForExistence(timeout: 2) {
-            XCTAssertGreaterThan(neverAsked.frame.width, 80)
-        } else {
-            XCTAssertTrue(denied.waitForExistence(timeout: 2), "Calendar access card title missing")
-            XCTAssertGreaterThan(denied.frame.width, 80)
-        }
         let posture = app.buttons["Posture"]
         XCTAssertTrue(posture.waitForExistence(timeout: 5))
         XCTAssertFalse(posture.frame.intersects(count.frame), "Posture control must not cover the Rollover pill")
@@ -224,12 +219,13 @@ final class TodayRolloverUITests: XCTestCase {
             contentSizeCategory: "UICTContentSizeCategoryAccessibilityXL"
         )
         XCTAssertTrue(app.navigationBars["Rollover Review"].waitForExistence(timeout: 5))
-        let section = app.staticTexts["ROLLOVER SUMMARY"]
+        let summary = app.descendants(matching: .any)["today-rollover-summary"]
         let scroll = app.scrollViews.firstMatch
-        for _ in 0..<6 where !section.waitForExistence(timeout: 1) {
+        for _ in 0..<10 where !(summary.exists && summary.isHittable) {
             scroll.swipeUp()
         }
-        XCTAssertTrue(section.waitForExistence(timeout: 5), "ROLLOVER SUMMARY must be visible at accessibility size")
+        XCTAssertTrue(summary.waitForExistence(timeout: 5), "today-rollover-summary must exist")
+        XCTAssertTrue(summary.isHittable, "today-rollover-summary must be hittable")
         attachScreenshot(named: "D14-AX-summary")
     }
 

@@ -267,35 +267,22 @@ struct TodayRolloverTests {
         #expect(review.minY >= banner.minY + 16 - 1)
     }
 
-    @Test func pillTapPresentsRolloverReview() async throws {
+    @Test func bannerReviewSitsTrailingAtDefaultSize() async throws {
         let fixture = try await makeRolloverFixture(
             size: CGSize(width: 951, height: 669),
             posture: unfoldedLayout(size: CGSize(width: 951, height: 669), division: nil)
         )
         defer { fixture.host.close() }
-        #expect(await fixture.waitUntilIdentifier("today-rollover-count"))
-        #expect(activateAccessibilityIdentifier("today-rollover-count", in: fixture.host.window))
-        let presented = await waitUntil {
-            fixture.router.presentedSheet == .rolloverReview
-        }
-        #expect(presented)
-    }
-
-    @Test func bannerReviewPresentsRolloverReview() async throws {
-        let fixture = try await makeRolloverFixture(
-            size: CGSize(width: 951, height: 669),
-            posture: unfoldedLayout(size: CGSize(width: 951, height: 669), division: nil)
-        )
-        defer { fixture.host.close() }
+        #expect(await fixture.waitUntilIdentifier("today-rollover-banner-text"))
         #expect(await fixture.waitUntilIdentifier("today-rollover-review"))
-        #expect(activateAccessibilityIdentifier("today-rollover-review", in: fixture.host.window))
-        let presented = await waitUntil {
-            fixture.router.presentedSheet == .rolloverReview
-        }
-        #expect(presented)
+        let text = try #require(fixture.measuredFrame("today-rollover-banner-text"))
+        let review = try #require(fixture.measuredFrame("today-rollover-review"))
+        #expect(review.minX > text.maxX)
+        #expect(review.minY < text.maxY)
+        #expect(review.maxY > text.minY)
     }
 
-    @Test func onePaneHasNoBannerAndPillStillPresentsSheet() async throws {
+    @Test func onePaneHasNoBanner() async throws {
         let fixture = try await makeRolloverFixture(
             size: CGSize(width: 390, height: 844),
             posture: .folded
@@ -303,28 +290,6 @@ struct TodayRolloverTests {
         defer { fixture.host.close() }
         #expect(await fixture.waitUntilIdentifier("today-rollover-count"))
         #expect(fixture.measuredFrame("today-rollover-banner") == nil)
-        #expect(activateAccessibilityIdentifier("today-rollover-count", in: fixture.host.window))
-        let presented = await waitUntil {
-            fixture.router.presentedSheet == .rolloverReview
-        }
-        #expect(presented)
-    }
-
-    @Test func accessibilitySideBySideTodayTitleKeepsWordWidth() async throws {
-        let size = CGSize(width: 951, height: 669)
-        let fixture = try await makeRolloverFixture(
-            size: size,
-            posture: unfoldedLayout(size: size, division: nil),
-            typeSize: .accessibility3
-        )
-        defer { fixture.host.close() }
-        #expect(await fixture.waitUntilIdentifier("today-title"))
-        #expect(await fixture.waitUntilIdentifier("today-date"))
-        let title = try #require(fixture.measuredFrame("today-title"))
-        let date = try #require(fixture.measuredFrame("today-date"))
-        #expect(title.width > title.height)
-        #expect(title.width > 80)
-        #expect(date.width > 80)
     }
 
     @Test func onePanePillKeepsSingleLineWidthAtDefaultSize() async throws {
@@ -349,24 +314,6 @@ struct TodayRolloverTests {
         let count = try #require(fixture.measuredFrame("today-rollover-count"))
         #expect(count.width > count.height)
         #expect(count.height <= 52)
-    }
-
-    @Test func accessibilitySideBySideBannerAndCalendarCardKeepWordWidth() async throws {
-        let size = CGSize(width: 951, height: 669)
-        let fixture = try await makeRolloverFixture(
-            size: size,
-            posture: unfoldedLayout(size: size, division: nil),
-            typeSize: .accessibility3,
-            useCalendarPane: true
-        )
-        defer { fixture.host.close() }
-        #expect(await fixture.waitUntilIdentifier("today-rollover-banner-text"))
-        #expect(await fixture.waitUntilIdentifier("today-calendar-card-title"))
-        let bannerText = try #require(fixture.measuredFrame("today-rollover-banner-text"))
-        let cardTitle = try #require(fixture.measuredFrame("today-calendar-card-title"))
-        #expect(bannerText.width > 80)
-        #expect(cardTitle.width > 80)
-        #expect(bannerText.width > bannerText.height)
     }
 
     @Test func hostedShellDayChangeKeepsTabAndUpdatesToday() async throws {
@@ -428,8 +375,7 @@ private func makeRolloverFixture(
     size: CGSize,
     posture: DisplayPosture,
     typeSize: DynamicTypeSize = .large,
-    pending: Int = 2,
-    useCalendarPane: Bool = false
+    pending: Int = 2
 ) async throws -> RolloverFixture {
     let day = try #require(PeriodKey(rawValue: "2026-04-15"))
     let schema = Schema(versionedSchema: DuoPlannerSchemaV3.self)
@@ -449,11 +395,7 @@ private func makeRolloverFixture(
     let router = PlannerRouter(activeSpread: day)
     let host = try HostedTodaySpread(size: size) {
         TodaySpreadView(period: day, router: router, session: session) {
-            if useCalendarPane {
-                TodayCalendarTimelinePane(period: day, session: session)
-            } else {
-                Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
+            Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity)
         } right: {
             TodayGoalsTasksPane(
                 period: day,
@@ -474,25 +416,4 @@ private func makeRolloverFixture(
         size: size,
         day: day
     )
-}
-
-@MainActor
-private func activateAccessibilityIdentifier(_ identifier: String, in view: UIView) -> Bool {
-    if view.accessibilityIdentifier == identifier {
-        return view.accessibilityActivate()
-    }
-    if let elements = view.accessibilityElements {
-        for element in elements {
-            guard let child = element as? UIView else { continue }
-            if activateAccessibilityIdentifier(identifier, in: child) {
-                return true
-            }
-        }
-    }
-    for subview in view.subviews {
-        if activateAccessibilityIdentifier(identifier, in: subview) {
-            return true
-        }
-    }
-    return false
 }

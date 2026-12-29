@@ -41,12 +41,16 @@ struct TodayRolloverCountLabel: View {
 struct TodayRolloverBanner: View {
     var count: Int
     var router: PlannerRouter
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         if count > 0 {
-            ViewThatFits(in: .horizontal) {
-                bannerRow
-                bannerStack
+            Group {
+                if dynamicTypeSize.isAccessibilitySize {
+                    bannerStack
+                } else {
+                    bannerRow
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(16)
@@ -118,6 +122,7 @@ struct TodayRolloverBanner: View {
             RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .stroke(TodayInk.hairline, lineWidth: 1)
         )
+        .fixedSize()
         .accessibilityHint(TodayRolloverCopy.reviewHint)
         .accessibilityIdentifier("today-rollover-review")
         .todayMeasured("today-rollover-review")

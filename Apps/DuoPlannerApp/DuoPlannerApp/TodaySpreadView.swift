@@ -100,7 +100,8 @@ struct TodaySpreadView<Left: View, Right: View>: View {
                         router: router,
                         twoPanes: true,
                         pendingReviewCount: stacked ? pendingReviewCount : 0,
-                        rolloverBelowDate: stacked
+                        rolloverBelowDate: stacked,
+                        showsRollover: stacked
                     )
                     .modifier(TodayPaneMargins(pane: .header))
                     left()
@@ -136,6 +137,7 @@ struct TodayHeaderView: View {
     var pendingReviewCount: Int = 0
     var spansBothPanes: Bool = false
     var rolloverBelowDate: Bool = false
+    var showsRollover: Bool = true
     @Environment(\.displayPosture) private var posture
     @Environment(\.layoutDirection) private var layoutDirection
 
@@ -149,7 +151,7 @@ struct TodayHeaderView: View {
                     TodayRolloverCountLabel(count: pendingReviewCount, router: router)
                 }
             } else {
-                titleRow(showsRollover: true)
+                titleRow(showsRollover: showsRollover)
             }
         }
         .padding(.vertical, 12)
@@ -172,67 +174,27 @@ struct TodayHeaderView: View {
     }
 
     private func titleRow(showsRollover: Bool) -> some View {
-        Group {
-            if showsRollover {
-                ViewThatFits(in: .horizontal) {
-                    titleAndPillRow
-                    titleThenPillColumn
-                }
-            } else {
-                titleOnlyRow
+        HStack(alignment: .center, spacing: 12) {
+            Image(systemName: "calendar.day.timeline.left")
+                .foregroundStyle(Self.accent)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Today")
+                    .font(twoPanes ? .largeTitle.bold() : .title.bold())
+                    .foregroundStyle(Self.titleInk)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("today-title")
+                    .todayMeasured("today-title")
+                Text(Self.dateText(period: period))
+                    .font(.subheadline)
+                    .foregroundStyle(Self.dateInk)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("today-date")
+                    .todayMeasured("today-date")
             }
-        }
-    }
-
-    private var titleAndPillRow: some View {
-        HStack(alignment: .center, spacing: 12) {
-            titleGlyph
-            titleText
-            TodayRolloverCountLabel(count: pendingReviewCount, router: router)
-        }
-    }
-
-    private var titleThenPillColumn: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            titleOnlyRow
-            TodayRolloverCountLabel(count: pendingReviewCount, router: router)
-        }
-    }
-
-    private var titleOnlyRow: some View {
-        HStack(alignment: .center, spacing: 12) {
-            titleGlyph
-            titleColumn
-        }
-    }
-
-    private var titleGlyph: some View {
-        Image(systemName: "calendar.day.timeline.left")
-            .foregroundStyle(Self.accent)
-            .accessibilityHidden(true)
-    }
-
-    private var titleColumn: some View {
-        titleText
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .layoutPriority(1)
-    }
-
-    private var titleText: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text("Today")
-                .font(twoPanes ? .largeTitle.bold() : .title.bold())
-                .foregroundStyle(Self.titleInk)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier("today-title")
-                .todayMeasured("today-title")
-            Text(Self.dateText(period: period))
-                .font(.subheadline)
-                .foregroundStyle(Self.dateInk)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityIdentifier("today-date")
-                .todayMeasured("today-date")
+            Spacer(minLength: 0)
+            if showsRollover { TodayRolloverCountLabel(count: pendingReviewCount, router: router) }
         }
     }
 
