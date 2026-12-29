@@ -99,7 +99,7 @@ struct TodaySpreadView<Left: View, Right: View>: View {
         if stacked || !showsRolloverChrome || posture.isNarrowTwoPane {
             right()
                 .modifier(TodayPaneMargins(pane: .second))
-                .modifier(TodayTrailingSafeAreaClearance(enabled: posture.isNarrowTwoPane))
+                .narrowTrailingSystemPadding(posture.isNarrowTwoPane)
         } else {
             ScrollView {
                 VStack(alignment: .trailing, spacing: 12) {
@@ -138,7 +138,7 @@ struct TodaySpreadView<Left: View, Right: View>: View {
             right()
         }
         .modifier(TodayPaneMargins(pane: .second))
-        .modifier(TodayTrailingSafeAreaClearance(enabled: true))
+        .narrowTrailingSystemPadding(true)
     }
 
     private var accessibilityFirstPane: some View {
@@ -305,20 +305,9 @@ enum TodayTypeCap {
     static let narrowCap: DynamicTypeSize = .xxxLarge
 }
 
-struct TodayTrailingSafeAreaClearance: ViewModifier {
-    var enabled: Bool
-    @State private var trailingInset: CGFloat = 0
-
-    func body(content: Content) -> some View {
-        content
-            .padding(.trailing, enabled ? trailingInset : 0)
-            .background {
-                GeometryReader { proxy in
-                    Color.clear
-                        .onAppear { trailingInset = proxy.safeAreaInsets.trailing }
-                        .onChange(of: proxy.safeAreaInsets.trailing) { _, value in trailingInset = value }
-                }
-            }
+extension View {
+    func narrowTrailingSystemPadding(_ narrow: Bool) -> some View {
+        safeAreaPadding(.trailing, narrow ? nil : 0)
     }
 }
 

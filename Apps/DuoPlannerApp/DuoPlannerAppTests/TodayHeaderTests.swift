@@ -789,7 +789,8 @@ private func narrowPaneWordMeasurements(_ size: DynamicTypeSize) -> [(word: Stri
         ("Add", .body, .semibold, 0, pane - 32 - 16),
         ("Connect", .body, .semibold, 0, pane - 32 - 8),
         ("Calendar", .body, .semibold, 0, pane - 32 - 8),
-        ("goal", .body, .regular, 0, pane)
+        ("goal", .body, .regular, 0, pane),
+        ("Add goal", .body, .regular, 0, pane - 32 - 12 - 22)
     ]
     rows += weekdays.map { ($0, .subheadline, .regular, 0, pane) }
     rows += months.map { ($0, .subheadline, .regular, 0, pane) }

@@ -181,7 +181,7 @@ final class TodayRolloverUITests: XCTestCase {
 
         launchRollover()
         unfoldForTwoPanes()
-        assertPlainLabel(app.staticTexts["2 unfinished goals rolled over"], "2 unfinished goals rolled over")
+        assertPlainLabel(app.descendants(matching: .any)["today-rollover-banner-text"], "2 unfinished goals rolled over")
         assertPlainLabel(app.buttons["today-rollover-review"], "Review")
     }
 

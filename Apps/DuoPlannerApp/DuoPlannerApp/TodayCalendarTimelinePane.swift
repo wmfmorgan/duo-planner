@@ -155,6 +155,7 @@ struct TodayCalendarTimelinePane: View {
         .padding(16).frame(maxWidth: .infinity, alignment: .leading)
         .background(Color.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(CalendarInk.hairline, lineWidth: 1))
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier(button == nil ? id : "today-calendar-card")
         .todayMeasured(button == nil ? id : "today-calendar-card")
     }
