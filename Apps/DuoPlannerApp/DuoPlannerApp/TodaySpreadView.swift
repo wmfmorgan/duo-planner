@@ -106,6 +106,7 @@ struct TodaySpreadView<Left: View, Right: View>: View {
                         .modifier(TodayPaneMargins(pane: .first))
                 }
             }
+            .scrollIndicators(.hidden)
             .task(id: session?.events.map(\.id) ?? []) { await scrollFirstPaneToNow(proxy) }
         }
         .environment(\.todayEmbedsInParentScroll, true)

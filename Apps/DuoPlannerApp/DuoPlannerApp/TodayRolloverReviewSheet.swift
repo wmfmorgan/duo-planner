@@ -160,7 +160,6 @@ struct TodayRolloverReviewSheet: View {
         }
     }
 
-
     private var manualCheck: some View {
         Button { Task { await session.load(period: period) } } label: {
             HStack(spacing: 8) {

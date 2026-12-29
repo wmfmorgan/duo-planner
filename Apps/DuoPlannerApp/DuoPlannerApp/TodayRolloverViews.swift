@@ -66,22 +66,28 @@ struct TodayRolloverBanner: View {
     var body: some View {
         if count > 0 {
             HStack(alignment: .center, spacing: 8) {
-                Text(TodayRolloverCopy.summary(count)).font(.subheadline).monospacedDigit()
-                    .foregroundStyle(TodayRolloverInk.primary).fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .accessibilityLabel(TodayRolloverCopy.summary(count))
+                HStack(alignment: .center, spacing: 8) {
+                    Image(systemName: "clock.arrow.circlepath").foregroundStyle(TodayRolloverInk.secondary)
+                        .todayMeasured("today-rollover-banner-glyph").accessibilityHidden(true)
+                    Text(TodayRolloverCopy.summary(count)).font(.subheadline).monospacedDigit()
+                        .foregroundStyle(TodayRolloverInk.primary).fixedSize(horizontal: false, vertical: true)
+                        .todayMeasured("today-rollover-banner-text")
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityElement(children: .ignore).accessibilityLabel(TodayRolloverCopy.summary(count))
+                .accessibilityAddTraits(.isStaticText).accessibilityIdentifier("today-rollover-banner")
                 Button("Review") { onReview?() }
                     .font(.subheadline.weight(.semibold)).foregroundStyle(TodayRolloverInk.accent)
                     .padding(.horizontal, 10).frame(minWidth: 44, minHeight: 44)
                     .background(Color.white, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(TodayRolloverInk.hairline, lineWidth: 1))
-                    .accessibilityHint("Opens Rollover Review.")
-                    .accessibilityIdentifier("today-rollover-review").todayMeasured("today-rollover-review")
+                    .accessibilityHint("Opens Rollover Review.").accessibilityIdentifier("today-rollover-review")
+                    .todayMeasured("today-rollover-review")
             }
             .padding(16)
             .background(TodayRolloverInk.bannerFill, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(TodayRolloverInk.bannerBorder, lineWidth: 1))
-            .accessibilityIdentifier("today-rollover-banner").todayMeasured("today-rollover-banner")
+            .todayMeasured("today-rollover-banner")
         }
     }
 }

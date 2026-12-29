@@ -18,15 +18,26 @@ final class TodayRolloverUITests: XCTestCase {
         unfoldForTwoPanes()
 
         let count = app.buttons["today-rollover-count"]
-        let banner = app.otherElements["today-rollover-banner"]
+        let banner = app.staticTexts["today-rollover-banner"]
         let review = app.buttons["today-rollover-review"]
         XCTAssertTrue(count.waitForExistence(timeout: 10), "Rollover pill missing")
+        XCTAssertTrue(banner.waitForExistence(timeout: 10), "Rollover banner accessibility element missing")
         XCTAssertTrue(review.waitForExistence(timeout: 10), "Banner Review button missing")
         XCTAssertEqual(count.label, "Rollover (2)")
         XCTAssertEqual(count.elementType, .button)
+        XCTAssertEqual(banner.label, "2 unfinished goals rolled over")
+        XCTAssertEqual(banner.elementType, .staticText)
         XCTAssertEqual(review.label, "Review")
-        XCTAssertTrue(banner.waitForExistence(timeout: 5) || app.staticTexts["2 unfinished goals rolled over"].exists)
         XCTAssertFalse(app.staticTexts["today-rollover-count"].exists)
+        XCTAssertFalse(app.buttons["today-rollover-banner"].exists)
+        XCTAssertGreaterThan(banner.frame.width, 0)
+        XCTAssertEqual(banner.label, "2 unfinished goals rolled over", banner.debugDescription)
+        // Guards raw SF Symbol name leaking into the accessibility tree; exact banner label above is the contract.
+        XCTAssertEqual(
+            app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "clock.arrow.circlepath")).count,
+            0,
+            app.debugDescription
+        )
     }
 
     func testAccessibilitySideBySideHasOneCountInRightPane() {
@@ -60,7 +71,7 @@ final class TodayRolloverUITests: XCTestCase {
     func testBannerReviewButtonLabelAndHint() {
         launchRollover(accessibilitySize: false)
         unfoldForTwoPanes()
-        let review = app.buttons["Review"]
+        let review = app.buttons["today-rollover-review"]
         XCTAssertTrue(review.waitForExistence(timeout: 10))
         XCTAssertEqual(review.label, "Review")
     }

@@ -208,6 +208,26 @@ struct TodayCalendarTimelineTests {
         #expect(fixture.host.window.bounds.intersects(title))
     }
 
+    @Test(arguments: [DynamicTypeSize.large, .accessibility3])
+    func twoPaneCalendarHidesVerticalScrollIndicator(typeSize: DynamicTypeSize) async throws {
+        let size = CGSize(width: 951, height: 669)
+        let fixture = try await makeFixture(
+            status: .authorized,
+            events: sampleEvents(day: try #require(PeriodKey(rawValue: "2026-04-15"))),
+            size: size,
+            posture: unfoldedLayout(size: size, division: nil),
+            typeSize: typeSize
+        )
+        defer { fixture.host.close() }
+        #expect(await fixture.waitUntilIdentifier("today-calendar-timeline"))
+        let layout = DisplayPosture.spreadLayout(contentBounds: CGRect(origin: .zero, size: size), division: nil)
+        let calendarScrolls = verticalScrollViews(in: fixture.host.window).filter {
+            $0.convert($0.bounds, to: fixture.host.window).midX < layout.gutter.minX
+        }
+        #expect(!calendarScrolls.isEmpty)
+        #expect(calendarScrolls.allSatisfy { !$0.showsVerticalScrollIndicator })
+    }
+
     @Test func todayCalendarScreenshotsCoverInnerPortraitLandscapeFoldAndCompact() async throws {
         try await captureCalendarPNG(
             size: CGSize(width: 669, height: 951),
@@ -333,6 +353,21 @@ private func makeFixture(
         .environment(\.dynamicTypeSize, typeSize)
     }
     return CalendarFixture(host: host, session: session, provider: provider, frames: frames, container: container, router: router)
+}
+
+@MainActor
+private func verticalScrollViews(in root: UIView) -> [UIScrollView] {
+    scrollViews(in: root).filter { $0.bounds.height >= $0.bounds.width && $0.bounds.height > 1 }
+}
+
+@MainActor
+private func scrollViews(in view: UIView) -> [UIScrollView] {
+    var found: [UIScrollView] = []
+    if let scroll = view as? UIScrollView { found.append(scroll) }
+    for subview in view.subviews {
+        found.append(contentsOf: scrollViews(in: subview))
+    }
+    return found
 }
 
 @MainActor
