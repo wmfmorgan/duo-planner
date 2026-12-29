@@ -13,6 +13,51 @@ final class TodayRolloverUITests: XCTestCase {
         app = nil
     }
 
+    func testTwoPaneRolloverVoiceOverIsStaticSummary() {
+        launchRollover(accessibilitySize: false)
+        unfoldForTwoPanes()
+
+        let count = app.staticTexts["today-rollover-count"]
+        let banner = app.staticTexts["today-rollover-banner"]
+        XCTAssertTrue(count.waitForExistence(timeout: 10), "Rollover count accessibility element missing")
+        XCTAssertTrue(banner.waitForExistence(timeout: 10), "Rollover banner accessibility element missing")
+        XCTAssertEqual(count.label, "2 unfinished goals rolled over")
+        XCTAssertEqual(banner.label, "2 unfinished goals rolled over")
+        XCTAssertEqual(count.elementType, .staticText)
+        XCTAssertEqual(banner.elementType, .staticText)
+        XCTAssertFalse(app.buttons["today-rollover-count"].exists)
+        XCTAssertFalse(app.buttons["today-rollover-banner"].exists)
+        XCTAssertFalse(app.buttons["Review"].exists)
+        XCTAssertGreaterThan(banner.frame.width, 0)
+        XCTAssertEqual(banner.elementType, .staticText, banner.debugDescription)
+        XCTAssertEqual(banner.label, "2 unfinished goals rolled over", banner.debugDescription)
+        XCTAssertEqual(
+            app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "clock.arrow.circlepath")).count,
+            0,
+            app.debugDescription
+        )
+    }
+
+    func testAccessibilitySideBySideHasOneCountInRightPane() {
+        launchRollover(accessibilitySize: true)
+        unfoldForTwoPanes()
+
+        let matches = app.staticTexts.matching(identifier: "today-rollover-count")
+        XCTAssertTrue(matches.element.waitForExistence(timeout: 10), "Rollover count accessibility element missing")
+        XCTAssertEqual(matches.count, 1, "Accessibility side-by-side must expose exactly one Rollover count")
+
+        let first = app.descendants(matching: .any)["spread-first"]
+        XCTAssertTrue(first.waitForExistence(timeout: 5), "Left pane missing")
+        let count = matches.element(boundBy: 0)
+        XCTAssertEqual(count.label, "2 unfinished goals rolled over")
+        XCTAssertGreaterThanOrEqual(
+            count.frame.minX,
+            first.frame.maxX - 1,
+            "Rollover count must sit in the right pane, not the left pane"
+        )
+        XCTAssertFalse(app.buttons["today-rollover-count"].exists)
+    }
+
     func testSheetCancelLeavesSeededGoalsUnreviewed() {
         launchRollover(presentReview: true)
         XCTAssertTrue(app.buttons["Cancel"].waitForExistence(timeout: 5))
@@ -88,7 +133,7 @@ final class TodayRolloverUITests: XCTestCase {
         launchRollover(presentReview: true)
         XCTAssertTrue(app.navigationBars["Rollover Review"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["today-rollover-apply"].exists)
-        XCTAssertTrue(app.staticTexts["ROLLOVER SUMMARY"].exists)
+        XCTAssertTrue(app.staticTexts["UNFINISHED PAST-DUE GOALS"].exists)
     }
 
     func testMugatuScreenshotD14N3() {
@@ -124,7 +169,20 @@ final class TodayRolloverUITests: XCTestCase {
         add(attachment)
     }
 
+    private func launchRollover(accessibilitySize: Bool) {
+        launchRollover(
+            accessibilitySize: accessibilitySize,
+            seed: true,
+            trio: false,
+            presentReview: false,
+            contentSizeCategory: accessibilitySize
+                ? "UICTContentSizeCategoryAccessibilityExtraLarge"
+                : nil
+        )
+    }
+
     private func launchRollover(
+        accessibilitySize: Bool = false,
         seed: Bool = true,
         trio: Bool = false,
         presentReview: Bool = false,
@@ -135,7 +193,7 @@ final class TodayRolloverUITests: XCTestCase {
         if trio { arguments.append("-seedRolloverReviewTrio") }
         if presentReview { arguments.append("-presentRolloverReview") }
         if let contentSizeCategory {
-            arguments += ["-UIPreferredContentSizeCategoryName", contentSizeCategory]
+            arguments += ["-UIPreferredContentSizeName", contentSizeCategory]
         }
         app.launchArguments = arguments
         app.launch()
@@ -149,5 +207,14 @@ final class TodayRolloverUITests: XCTestCase {
                 "Rollover Review sheet missing"
             )
         }
+    }
+
+    private func unfoldForTwoPanes() {
+        let posture = app.buttons["Posture"]
+        XCTAssertTrue(posture.waitForExistence(timeout: 10), "Posture control missing")
+        posture.tap()
+        let unfold = app.buttons["Unfold"]
+        XCTAssertTrue(unfold.waitForExistence(timeout: 5), "Unfold posture action missing")
+        unfold.tap()
     }
 }

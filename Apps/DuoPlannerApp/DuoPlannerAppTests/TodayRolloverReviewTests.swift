@@ -47,14 +47,29 @@ struct TodayRolloverReviewTests {
         #expect(TodayRolloverCopy.itemCount(3) == "3 items")
     }
 
-    @Test func keepAllTodaySetsEveryPendingIDToKeepToday() throws {
+    @Test func keepAllTodayApplyReviewClearsRolloverReviewDayOnToday() async throws {
         let today = try #require(PeriodKey(rawValue: "2026-04-15"))
+        let schema = Schema(versionedSchema: DuoPlannerSchemaV3.self)
+        let container = try ModelContainer(
+            for: schema,
+            migrationPlan: DuoPlannerMigrationPlan.self,
+            configurations: ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
+        )
+        let context = container.mainContext
+        let repo = SwiftDataGoalRepository(context: context)
+        let rollover = DefaultRolloverService(store: SwiftDataRolloverStore(context: context))
         let first = pending("One", today: today)
         let second = pending("Two", today: today, sortOrder: 1)
+        try await repo.save(first)
+        try await repo.save(second)
         let choices = Dictionary(uniqueKeysWithValues: [first, second].map { ($0.id, RolloverChoice.keepToday) })
-        #expect(choices[first.id] == .keepToday)
-        #expect(choices[second.id] == .keepToday)
-        #expect(choices.count == 2)
+        try await rollover.applyReview(choices, today: today)
+        let storedFirst = try await repo.goal(id: first.id)
+        let storedSecond = try await repo.goal(id: second.id)
+        #expect(storedFirst?.periodKey == today)
+        #expect(storedSecond?.periodKey == today)
+        #expect(storedFirst?.rolloverReviewDay == nil)
+        #expect(storedSecond?.rolloverReviewDay == nil)
     }
 
     @Test func lastCheckedCopyUsesLocaleShortTime() throws {
@@ -167,7 +182,8 @@ struct TodayRolloverReviewTests {
         await session.load(period: today)
         let router = PlannerRouter(activeSpread: today)
         router.present(.rolloverReview)
-        await session.applyReview([goal.id: .tomorrow], period: today)
+        let applied = await session.applyReview([goal.id: .tomorrow], period: today)
+        #expect(applied == false)
         #expect(session.lastErrorMessage == SpreadSession.applyReviewErrorMessage)
         #expect(router.presentedSheet == .rolloverReview)
         #expect(session.pendingReviewCount == 1)

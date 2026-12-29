@@ -10,6 +10,7 @@ enum TodayInk {
     static let hairline = Color(red: 0xE6 / 255, green: 0xE1 / 255, blue: 0xD8 / 255)
     static let bannerFill = Color(red: 0xFE / 255, green: 0xF3 / 255, blue: 0xC7 / 255)
     static let bannerBorder = Color(red: 0xFD / 255, green: 0xE6 / 255, blue: 0x8A / 255)
+    static let keepAllTint = Color(red: 0xEF / 255, green: 0xF6 / 255, blue: 0xFF / 255)
 
     static func statusName(_ status: GoalStatus) -> String {
         switch status {
@@ -66,3 +67,4 @@ enum TodayInk {
         )
     }
 }
+

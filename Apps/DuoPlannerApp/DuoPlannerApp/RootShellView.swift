@@ -101,7 +101,8 @@ struct RootShellView: View {
             }
             await session?.load(period: todayPeriod)
             #if DEBUG
-            if ProcessInfo.processInfo.arguments.contains("-presentRolloverReview") {
+            let args = ProcessInfo.processInfo.arguments
+            if args.contains("-uiTesting") && args.contains("-presentRolloverReview") {
                 router.present(.rolloverReview)
             }
             #endif
@@ -213,3 +214,4 @@ struct RootShellView: View {
         }
     }
 }
+
