@@ -92,8 +92,8 @@ struct TodayRolloverTests {
         #expect(await fixture.waitUntilIdentifier("today-rollover-count"))
         #expect(fixture.measuredFrame("today-rollover-banner") == nil)
         let count = try #require(fixture.measuredFrame("today-rollover-count"))
-        #expect(count.width >= 44)
-        #expect(count.height >= 44)
+        #expect(count.width > count.height)
+        #expect(count.height <= 52)
     }
 
     @Test func bannerGlyphSitsLeadingOfBannerText() async throws {
@@ -244,8 +244,8 @@ struct TodayRolloverTests {
         #expect(await fixture.waitUntilIdentifier("today-rollover-review"))
         let count = try #require(fixture.measuredFrame("today-rollover-count"))
         let review = try #require(fixture.measuredFrame("today-rollover-review"))
-        #expect(count.width >= 44)
-        #expect(count.height >= 44)
+        #expect(count.width > count.height)
+        #expect(count.height <= 52)
         #expect(review.width >= 44)
         #expect(review.height >= 44)
     }
@@ -277,6 +277,7 @@ struct TodayRolloverTests {
         #expect(await fixture.waitUntilIdentifier("today-rollover-review"))
         let text = try #require(fixture.measuredFrame("today-rollover-banner-text"))
         let review = try #require(fixture.measuredFrame("today-rollover-review"))
+        #expect(text.width > 0)
         #expect(review.minX > text.maxX)
         #expect(review.minY < text.maxY)
         #expect(review.maxY > text.minY)

@@ -15,7 +15,7 @@ struct TodayRolloverCountLabel: View {
                 .foregroundStyle(count > 0 ? TodayInk.primary : TodayInk.secondary)
                 .fixedSize()
                 .padding(.horizontal, 10)
-                .frame(minWidth: 44, minHeight: 44)
+                .padding(.vertical, 6)
                 .background(
                     count > 0 ? TodayInk.bannerFill : TodayInk.quietFill,
                     in: Capsule()
@@ -29,8 +29,7 @@ struct TodayRolloverCountLabel: View {
                 }
         }
         .buttonStyle(.plain)
-        .fixedSize()
-        .contentShape(Rectangle())
+        .contentShape(Rectangle().inset(by: -12))
         .accessibilityLabel(TodayRolloverCopy.header(count))
         .accessibilityHint(TodayRolloverCopy.pillHint(count))
         .accessibilityIdentifier("today-rollover-count")
@@ -72,7 +71,6 @@ struct TodayRolloverBanner: View {
         HStack(alignment: .center, spacing: 8) {
             bannerGlyph
             bannerText
-            Spacer(minLength: 8)
             reviewButton
         }
     }
@@ -101,7 +99,6 @@ struct TodayRolloverBanner: View {
             .foregroundStyle(TodayInk.primary)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .layoutPriority(1)
             .accessibilityLabel(TodayRolloverCopy.summary(count))
             .todayMeasured("today-rollover-banner-text")
     }

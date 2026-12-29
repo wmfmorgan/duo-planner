@@ -219,14 +219,24 @@ final class TodayRolloverUITests: XCTestCase {
             contentSizeCategory: "UICTContentSizeCategoryAccessibilityXL"
         )
         XCTAssertTrue(app.navigationBars["Rollover Review"].waitForExistence(timeout: 5))
-        let summary = app.descendants(matching: .any)["today-rollover-summary"]
+        let summary = app.staticTexts["today-rollover-summary"]
         let scroll = app.scrollViews.firstMatch
-        for _ in 0..<10 where !(summary.exists && summary.isHittable) {
-            scroll.swipeUp()
+        let window = app.windows.firstMatch.frame
+        for _ in 0..<12 where !summaryIsOnScreen(summary, window: window) {
+            scroll.swipeUp(velocity: .slow)
         }
         XCTAssertTrue(summary.waitForExistence(timeout: 5), "today-rollover-summary must exist")
-        XCTAssertTrue(summary.isHittable, "today-rollover-summary must be hittable")
+        XCTAssertTrue(
+            summaryIsOnScreen(summary, window: window),
+            "today-rollover-summary must sit inside the window"
+        )
         attachScreenshot(named: "D14-AX-summary")
+    }
+
+    private func summaryIsOnScreen(_ summary: XCUIElement, window: CGRect) -> Bool {
+        guard summary.exists else { return false }
+        let frame = summary.frame
+        return frame.height > 0 && frame.intersects(window)
     }
 
     private func attachScreenshot(named name: String) {

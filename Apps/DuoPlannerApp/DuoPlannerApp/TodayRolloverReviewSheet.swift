@@ -38,7 +38,8 @@ struct TodayRolloverReviewSheet: View {
                             }
                             sectionLabel(
                                 title: "ROLLOVER SUMMARY",
-                                trailing: "Rollup Impact"
+                                trailing: "Rollup Impact",
+                                identifier: "today-rollover-summary"
                             )
                             summaryCard(pending: pending, resolved: resolved)
                             cancelledNote
@@ -218,12 +219,17 @@ struct TodayRolloverReviewSheet: View {
         .foregroundStyle(TodayInk.secondary)
     }
 
-    private func sectionLabel(title: String, trailing: String) -> some View {
+    private func sectionLabel(
+        title: String,
+        trailing: String,
+        identifier: String? = nil
+    ) -> some View {
         Group {
             if dynamicTypeSize.isAccessibilitySize {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(title)
                         .todayMeasured(title)
+                        .accessibilityIdentifier(identifier ?? title)
                     Text(trailing)
                         .todayMeasured(trailing)
                 }
@@ -231,6 +237,7 @@ struct TodayRolloverReviewSheet: View {
                 HStack {
                     Text(title)
                         .todayMeasured(title)
+                        .accessibilityIdentifier(identifier ?? title)
                     Spacer()
                     Text(trailing)
                         .todayMeasured(trailing)
@@ -272,7 +279,6 @@ struct TodayRolloverReviewSheet: View {
         }
         .padding(16)
         .todayCard()
-        .accessibilityIdentifier("today-rollover-summary")
         .todayMeasured("today-rollover-summary")
     }
 

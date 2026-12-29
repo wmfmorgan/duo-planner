@@ -45,6 +45,7 @@ struct DuoPlannerApp: App {
             title: "UI Rolled Parent",
             periodKey: today,
             status: .doing,
+            domain: .health,
             sortOrder: 0,
             rolledOverFromPeriodKey: yesterday,
             rolloverReviewDay: today
@@ -75,6 +76,7 @@ struct DuoPlannerApp: App {
                     title: "UI Rolled \(index)",
                     periodKey: today,
                     status: .doing,
+                    domain: index == 0 ? .health : nil,
                     sortOrder: index,
                     rolledOverFromPeriodKey: yesterday,
                     rolloverReviewDay: today
