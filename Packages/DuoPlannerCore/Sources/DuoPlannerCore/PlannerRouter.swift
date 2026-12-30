@@ -77,6 +77,8 @@ public final class PlannerRouter {
     public var activeEditorID: UUID?
     public var scrollAnchors: [PeriodKey: String]
     public var todaySegment: TodaySegment
+    public var goalsTimeframe: TimeframeLevel?
+    public var goalsTreeScrollAnchor: String?
 
     public init(
         activeSpread: PeriodKey = .life,
@@ -88,7 +90,9 @@ public final class PlannerRouter {
         presentedSheet: PresentedSheet? = nil,
         activeEditorID: UUID? = nil,
         scrollAnchors: [PeriodKey: String] = [:],
-        todaySegment: TodaySegment = .goalsAndTasks
+        todaySegment: TodaySegment = .goalsAndTasks,
+        goalsTimeframe: TimeframeLevel? = nil,
+        goalsTreeScrollAnchor: String? = nil
     ) {
         self.activeSpread = activeSpread
         self.selectedTab = selectedTab
@@ -100,6 +104,8 @@ public final class PlannerRouter {
         self.activeEditorID = activeEditorID
         self.scrollAnchors = scrollAnchors
         self.todaySegment = todaySegment
+        self.goalsTimeframe = goalsTimeframe
+        self.goalsTreeScrollAnchor = goalsTreeScrollAnchor
     }
 
     public var currentScrollAnchor: String? { scrollAnchors[activeSpread] }

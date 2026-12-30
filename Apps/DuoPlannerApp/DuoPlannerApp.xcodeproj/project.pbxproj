@@ -71,6 +71,12 @@
 		A100000000000000000000F8 /* TodayInk.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000000000000000000F9 /* TodayInk.swift */; };
 		A100000000000000000000FA /* TodayRolloverReviewSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000000000000000000FB /* TodayRolloverReviewSheet.swift */; };
 		A100000000000000000000FC /* TodayRolloverReviewTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000000000000000000FD /* TodayRolloverReviewTests.swift */; };
+		A10000000000000000000125 /* GoalStatusCircle.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000124 /* GoalStatusCircle.swift */; };
+		A10000000000000000000127 /* GoalsTreeRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000126 /* GoalsTreeRow.swift */; };
+		A10000000000000000000129 /* GoalsTreePane.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000128 /* GoalsTreePane.swift */; };
+		A10000000000000000000131 /* GoalsSpreadView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000130 /* GoalsSpreadView.swift */; };
+		A10000000000000000000133 /* GoalsTreeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000132 /* GoalsTreeTests.swift */; };
+		A10000000000000000000135 /* GoalsTreeUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000134 /* GoalsTreeUITests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -157,6 +163,12 @@
 		A100000000000000000000F9 /* TodayInk.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayInk.swift; sourceTree = "<group>"; };
 		A100000000000000000000FB /* TodayRolloverReviewSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayRolloverReviewSheet.swift; sourceTree = "<group>"; };
 		A100000000000000000000FD /* TodayRolloverReviewTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayRolloverReviewTests.swift; sourceTree = "<group>"; };
+		A10000000000000000000124 /* GoalStatusCircle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoalStatusCircle.swift; sourceTree = "<group>"; };
+		A10000000000000000000126 /* GoalsTreeRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoalsTreeRow.swift; sourceTree = "<group>"; };
+		A10000000000000000000128 /* GoalsTreePane.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoalsTreePane.swift; sourceTree = "<group>"; };
+		A10000000000000000000130 /* GoalsSpreadView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoalsSpreadView.swift; sourceTree = "<group>"; };
+		A10000000000000000000132 /* GoalsTreeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoalsTreeTests.swift; sourceTree = "<group>"; };
+		A10000000000000000000134 /* GoalsTreeUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoalsTreeUITests.swift; sourceTree = "<group>"; };
 		A10000000000000000000070 /* DuoPlannerApp-InfoAdditions.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "DuoPlannerApp-InfoAdditions.plist"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -215,6 +227,10 @@
 				A100000000000000000000FB /* TodayRolloverReviewSheet.swift */,
 				A100000000000000000000F7 /* TodayRolloverCopy.swift */,
 				A100000000000000000000F9 /* TodayInk.swift */,
+				A10000000000000000000124 /* GoalStatusCircle.swift */,
+				A10000000000000000000130 /* GoalsSpreadView.swift */,
+				A10000000000000000000128 /* GoalsTreePane.swift */,
+				A10000000000000000000126 /* GoalsTreeRow.swift */,
 				A1000000000000000000002E /* EventKitCalendarProvider.swift */,
 				A10000000000000000000100 /* EventKitReminderProvider.swift */,
 				A10000000000000000000102 /* UserDefaultsReminderListSelectionStore.swift */,
@@ -260,6 +276,7 @@
 				A100000000000000000000E7 /* TodayOnePaneTests.swift */,
 				A100000000000000000000EF /* TodayRolloverTests.swift */,
 				A100000000000000000000FD /* TodayRolloverReviewTests.swift */,
+				A10000000000000000000132 /* GoalsTreeTests.swift */,
 			);
 			path = DuoPlannerAppTests;
 			sourceTree = "<group>";
@@ -270,6 +287,7 @@
 				A100000000000000000000B0 /* TabTapUITests.swift */,
 				A100000000000000000000F1 /* TodayRolloverUITests.swift */,
 				A10000000000000000000120 /* TodayTasksUITests.swift */,
+				A10000000000000000000134 /* GoalsTreeUITests.swift */,
 			);
 			path = DuoPlannerAppUITests;
 			sourceTree = "<group>";
@@ -453,6 +471,10 @@
 				A100000000000000000000FA /* TodayRolloverReviewSheet.swift in Sources */,
 				A100000000000000000000F6 /* TodayRolloverCopy.swift in Sources */,
 				A100000000000000000000F8 /* TodayInk.swift in Sources */,
+				A10000000000000000000125 /* GoalStatusCircle.swift in Sources */,
+				A10000000000000000000131 /* GoalsSpreadView.swift in Sources */,
+				A10000000000000000000129 /* GoalsTreePane.swift in Sources */,
+				A10000000000000000000127 /* GoalsTreeRow.swift in Sources */,
 				A1000000000000000000001E /* EventKitCalendarProvider.swift in Sources */,
 				A10000000000000000000101 /* EventKitReminderProvider.swift in Sources */,
 				A10000000000000000000103 /* UserDefaultsReminderListSelectionStore.swift in Sources */,
@@ -503,6 +525,7 @@
 				A100000000000000000000E6 /* TodayOnePaneTests.swift in Sources */,
 				A100000000000000000000EE /* TodayRolloverTests.swift in Sources */,
 				A100000000000000000000FC /* TodayRolloverReviewTests.swift in Sources */,
+				A10000000000000000000133 /* GoalsTreeTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -513,6 +536,7 @@
 				A100000000000000000000B2 /* TabTapUITests.swift in Sources */,
 				A100000000000000000000F0 /* TodayRolloverUITests.swift in Sources */,
 				A10000000000000000000121 /* TodayTasksUITests.swift in Sources */,
+				A10000000000000000000135 /* GoalsTreeUITests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -162,7 +162,11 @@ struct RootShellView: View {
                 }
             }
             Tab(PlannerTab.goals.title, systemImage: PlannerTab.goals.symbolName, value: PlannerTab.goals) {
-                postured(.goals) { TabPlaceholderView(tab: .goals) }
+                postured(.goals) {
+                    if let currentSession {
+                        GoalsSpreadView(router: router, session: currentSession, period: todayPeriod)
+                    }
+                }
             }
             Tab(PlannerTab.tasks.title, systemImage: PlannerTab.tasks.symbolName, value: PlannerTab.tasks) {
                 postured(.tasks) { TabPlaceholderView(tab: .tasks) }

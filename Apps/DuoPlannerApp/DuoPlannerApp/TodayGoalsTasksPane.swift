@@ -207,19 +207,13 @@ struct TodayGoalsTasksPane: View {
     }
 
     private func statusMenu(_ goal: Goal) -> some View {
-        Menu {
-            ForEach(GoalStatus.allCases, id: \.self) { status in
-                Button(TodayInk.statusName(status)) { Task { await apply(goal, status) } }
-            }
-        } label: {
-            Image(systemName: TodayInk.symbol(goal.status)).font(.system(size: 22))
-                .foregroundStyle(TodayInk.statusTint(goal.status))
-                .frame(width: 22, height: 22).frame(width: 44, height: 44).contentShape(Rectangle()) // Inner 44×44 is required for off-center taps.
-        } primaryAction: {
-            Task { await apply(goal, goal.status == .done || goal.status == .cancelled ? .toDo : .done) }
-        }
-        .frame(width: 44, height: 44).offset(y: narrowTwoPane ? 0 : -11)
-        .accessibilityIdentifier("today-goal-status-\(goal.id.uuidString)").todayMeasured("today-goal-status-\(goal.id.uuidString)")
+        GoalStatusCircle(
+            status: goal.status,
+            identifier: "today-goal-status-\(goal.id.uuidString)",
+            onPrimary: { Task { await apply(goal, goal.status == .done || goal.status == .cancelled ? .toDo : .done) } },
+            onSelect: { status in Task { await apply(goal, status) } }
+        )
+        .offset(y: narrowTwoPane ? 0 : -11)
     }
 
     @ViewBuilder private func domainPill(_ domain: LifeDomain?, goalID: UUID) -> some View {

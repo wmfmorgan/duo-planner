@@ -14,9 +14,25 @@ import Testing
     #expect(router.scrollAnchors.isEmpty)
     #expect(router.presentedSheet == nil)
     #expect(router.todaySegment == .goalsAndTasks)
+    #expect(router.goalsTimeframe == nil)
+    #expect(router.goalsTreeScrollAnchor == nil)
     for tab in PlannerTab.allCases {
         #expect(router.path(for: tab).isEmpty)
     }
+}
+
+@MainActor
+@Test func goalsTimeframeAndTreeScrollSurviveTabSwitches() {
+    let router = PlannerRouter()
+    let goalID = UUID()
+    router.goalsTimeframe = .quarter
+    router.goalsTreeScrollAnchor = goalID.uuidString
+    router.selectedGoalID = goalID
+    router.selectedTab = .today
+    router.selectedTab = .goals
+    #expect(router.goalsTimeframe == .quarter)
+    #expect(router.goalsTreeScrollAnchor == goalID.uuidString)
+    #expect(router.selectedGoalID == goalID)
 }
 
 @MainActor

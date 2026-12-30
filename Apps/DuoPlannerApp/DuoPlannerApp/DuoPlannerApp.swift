@@ -37,6 +37,9 @@ struct DuoPlannerApp: App {
                     trio: args.contains("-seedRolloverReviewTrio")
                 )
             }
+            if args.contains("-uiTesting") && args.contains("-seedGoalsTree") {
+                try Self.seedGoalsTree(in: container.mainContext)
+            }
             #else
             container = try ModelContainer(for: schema, migrationPlan: DuoPlannerMigrationPlan.self)
             #endif
@@ -103,6 +106,30 @@ struct DuoPlannerApp: App {
             if let parentID = goal.parentID {
                 stored.parent = records[parentID]
             }
+            records[goal.id] = stored
+        }
+        try context.save()
+    }
+
+    private static func seedGoalsTree(in context: ModelContext) throws {
+        let now = Date()
+        let day = PeriodKey.day(containing: now, timeZone: .current)
+        let ancestors = day.ancestorPeriodKeys()
+        let yearKey = ancestors.first { $0.level == .year } ?? PeriodKey(rawValue: String(day.rawValue.prefix(4)))!
+        let quarterKey = ancestors.first { $0.level == .quarter } ?? yearKey
+        let life = Goal(title: "Seed Life", periodKey: .life, status: .doing, sortOrder: 0)
+        let year = Goal(title: "Seed Year", periodKey: yearKey, parentID: life.id, status: .toDo, sortOrder: 0)
+        let quarter = Goal(title: "Seed Quarter", periodKey: quarterKey, parentID: year.id, status: .done, sortOrder: 0)
+        let skippedDay = Goal(title: "Seed Day", periodKey: day, parentID: quarter.id, status: .cancelled, sortOrder: 0)
+        let dayParent = Goal(title: "Seed Day Parent", periodKey: day, status: .toDo, sortOrder: 1)
+        let dayChild = Goal(title: "Seed Day Child", periodKey: day, parentID: dayParent.id, status: .doing, sortOrder: 0)
+        let goals = [life, year, quarter, skippedDay, dayParent, dayChild]
+        var records: [UUID: DuoPlannerSchemaV3.GoalRecord] = [:]
+        for goal in goals {
+            let stored = DuoPlannerSchemaV3.GoalRecord()
+            stored.apply(goal)
+            context.insert(stored)
+            if let parentID = goal.parentID { stored.parent = records[parentID] }
             records[goal.id] = stored
         }
         try context.save()

@@ -1,0 +1,23 @@
+import SwiftUI
+import DuoPlannerCore
+
+struct GoalStatusCircle: View {
+    var status: GoalStatus
+    var identifier: String
+    var onPrimary: () -> Void
+    var onSelect: (GoalStatus) -> Void
+
+    var body: some View {
+        Menu {
+            ForEach(GoalStatus.allCases, id: \.self) { value in
+                Button(TodayInk.statusName(value)) { onSelect(value) }
+            }
+        } label: {
+            Image(systemName: TodayInk.symbol(status)).font(.system(size: 22))
+                .foregroundStyle(TodayInk.statusTint(status))
+                .frame(width: 22, height: 22).frame(width: 44, height: 44).contentShape(Rectangle())
+        } primaryAction: { onPrimary() }
+        .frame(width: 44, height: 44)
+        .accessibilityIdentifier(identifier).todayMeasured(identifier)
+    }
+}

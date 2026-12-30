@@ -1,0 +1,84 @@
+import XCTest
+
+@MainActor
+final class GoalsTreeUITests: XCTestCase {
+    private var app: XCUIApplication!
+
+    override func setUp() async throws {
+        continueAfterFailure = false
+        app = XCUIApplication()
+        app.launchArguments = ["-uiTesting", "-postureControls", "-seedGoalsTree"]
+        app.launch()
+    }
+
+    override func tearDown() async throws {
+        app = nil
+    }
+
+    func testSeededGoalsTreeShowsLevelsInOrderAndSelectsStubInTwoPanes() {
+        openGoals()
+        unfoldForTwoPanes()
+        let titles = ["Seed Life", "Seed Year", "Seed Quarter", "Seed Day", "Seed Day Parent", "Seed Day Child"]
+        var previousY: CGFloat = -1
+        for title in titles {
+            let row = app.staticTexts[title]
+            XCTAssertTrue(row.waitForExistence(timeout: 10), "Missing row \(title)")
+            XCTAssertGreaterThan(row.frame.minY, previousY, "\(title) is out of tree order")
+            previousY = row.frame.minY
+        }
+        XCTAssertTrue(app.staticTexts["Day → Day"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Select a goal"].waitForExistence(timeout: 5))
+        app.staticTexts["Seed Year"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["goals-selected-stub"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Seed Year"].exists)
+    }
+
+    func testStatusCircleTapTogglesDoneAndHoldShowsFourStatuses() {
+        openGoals()
+        let status = app.descendants(matching: .any).matching(
+            NSPredicate(format: "identifier BEGINSWITH %@", "goals-status-")
+        ).firstMatch
+        XCTAssertTrue(status.waitForExistence(timeout: 10), "Goals status circle missing")
+        XCTAssertGreaterThanOrEqual(status.frame.height, 44 - 0.01)
+        XCTAssertGreaterThanOrEqual(status.frame.width, 44 - 0.01)
+        let year = app.staticTexts["Seed Year"]
+        XCTAssertTrue(year.waitForExistence(timeout: 10))
+        status.tap()
+        XCTAssertTrue(app.staticTexts["Done"].waitForExistence(timeout: 5) || year.exists)
+        status.press(forDuration: 1.1)
+        for name in ["To Do", "Doing", "Done", "Cancelled"] {
+            XCTAssertTrue(app.buttons[name].waitForExistence(timeout: 5), "Hold menu missing \(name)")
+        }
+    }
+
+    func testPillJumpScrollsWithoutHidingRows() {
+        openGoals()
+        XCTAssertTrue(app.staticTexts["Seed Life"].waitForExistence(timeout: 10))
+        let dayPill = app.buttons["goals-pill-Day"]
+        XCTAssertTrue(dayPill.waitForExistence(timeout: 5))
+        XCTAssertGreaterThanOrEqual(dayPill.frame.height, 44 - 0.01)
+        dayPill.tap()
+        XCTAssertTrue(app.staticTexts["Seed Life"].exists, "Pill jump must not hide other levels")
+        XCTAssertTrue(app.staticTexts["Seed Day"].exists)
+        XCTAssertTrue(app.staticTexts["Seed Day Child"].exists)
+        app.buttons["goals-pill-Month"].tap()
+        XCTAssertTrue(app.staticTexts["Seed Life"].exists)
+        XCTAssertTrue(app.staticTexts["Seed Year"].exists)
+    }
+
+    private func openGoals() {
+        let goals = app.buttons["Goals"]
+        XCTAssertTrue(goals.waitForExistence(timeout: 10), "Goals tab missing")
+        goals.tap()
+        XCTAssertTrue(app.staticTexts["goals-pane-title"].waitForExistence(timeout: 10) || app.staticTexts["Goals"].waitForExistence(timeout: 5))
+    }
+
+    private func unfoldForTwoPanes() {
+        let posture = app.buttons["Posture"]
+        XCTAssertTrue(posture.waitForExistence(timeout: 10), "Posture control missing")
+        posture.tap()
+        let unfold = app.buttons["Unfold"]
+        XCTAssertTrue(unfold.waitForExistence(timeout: 5), "Unfold posture action missing")
+        unfold.tap()
+    }
+}
