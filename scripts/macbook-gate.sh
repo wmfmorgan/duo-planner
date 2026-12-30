@@ -355,7 +355,7 @@ main_gate() {
 
   echo "Running make ci"
   MAKE_CI_RC=0
-  (cd "$SRC_ROOT" && run_watched "${OUT}/make-ci.log" make ci) || MAKE_CI_RC=$?
+  run_watched "${OUT}/make-ci.log" make -C "$SRC_ROOT" ci || MAKE_CI_RC=$?
 
   if [[ "$WATCHDOG" -eq 0 ]]; then
     echo "Running xcodebuild test run1"

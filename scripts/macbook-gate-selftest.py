@@ -30,6 +30,7 @@ def _write_finalize_out(
     churn_adds: int | None = None,
     agents_text: str | None = None,
     make_ci_failed: bool = False,
+    watchdog: bool = False,
 ) -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / "commit.txt").write_text(
@@ -111,7 +112,7 @@ def _write_finalize_out(
         "make_ci_rc": 1 if make_ci_failed else 0,
         "run1_rc": run_rc,
         "run2_rc": run_rc,
-        "watchdog": False,
+        "watchdog": watchdog,
         "sim_deleted": True,
         "bill_untouched": True,
         "wall_seconds": 1,
@@ -160,10 +161,10 @@ def self_test(fixtures: Path) -> int:
         "Apps/DuoPlannerApp/DuoPlannerApp.xcodeproj/project.pbxproj",
         ".github/workflows/ci.yml",
     ):
-        _assert(lib.excluded_from_churn(path, rules), f"excluded path counted: {path}")
+        _assert(lib.excluded_from_churn(path), f"excluded path counted: {path}")
     _assert(
         not lib.excluded_from_churn(
-            "Apps/DuoPlannerApp/DuoPlannerApp/RootShellView.swift", rules
+            "Apps/DuoPlannerApp/DuoPlannerApp/RootShellView.swift"
         ),
         "production file excluded",
     )
@@ -317,6 +318,7 @@ def self_test(fixtures: Path) -> int:
         zero_out = Path(tmp) / "zero-out"
         parse_out = Path(tmp) / "parse-out"
         make_ci_out = Path(tmp) / "make-ci-out"
+        watchdog_out = Path(tmp) / "watchdog-out"
         _write_finalize_out(pass_out, fixtures, failed=False)
         _write_finalize_out(fail_out, fixtures, failed=True)
         _write_finalize_out(cap_out, fixtures, failed=False, churn_adds=381)
@@ -325,6 +327,29 @@ def self_test(fixtures: Path) -> int:
             parse_out, fixtures, failed=False, agents_text="no cap in this file\n"
         )
         _write_finalize_out(make_ci_out, fixtures, failed=False, make_ci_failed=True)
+        _write_finalize_out(
+            watchdog_out,
+            fixtures,
+            failed=False,
+            make_ci_failed=True,
+            watchdog=True,
+        )
+        for name in (
+            "run1-summary.json",
+            "run1-tests.json",
+            "run2-summary.json",
+            "run2-tests.json",
+        ):
+            path = watchdog_out / name
+            if path.exists():
+                path.unlink()
+        watchdog_meta = json.loads((watchdog_out / "gate-meta.json").read_text(encoding="utf-8"))
+        watchdog_meta["run1_rc"] = 1
+        watchdog_meta["run2_rc"] = 1
+        watchdog_meta["reason"] = "WATCHDOG"
+        (watchdog_out / "gate-meta.json").write_text(
+            json.dumps(watchdog_meta, indent=2) + "\n", encoding="utf-8"
+        )
         with redirect_stdout(io.StringIO()):
             pass_rc = lib.finalize(pass_out)
             fail_rc = lib.finalize(fail_out)
@@ -332,6 +357,7 @@ def self_test(fixtures: Path) -> int:
             zero_rc = lib.finalize(zero_out)
             parse_rc = lib.finalize(parse_out)
             make_ci_rc = lib.finalize(make_ci_out)
+            watchdog_rc = lib.finalize(watchdog_out)
         _assert(pass_rc == 0, "finalize PASS must exit 0")
         _assert(fail_rc != 0, "finalize FAIL must exit non-zero")
         _assert(cap_rc != 0, "381 churn must FAIL")
@@ -343,6 +369,22 @@ def self_test(fixtures: Path) -> int:
         _assert("reason: run1 failed" in fail_summary_text, "run1 fail reason")
         make_ci_summary = (make_ci_out / "summary.md").read_text(encoding="utf-8")
         _assert("reason: make ci failed" in make_ci_summary, "make ci fail reason")
+        _assert(watchdog_rc != 0, "make ci watchdog must FAIL")
+        watchdog_summary = (watchdog_out / "summary.md").read_text(encoding="utf-8")
+        _assert("reason: WATCHDOG" in watchdog_summary, "watchdog reason")
+        _assert("run1: executed 0" in watchdog_summary, "watchdog skips run1")
+        _assert("run2: executed 0" in watchdog_summary, "watchdog skips run2")
+        gate_sh = Path(__file__).with_name("macbook-gate.sh").read_text(encoding="utf-8")
+        _assert(
+            'run_watched "${OUT}/make-ci.log" make -C "$SRC_ROOT" ci' in gate_sh,
+            "make ci uses make -C in the parent shell",
+        )
+        _assert('(cd "$SRC_ROOT"' not in gate_sh, "run_watched must not run in a subshell")
+        for line in gate_sh.splitlines():
+            stripped = line.strip()
+            if "run_watched" in stripped and not stripped.startswith("run_watched()"):
+                _assert(" | " not in stripped, f"run_watched in pipeline: {stripped}")
+                _assert(not stripped.startswith("("), f"run_watched in subshell: {stripped}")
         cap_summary = (cap_out / "summary.md").read_text(encoding="utf-8")
         _assert("over cap by 1" in cap_summary, "381 summary names over cap")
         zero_summary = (zero_out / "summary.md").read_text(encoding="utf-8")

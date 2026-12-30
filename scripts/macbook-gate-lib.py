@@ -55,8 +55,7 @@ def parse_agents_rules(text: str) -> dict[str, Any]:
     return {"cap": cap}
 
 
-def excluded_from_churn(path: str, rules: dict[str, Any] | None = None) -> bool:
-    del rules
+def excluded_from_churn(path: str) -> bool:
     name = path.replace("\\", "/")
     if "Tests/" in name:
         return True
@@ -86,7 +85,7 @@ def churn_from_compare(
     deletions = 0
     for entry in compare.get("files") or []:
         filename = str(entry.get("filename") or "")
-        if not filename or excluded_from_churn(filename, rules):
+        if not filename or excluded_from_churn(filename):
             continue
         adds = int(entry.get("additions") or 0)
         dels = int(entry.get("deletions") or 0)
