@@ -115,7 +115,7 @@ struct ReminderListPickerView: View {
         case .failed:
             TodayCalendarTimelinePane.card(
                 "Couldn't load your lists",
-                "Check your connection to Reminders and try again.",
+                "Reminders didn't respond. Try again in a moment.",
                 "Try Again",
                 "reminder-lists-try-again",
                 cardID: "reminder-lists-card",
