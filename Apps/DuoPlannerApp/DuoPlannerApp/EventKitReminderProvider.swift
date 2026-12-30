@@ -49,15 +49,11 @@ final class EventKitReminderProvider: ReminderProvider {
             ending: endOfDay,
             calendars: calendars
         )
-        async let incompleteItems = fetch(incomplete)
-        async let completedItems = fetch(completed)
-        let fetched = await incompleteItems + completedItems
+        let incompleteItems = await fetch(incomplete, calendar: calendar)
+        let completedItems = await fetch(completed, calendar: calendar)
+        let fetched = incompleteItems + completedItems
         var seen: Set<String> = []
-        return fetched.compactMap { reminder in
-            guard let item = Self.item(from: reminder, calendar: calendar) else { return nil }
-            guard seen.insert(item.id).inserted else { return nil }
-            return item
-        }
+        return fetched.filter { seen.insert($0.id).inserted }
     }
 
     func setCompleted(id: String, _ completed: Bool) async throws {
@@ -120,23 +116,25 @@ final class EventKitReminderProvider: ReminderProvider {
         return store.calendars(for: .reminder).filter { allowed.contains($0.calendarIdentifier) }
     }
 
-    private func fetch(_ predicate: NSPredicate) async -> [EKReminder] {
+    private func fetch(_ predicate: NSPredicate, calendar: Calendar) async -> [ReminderItem] {
         await withCheckedContinuation { continuation in
             store.fetchReminders(matching: predicate) { reminders in
-                continuation.resume(returning: reminders ?? [])
+                continuation.resume(returning: Self.items(from: reminders ?? [], calendar: calendar))
             }
         }
     }
 
-    private static func item(from reminder: EKReminder, calendar: Calendar) -> ReminderItem? {
-        item(
-            id: reminder.calendarItemIdentifier,
-            title: reminder.title ?? "",
-            listID: reminder.calendar?.calendarIdentifier ?? "",
-            dueComponents: reminder.dueDateComponents,
-            isCompleted: reminder.isCompleted,
-            completionDate: reminder.completionDate,
-            calendar: calendar
-        )
+    nonisolated private static func items(from reminders: [EKReminder], calendar: Calendar) -> [ReminderItem] {
+        reminders.compactMap { reminder in
+            item(
+                id: reminder.calendarItemIdentifier,
+                title: reminder.title ?? "",
+                listID: reminder.calendar?.calendarIdentifier ?? "",
+                dueComponents: reminder.dueDateComponents,
+                isCompleted: reminder.isCompleted,
+                completionDate: reminder.completionDate,
+                calendar: calendar
+            )
+        }
     }
 }

@@ -7,6 +7,7 @@ struct PlannerProviders {
     var calendar: any CalendarEventProvider
     var reminders: ReminderSource?
 
+    @MainActor
     static func eventKit() -> PlannerProviders {
         let store = EKEventStore()
         return PlannerProviders(
@@ -54,7 +55,7 @@ struct RootShellView: View {
         now: Date? = nil,
         clock: (() -> Date)? = nil,
         timeZone: TimeZone = .current,
-        providers: PlannerProviders = .eventKit()
+        providers: PlannerProviders
     ) {
         self.router = router
         self.clock = clock ?? { now ?? Date() }
@@ -72,7 +73,7 @@ struct RootShellView: View {
         now: Date? = nil,
         clock: (() -> Date)? = nil,
         timeZone: TimeZone = .current,
-        providers: PlannerProviders = .eventKit()
+        providers: PlannerProviders
     ) {
         self.router = router
         self.clock = clock ?? { now ?? Date() }

@@ -5,8 +5,8 @@ import DuoPlannerCore
 @main
 struct DuoPlannerApp: App {
     @State private var router = DuoPlannerApp.makeRouter()
+    @State private var providers = PlannerProviders.eventKit()
     private let container: ModelContainer
-    private let providers = PlannerProviders.eventKit()
 
     static func makeRouter(now: Date = Date(), timeZone: TimeZone = .current) -> PlannerRouter {
         PlannerRouter(activeSpread: PeriodKey.day(containing: now, timeZone: timeZone))
