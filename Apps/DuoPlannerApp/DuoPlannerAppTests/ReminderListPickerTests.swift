@@ -77,7 +77,7 @@ struct ReminderListPickerTests {
                 ReminderItem(id: "milk", title: "Milk", listID: "list-a", due: .timed(due))
             ]
         )
-        let fixture = try await makePickerFixture(provider: provider, selectedIDs: [])
+        let fixture = try await makePickerFixture(selectedIDs: [], provider: provider)
         defer { fixture.host.close() }
         #expect(fixture.session.reminderConnection == .needsListChoice)
         #expect(await fixture.waitUntilIdentifier("reminder-list-row-list-a"))
