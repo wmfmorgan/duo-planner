@@ -45,8 +45,7 @@ public final class SpreadSession {
     private let calendar: any CalendarEventProvider
     private let rollover: (any RolloverService)?
     private let now: @Sendable () -> Date
-    private let reminders: (any ReminderProvider)?
-    private let reminderLists: (any ReminderListSelectionStore)?
+    private let reminders: ReminderSource?
     private let dayCalendar: Calendar
     private var loadGeneration = 0
     private var reminderItems: [ReminderItem] = []
@@ -57,8 +56,7 @@ public final class SpreadSession {
         calendar: any CalendarEventProvider,
         rollover: (any RolloverService)? = nil,
         now: @escaping @Sendable () -> Date = Date.init,
-        reminders: (any ReminderProvider)? = nil,
-        reminderLists: (any ReminderListSelectionStore)? = nil,
+        reminders: ReminderSource? = nil,
         dayCalendar: Calendar = .gregorianLocal
     ) {
         self.repository = repository
@@ -66,7 +64,6 @@ public final class SpreadSession {
         self.rollover = rollover
         self.now = now
         self.reminders = reminders
-        self.reminderLists = reminderLists
         self.dayCalendar = dayCalendar
     }
 
@@ -124,31 +121,32 @@ public final class SpreadSession {
 
     public func connectReminders(period: PeriodKey) async {
         if let reminders {
-            _ = await reminders.requestAccess()
+            _ = await reminders.provider.requestAccess()
         }
         await load(period: period)
     }
 
-    public func toggle(id: String) async {
+    public func toggleReminder(id: String) async {
         guard let reminders, reminderConnection == .ready,
               let index = reminderItems.firstIndex(where: { $0.id == id })
         else { return }
-        let previous = reminderItems
-        var item = reminderItems[index]
+        let original = reminderItems[index]
+        var item = original
         item.isCompleted.toggle()
         item.completionDate = item.isCompleted ? now() : nil
         reminderItems[index] = item
-        if let reminderPeriod {
-            reminderGroups = reminderDayGroups(reminderItems, day: reminderPeriod, calendar: dayCalendar)
-        }
+        regroupReminders()
+        let gen = loadGeneration
         do {
-            try await reminders.setCompleted(id: id, item.isCompleted)
+            try await reminders.provider.setCompleted(id: id, item.isCompleted)
             lastErrorMessage = nil
         } catch {
-            reminderItems = previous
-            if let reminderPeriod {
-                reminderGroups = reminderDayGroups(previous, day: reminderPeriod, calendar: dayCalendar)
+            guard loadGeneration == gen, let i = reminderItems.firstIndex(where: { $0.id == id }) else {
+                lastErrorMessage = Self.updateReminderErrorMessage
+                return
             }
+            reminderItems[i] = original
+            regroupReminders()
             lastErrorMessage = Self.updateReminderErrorMessage
         }
     }
@@ -156,50 +154,55 @@ public final class SpreadSession {
     private func loadReminders(period: PeriodKey, generation: Int) async {
         guard loadGeneration == generation, !Task.isCancelled else { return }
         guard period.level == .day else {
-            reminderItems = []
-            reminderGroups = ReminderDayGroups()
             reminderPeriod = nil
+            clearReminders(reminderConnection)
             return
         }
         reminderPeriod = period
-        guard let reminders, let reminderLists else {
-            reminderConnection = .notConnected
-            reminderItems = []
-            reminderGroups = ReminderDayGroups()
+        guard let reminders else {
+            clearReminders(.notConnected)
             return
         }
-        let status = await reminders.authStatus
+        let status = await reminders.provider.authStatus
         guard loadGeneration == generation, !Task.isCancelled else { return }
         switch status {
         case .notDetermined:
-            reminderConnection = .notConnected
-            reminderItems = []
-            reminderGroups = ReminderDayGroups()
+            clearReminders(.notConnected)
         case .denied:
-            reminderConnection = .denied
-            reminderItems = []
-            reminderGroups = ReminderDayGroups()
+            clearReminders(.denied)
         case .fullAccess:
             do {
-                let available = try await reminders.lists()
+                let available = try await reminders.provider.lists()
                 guard loadGeneration == generation, !Task.isCancelled else { return }
-                let selection = reconcileReminderListSelection(store: reminderLists, available: available)
+                let selection = reconcileReminderListSelection(store: reminders.lists, available: available)
                 if selection.needsListChoice {
-                    reminderConnection = .needsListChoice
-                    reminderItems = []
-                    reminderGroups = ReminderDayGroups()
+                    clearReminders(.needsListChoice)
                     return
                 }
-                let loaded = try await reminders.reminders(listIDs: selection.selectedIDs, on: period)
+                let loaded = try await reminders.provider.reminders(listIDs: selection.selectedIDs, on: period)
                 guard loadGeneration == generation, !Task.isCancelled else { return }
                 reminderConnection = .ready
                 reminderItems = loaded
-                reminderGroups = reminderDayGroups(loaded, day: period, calendar: dayCalendar)
+                regroupReminders()
             } catch {
                 guard loadGeneration == generation, !Task.isCancelled else { return }
-                lastErrorMessage = Self.loadErrorMessage
+                clearReminders(reminderConnection)
+                if lastErrorMessage == nil {
+                    lastErrorMessage = Self.loadErrorMessage
+                }
             }
         }
+    }
+
+    private func clearReminders(_ state: ReminderConnectionState) {
+        reminderConnection = state
+        reminderItems = []
+        reminderGroups = ReminderDayGroups()
+    }
+
+    private func regroupReminders() {
+        guard let reminderPeriod else { return }
+        reminderGroups = reminderDayGroups(reminderItems, day: reminderPeriod, calendar: dayCalendar)
     }
 
     public func addGoal(period: PeriodKey) async {

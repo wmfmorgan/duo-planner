@@ -12,20 +12,12 @@ public struct ReminderDay: Hashable, Sendable, Comparable {
     }
 
     public init?(period: PeriodKey) {
-        guard period.level == .day else { return nil }
-        let parts = period.rawValue.split(separator: "-")
-        guard parts.count == 3,
-              let year = Int(parts[0]),
-              let month = Int(parts[1]),
-              let day = Int(parts[2])
-        else { return nil }
-        self.init(year: year, month: month, day: day)
+        guard let parts = period.dayComponents else { return nil }
+        self.init(year: parts.year, month: parts.month, day: parts.day)
     }
 
     public static func < (lhs: ReminderDay, rhs: ReminderDay) -> Bool {
-        if lhs.year != rhs.year { return lhs.year < rhs.year }
-        if lhs.month != rhs.month { return lhs.month < rhs.month }
-        return lhs.day < rhs.day
+        (lhs.year, lhs.month, lhs.day) < (rhs.year, rhs.month, rhs.day)
     }
 }
 

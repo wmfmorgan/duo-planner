@@ -113,6 +113,28 @@ private func item(
     #expect(groups.dueToday.map(\.id) == ["dst-midnight"])
 }
 
+@Test func groupingUsesLocalDayBoundsOnDSTFallBack() {
+    let calendar = nyCalendar()
+    let today = day("2026-11-01")
+    let range = today.dateInterval(calendar: calendar)!
+    #expect(range.duration == 25 * 3_600)
+    let midnightToday = date(2026, 11, 1, 0, 0, calendar: calendar)
+    let lateYesterday = date(2026, 10, 31, 23, 59, calendar: calendar)
+    let repeatedHour = date(2026, 11, 1, 1, 30, calendar: calendar)
+    let groups = reminderDayGroups(
+        [
+            item("fallback-midnight", due: .timed(midnightToday)),
+            item("fallback-late-yday", due: .timed(lateYesterday)),
+            item("fallback-all-day-yday", due: .allDay(ymd(2026, 10, 31))),
+            item("fallback-repeated-hour", due: .timed(repeatedHour)),
+        ],
+        day: today,
+        calendar: calendar
+    )
+    #expect(groups.overdue.map(\.id) == ["fallback-all-day-yday", "fallback-late-yday"])
+    #expect(groups.dueToday.map(\.id) == ["fallback-midnight", "fallback-repeated-hour"])
+}
+
 @Test func groupingKeepsItemsCompletedTodayInTheirGroup() {
     let calendar = utcCalendar()
     let completed = date(2026, 4, 15, 9, 0, calendar: calendar)
@@ -128,6 +150,19 @@ private func item(
     #expect(groups.overdue.first?.isCompleted == true)
     #expect(groups.dueToday.map(\.id) == ["done-today"])
     #expect(groups.dueToday.first?.isCompleted == true)
+}
+
+@Test func overdueReminderCheckedOffTodayStaysTickedInOverdue() {
+    let calendar = utcCalendar()
+    let completed = date(2026, 4, 15, 11, 0, calendar: calendar)
+    let groups = reminderDayGroups(
+        [item("checked-overdue", due: .allDay(ymd(2026, 4, 13)), completed: true, completion: completed)],
+        day: day("2026-04-15"),
+        calendar: calendar
+    )
+    #expect(groups.overdue.map(\.id) == ["checked-overdue"])
+    #expect(groups.overdue.first?.isCompleted == true)
+    #expect(groups.dueToday.isEmpty)
 }
 
 @Test func groupingKeepsOnlyDatedDueCases() {
@@ -209,8 +244,10 @@ private func item(
     let session = SpreadSession(
         repository: EmptyReminderGoalRepository(),
         calendar: StubCalendarEventProvider(status: .denied),
-        reminders: provider,
-        reminderLists: InMemoryReminderListSelectionStore(selectedIDs: ["list-a"])
+        reminders: ReminderSource(
+            provider: provider,
+            lists: InMemoryReminderListSelectionStore(selectedIDs: ["list-a"])
+        )
     )
     await session.load(period: period)
     #expect(session.reminderConnection == .notConnected)
@@ -235,14 +272,16 @@ private func item(
         repository: EmptyReminderGoalRepository(),
         calendar: StubCalendarEventProvider(status: .denied),
         now: { date(2026, 4, 15, 12, 0, calendar: calendar) },
-        reminders: provider,
-        reminderLists: InMemoryReminderListSelectionStore(selectedIDs: ["list-a"]),
+        reminders: ReminderSource(
+            provider: provider,
+            lists: InMemoryReminderListSelectionStore(selectedIDs: ["list-a"])
+        ),
         dayCalendar: calendar
     )
     await session.load(period: period)
     #expect(session.reminderConnection == .ready)
     #expect(session.reminderGroups.dueToday.map(\.isCompleted) == [false])
-    await session.toggle(id: "milk")
+    await session.toggleReminder(id: "milk")
     #expect(session.reminderGroups.dueToday.map(\.isCompleted) == [false])
     #expect(session.lastErrorMessage == "Couldn't update your reminder.")
 }
@@ -262,14 +301,16 @@ private func item(
         repository: EmptyReminderGoalRepository(),
         calendar: StubCalendarEventProvider(status: .denied),
         now: { date(2026, 4, 15, 12, 0, calendar: calendar) },
-        reminders: provider,
-        reminderLists: InMemoryReminderListSelectionStore(selectedIDs: ["list-a"]),
+        reminders: ReminderSource(
+            provider: provider,
+            lists: InMemoryReminderListSelectionStore(selectedIDs: ["list-a"])
+        ),
         dayCalendar: calendar
     )
     await session.load(period: period)
-    await session.toggle(id: "milk")
+    await session.toggleReminder(id: "milk")
     #expect(session.reminderGroups.dueToday.map(\.isCompleted) == [true])
-    await session.toggle(id: "milk")
+    await session.toggleReminder(id: "milk")
     #expect(session.reminderGroups.dueToday.map(\.isCompleted) == [false])
     #expect(session.lastErrorMessage == nil)
 }
@@ -291,8 +332,10 @@ private func item(
     let session = SpreadSession(
         repository: EmptyReminderGoalRepository(),
         calendar: StubCalendarEventProvider(status: .denied),
-        reminders: provider,
-        reminderLists: InMemoryReminderListSelectionStore(selectedIDs: ["list-a"]),
+        reminders: ReminderSource(
+            provider: provider,
+            lists: InMemoryReminderListSelectionStore(selectedIDs: ["list-a"])
+        ),
         dayCalendar: calendar
     )
     async let slow: Void = session.load(period: dayA)
@@ -313,13 +356,115 @@ private func item(
     let session = SpreadSession(
         repository: EmptyReminderGoalRepository(),
         calendar: StubCalendarEventProvider(status: .denied),
-        reminders: provider,
-        reminderLists: InMemoryReminderListSelectionStore(selectedIDs: ["list-a"])
+        reminders: ReminderSource(
+            provider: provider,
+            lists: InMemoryReminderListSelectionStore(selectedIDs: ["list-a"])
+        )
     )
     await session.load(period: week)
     #expect(session.reminderGroups.overdue.isEmpty)
     #expect(session.reminderGroups.dueToday.isEmpty)
     #expect(await provider.reminderFetchCount == 0)
+}
+
+@MainActor
+@Test func failedToggleDoesNotClobberALaterSuccessfulToggle() async throws {
+    let period = day("2026-04-15")
+    let calendar = utcCalendar()
+    let due = date(2026, 4, 15, 9, 0, calendar: calendar)
+    let provider = FakeReminderProvider(
+        status: .fullAccess,
+        lists: [ReminderList(id: "list-a", title: "Personal")],
+        reminders: [
+            item("a", due: .timed(due)),
+            item("b", due: .timed(due.addingTimeInterval(60))),
+        ]
+    )
+    await provider.setSaveDelay(id: "a", nanoseconds: 80_000_000)
+    await provider.setFailIDs(["a"])
+    let session = SpreadSession(
+        repository: EmptyReminderGoalRepository(),
+        calendar: StubCalendarEventProvider(status: .denied),
+        now: { date(2026, 4, 15, 12, 0, calendar: calendar) },
+        reminders: ReminderSource(
+            provider: provider,
+            lists: InMemoryReminderListSelectionStore(selectedIDs: ["list-a"])
+        ),
+        dayCalendar: calendar
+    )
+    await session.load(period: period)
+    async let failed: Void = session.toggleReminder(id: "a")
+    try await Task.sleep(nanoseconds: 10_000_000)
+    await session.toggleReminder(id: "b")
+    await failed
+    let byID = Dictionary(uniqueKeysWithValues: session.reminderGroups.dueToday.map { ($0.id, $0.isCompleted) })
+    #expect(byID["a"] == false)
+    #expect(byID["b"] == true)
+    #expect(session.lastErrorMessage == "Couldn't update your reminder.")
+}
+
+@MainActor
+@Test func failedToggleLeavesReloadedItemsInPlace() async throws {
+    let period = day("2026-04-15")
+    let calendar = utcCalendar()
+    let due = date(2026, 4, 15, 9, 0, calendar: calendar)
+    let provider = FakeReminderProvider(
+        status: .fullAccess,
+        lists: [ReminderList(id: "list-a", title: "Personal")],
+        reminders: [item("milk", due: .timed(due))]
+    )
+    await provider.setSaveDelay(id: "milk", nanoseconds: 80_000_000)
+    await provider.setFailIDs(["milk"])
+    let session = SpreadSession(
+        repository: EmptyReminderGoalRepository(),
+        calendar: StubCalendarEventProvider(status: .denied),
+        now: { date(2026, 4, 15, 12, 0, calendar: calendar) },
+        reminders: ReminderSource(
+            provider: provider,
+            lists: InMemoryReminderListSelectionStore(selectedIDs: ["list-a"])
+        ),
+        dayCalendar: calendar
+    )
+    await session.load(period: period)
+    async let failed: Void = session.toggleReminder(id: "milk")
+    try await Task.sleep(nanoseconds: 10_000_000)
+    await provider.replaceReminders([item("bread", due: .timed(due))])
+    await session.load(period: period)
+    await failed
+    #expect(session.reminderGroups.dueToday.map(\.id) == ["bread"])
+    #expect(session.reminderGroups.dueToday.map(\.isCompleted) == [false])
+    #expect(session.lastErrorMessage == "Couldn't update your reminder.")
+}
+
+@MainActor
+@Test func reminderLoadFailureClearsItemsAndKeepsExistingError() async throws {
+    let dayA = day("2026-04-15")
+    let dayB = day("2026-04-16")
+    let calendar = utcCalendar()
+    let provider = FakeReminderProvider(
+        status: .fullAccess,
+        lists: [ReminderList(id: "list-a", title: "Personal")],
+        reminders: [item("milk", due: .timed(date(2026, 4, 15, 9, 0, calendar: calendar)))]
+    )
+    let session = SpreadSession(
+        repository: EmptyReminderGoalRepository(),
+        calendar: StubCalendarEventProvider(status: .denied),
+        rollover: FailingRolloverService(),
+        reminders: ReminderSource(
+            provider: provider,
+            lists: InMemoryReminderListSelectionStore(selectedIDs: ["list-a"])
+        ),
+        dayCalendar: calendar
+    )
+    await session.load(period: dayA)
+    #expect(session.reminderGroups.dueToday.map(\.id) == ["milk"])
+    #expect(session.lastErrorMessage == SpreadSession.rolloverErrorMessage)
+    await provider.setFailFetch(true)
+    await session.load(period: dayB)
+    #expect(session.reminderGroups.dueToday.isEmpty)
+    #expect(session.reminderGroups.overdue.isEmpty)
+    #expect(session.reminderConnection == .ready)
+    #expect(session.lastErrorMessage == SpreadSession.rolloverErrorMessage)
 }
 
 final class InMemoryReminderListSelectionStore: ReminderListSelectionStore {
@@ -343,6 +488,9 @@ actor FakeReminderProvider: ReminderProvider {
     private(set) var reminderFetchCount = 0
     private var delayedDay: PeriodKey?
     private var delayNanoseconds: UInt64 = 0
+    private var failIDs: Set<String> = []
+    private var saveDelays: [String: UInt64] = [:]
+    private var failFetch = false
 
     init(
         status: ReminderAuthStatus = .fullAccess,
@@ -361,6 +509,14 @@ actor FakeReminderProvider: ReminderProvider {
         delayNanoseconds = nanoseconds
     }
 
+    func setFailIDs(_ ids: Set<String>) { failIDs = ids }
+
+    func setSaveDelay(id: String, nanoseconds: UInt64) { saveDelays[id] = nanoseconds }
+
+    func setFailFetch(_ fail: Bool) { failFetch = fail }
+
+    func replaceReminders(_ reminders: [ReminderItem]) { storedReminders = reminders }
+
     var authStatus: ReminderAuthStatus { get async { status } }
 
     func requestAccess() async -> ReminderAuthStatus {
@@ -371,6 +527,7 @@ actor FakeReminderProvider: ReminderProvider {
 
     func reminders(listIDs: [String], on day: PeriodKey) async throws -> [ReminderItem] {
         reminderFetchCount += 1
+        if failFetch { throw FakeReminderError.failed }
         if day == delayedDay {
             try await Task.sleep(nanoseconds: delayNanoseconds)
         }
@@ -379,7 +536,10 @@ actor FakeReminderProvider: ReminderProvider {
     }
 
     func setCompleted(id: String, _ completed: Bool) async throws {
-        if failSetCompleted { throw FakeReminderError.failed }
+        if let delay = saveDelays[id] {
+            try await Task.sleep(nanoseconds: delay)
+        }
+        if failSetCompleted || failIDs.contains(id) { throw FakeReminderError.failed }
         guard let index = storedReminders.firstIndex(where: { $0.id == id }) else { return }
         storedReminders[index].isCompleted = completed
         storedReminders[index].completionDate = completed ? Date() : nil
@@ -388,6 +548,14 @@ actor FakeReminderProvider: ReminderProvider {
     func lists() async throws -> [ReminderList] { storedLists }
 
     private enum FakeReminderError: Error { case failed }
+}
+
+private struct FailingRolloverService: RolloverService {
+    func runRollover(today: PeriodKey) async throws -> [Goal] { throw FakeRolloverError.failed }
+    func apply(_ choice: RolloverChoice, to goalID: UUID, today: PeriodKey) async throws {}
+    func applyReview(_ choices: [UUID: RolloverChoice], today: PeriodKey) async throws {}
+
+    private enum FakeRolloverError: Error { case failed }
 }
 
 private actor EmptyReminderGoalRepository: GoalRepository {

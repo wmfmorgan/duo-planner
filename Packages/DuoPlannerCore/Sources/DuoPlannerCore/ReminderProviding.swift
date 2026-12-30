@@ -13,6 +13,16 @@ public protocol ReminderListSelectionStore: AnyObject {
     func setSelectedIDs(_ selectedIDs: [String])
 }
 
+public struct ReminderSource {
+    public var provider: any ReminderProvider
+    public var lists: any ReminderListSelectionStore
+
+    public init(provider: any ReminderProvider, lists: any ReminderListSelectionStore) {
+        self.provider = provider
+        self.lists = lists
+    }
+}
+
 public struct ReminderListSelection: Equatable, Sendable {
     public var selectedIDs: [String]
     public var needsListChoice: Bool
