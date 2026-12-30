@@ -18,6 +18,13 @@ struct PlannerProviders {
             )
         )
     }
+
+    static func stub() -> PlannerProviders {
+        PlannerProviders(
+            calendar: StubCalendarEventProvider(status: .denied),
+            reminders: nil
+        )
+    }
 }
 
 enum TodayDayRefresh {
@@ -106,7 +113,11 @@ struct RootShellView: View {
                 postured(.tasks) { TabPlaceholderView(tab: .tasks) }
             }
             Tab(PlannerTab.vision.title, systemImage: PlannerTab.vision.symbolName, value: PlannerTab.vision) {
-                postured(.vision) { TabPlaceholderView(tab: .vision) }
+                postured(.vision) {
+                    NavigationStack {
+                        PlannerSettingsView(session: currentSession, period: todayPeriod)
+                    }
+                }
             }
         }
         .environment(router)
@@ -153,6 +164,20 @@ struct RootShellView: View {
             if let session {
                 TodayRolloverReviewSheet(period: todayPeriod, session: session, router: router)
                     .presentationDetents([.large])
+            }
+        }
+        .sheet(isPresented: Binding(
+            get: { router.presentedSheet == .reminderLists },
+            set: { if !$0 { router.dismissSheet() } }
+        )) {
+            if let session {
+                ReminderListPickerView(
+                    session: session,
+                    period: todayPeriod,
+                    presentation: .sheet,
+                    router: router
+                )
+                .presentationDetents([.large])
             }
         }
     }

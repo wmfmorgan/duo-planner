@@ -99,8 +99,10 @@ public final class SpreadSession {
             progressByGoal = progress
             childSummaries = summaries
             cascadeGoals = pinned
-            authStatus = status
-            events = loadedEvents
+            if externalGeneration == external {
+                authStatus = status
+                events = loadedEvents
+            }
             pendingReviewCount = period.level == .day
                 ? RolloverPlanner.pendingReview(in: loadedCatalog, today: period).count : 0
             lastErrorMessage = rolloverError
@@ -148,6 +150,39 @@ public final class SpreadSession {
             _ = await reminders.provider.requestAccess()
         }
         await load(period: period)
+    }
+
+    public func reminderAuthStatus() async -> ReminderAuthStatus {
+        guard let reminders else { return .denied }
+        return await reminders.provider.authStatus
+    }
+
+    public func availableReminderLists() async -> [ReminderList] {
+        guard let reminders else { return [] }
+        guard await reminders.provider.authStatus == .fullAccess else { return [] }
+        return (try? await reminders.provider.lists()) ?? []
+    }
+
+    public var selectedReminderListIDs: [String] {
+        reminders?.lists.selectedIDs ?? []
+    }
+
+    public func setSelectedReminderListIDs(_ ids: [String]) {
+        reminders?.lists.setSelectedIDs(ids)
+    }
+
+    public func toggleReminderListSelection(_ id: String) {
+        var ids = selectedReminderListIDs
+        if let index = ids.firstIndex(of: id) {
+            ids.remove(at: index)
+        } else {
+            ids.append(id)
+        }
+        setSelectedReminderListIDs(ids)
+    }
+
+    public func reloadReminders(period: PeriodKey) async {
+        await reloadExternal(period: period)
     }
 
     public func toggleReminder(id: String) async {

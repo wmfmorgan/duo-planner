@@ -28,7 +28,7 @@ final class HostedShell {
             rootView: RootShellView(
                 router: router,
                 postureOverride: postureOverride,
-                providers: PlannerProviders.eventKit()
+                providers: PlannerProviders.stub()
             ).modelContainer(container)
         )
         window.frame = size.map { CGRect(origin: .zero, size: $0) } ?? scene.coordinateSpace.bounds
