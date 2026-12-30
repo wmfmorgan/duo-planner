@@ -22,25 +22,20 @@ struct GoalsTreePane: View {
                     pills(rows: rows, proxy: proxy, narrow: narrow)
                     if rows.isEmpty { empty } else { tree(rows, narrow: narrow) }
                 }
-                .padding(.horizontal, horizontalInset(narrow: narrow)).padding(.vertical, 16)
+                .padding(.horizontal, (narrow || !twoPanes) ? 20 : 24).padding(.vertical, 16)
             }
             .onAppear { if let anchor = router.goalsTreeScrollAnchor { proxy.scrollTo(anchor, anchor: .top) } }
         }
         .background(TabPlaceholderView.canvas)
     }
 
-    private func horizontalInset(narrow: Bool) -> CGFloat { (narrow || !twoPanes) ? 20 : 24 }
-
     private func pills(rows: [GoalTreeRow], proxy: ScrollViewProxy, narrow: Bool) -> some View {
         let items: [(String, TimeframeLevel?)] = [("All", nil), ("Life", .life), ("Year", .year), ("Qtr", .quarter), ("Month", .month), ("Week", .week), ("Day", .day)]
         let buttons = ForEach(Array(items.enumerated()), id: \.offset) { _, item in pill(item.0, level: item.1, rows: rows, proxy: proxy) }
         return Group {
-            if narrow {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 44), spacing: 8, alignment: .leading)], alignment: .leading, spacing: 8) { buttons }
-            } else {
-                ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 8) { buttons } }
-            }
-        }.accessibilityIdentifier("goals-pills")
+            if narrow { GoalsPillWrap { buttons } }
+            else { ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 8) { buttons } } }
+        }.accessibilityElement(children: .contain).accessibilityIdentifier("goals-pills")
     }
 
     private func pill(_ title: String, level: TimeframeLevel?, rows: [GoalTreeRow], proxy: ScrollViewProxy) -> some View {
@@ -55,9 +50,7 @@ struct GoalsTreePane: View {
             } else if let level {
                 AccessibilityNotification.Announcement(GoalTreeOutline.missingLevelAnnouncement(for: level)).post()
             }
-        } label: {
-            pillLabel(title, selected: selected)
-        }
+        } label: { pillLabel(title, selected: selected) }
         .accessibilityLabel(spoken).accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
         .accessibilityHint(level == nil ? "Scrolls to the top of the goals." : "Scrolls to the first \(spoken) goal.")
         .accessibilityIdentifier("goals-pill-\(title)").todayMeasured("goals-pill-\(title)")
@@ -67,6 +60,7 @@ struct GoalsTreePane: View {
         let ink: Color = selected ? Color.white : TodayInk.secondary
         let fill: Color = selected ? TodayInk.accent : TodayInk.quietFill
         return TodayCopy.text(title).font(.subheadline.weight(.semibold)).foregroundStyle(ink)
+            .fixedSize(horizontal: true, vertical: false)
             .padding(.horizontal, 12).frame(minWidth: 44, minHeight: 44)
             .background(fill, in: Capsule())
     }
@@ -81,6 +75,7 @@ struct GoalsTreePane: View {
             }
         }
         .padding(.horizontal, narrow ? 12 : 16).padding(.vertical, 8).todayCard()
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("goals-tree-card").todayMeasured("goals-tree-card")
     }
 
@@ -91,5 +86,20 @@ struct GoalsTreePane: View {
         }
         .frame(maxWidth: .infinity).padding(.vertical, 32)
         .accessibilityElement(children: .combine).accessibilityIdentifier("goals-empty")
+    }
+}
+
+private struct GoalsPillWrap: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize { wrap(proposal.width ?? 0, subviews, nil) }
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) { _ = wrap(bounds.width, subviews, bounds) }
+    private func wrap(_ width: CGFloat, _ subviews: Subviews, _ bounds: CGRect?) -> CGSize {
+        var x = bounds?.minX ?? 0, y = bounds?.minY ?? 0, rowH: CGFloat = 0, start = x
+        for view in subviews {
+            let size = view.sizeThatFits(.unspecified)
+            if x > start, x + size.width > start + width { x = start; y += rowH + 8; rowH = 0 }
+            if bounds != nil { view.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size)) }
+            x += size.width + 8; rowH = max(rowH, size.height)
+        }
+        return CGSize(width: width, height: y - (bounds?.minY ?? 0) + rowH)
     }
 }

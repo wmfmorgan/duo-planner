@@ -158,6 +158,7 @@ final class TodayRolloverUITests: XCTestCase {
             NSPredicate(format: "identifier BEGINSWITH %@", "today-goal-status-")
         ).firstMatch
         XCTAssertTrue(status.waitForExistence(timeout: 10), "Goal status control missing")
+        XCTAssertTrue(status.label.hasPrefix("Status: "), "Status circle should read Status: <name>, got \(status.label)")
         return status
     }
 

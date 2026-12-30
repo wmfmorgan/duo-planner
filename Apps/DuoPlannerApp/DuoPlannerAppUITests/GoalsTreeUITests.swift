@@ -41,6 +41,8 @@ final class GoalsTreeUITests: XCTestCase {
         XCTAssertTrue(status.waitForExistence(timeout: 10), "Goals status circle missing")
         XCTAssertGreaterThanOrEqual(status.frame.height, 44 - 0.01)
         XCTAssertGreaterThanOrEqual(status.frame.width, 44 - 0.01)
+        XCTAssertTrue(status.label.hasPrefix("Status: "), "Status circle should read Status: <name>, got \(status.label)")
+        XCTAssertFalse(status.label.contains("Circle"), "Status circle must not read the SF Symbol name")
         let year = app.staticTexts["Seed Year"]
         XCTAssertTrue(year.waitForExistence(timeout: 10))
         status.tap()
@@ -57,13 +59,20 @@ final class GoalsTreeUITests: XCTestCase {
         let dayPill = app.buttons["goals-pill-Day"]
         XCTAssertTrue(dayPill.waitForExistence(timeout: 5))
         XCTAssertGreaterThanOrEqual(dayPill.frame.height, 44 - 0.01)
+        let monthPill = app.buttons["goals-pill-Month"]
+        XCTAssertTrue(monthPill.waitForExistence(timeout: 5))
+        XCTAssertGreaterThan(monthPill.frame.width, 44, "Month pill must size to its text")
+        let dayBefore = app.staticTexts["Seed Day"].frame.minY
         dayPill.tap()
         XCTAssertTrue(app.staticTexts["Seed Life"].exists, "Pill jump must not hide other levels")
         XCTAssertTrue(app.staticTexts["Seed Day"].exists)
         XCTAssertTrue(app.staticTexts["Seed Day Child"].exists)
+        XCTAssertLessThanOrEqual(app.staticTexts["Seed Day"].frame.minY, dayBefore + 1, "Day pill must scroll the first Day goal up")
         app.buttons["goals-pill-Month"].tap()
         XCTAssertTrue(app.staticTexts["Seed Life"].exists)
         XCTAssertTrue(app.staticTexts["Seed Year"].exists)
+        app.buttons["goals-pill-All"].tap()
+        XCTAssertTrue(app.staticTexts["Seed Life"].waitForExistence(timeout: 5))
     }
 
     private func openGoals() {

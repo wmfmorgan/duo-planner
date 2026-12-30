@@ -16,6 +16,11 @@ struct GoalStatusCircle: View {
             circleLabel
         } primaryAction: { onPrimary() }
         .frame(width: 44, height: 44)
+        .accessibilityLabel("Status: \(TodayInk.statusName(status))")
+        .accessibilityAction(named: "Mark To Do") { onSelect(.toDo) }
+        .accessibilityAction(named: "Mark Doing") { onSelect(.doing) }
+        .accessibilityAction(named: "Mark Done") { onSelect(.done) }
+        .accessibilityAction(named: "Mark Cancelled") { onSelect(.cancelled) }
         .accessibilityIdentifier(identifier).todayMeasured(identifier)
     }
 
