@@ -414,6 +414,7 @@ struct TodayRolloverTests {
         let schema = Schema(versionedSchema: DuoPlannerSchemaV3.self)
         let config = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
         let container = try ModelContainer(for: schema, migrationPlan: DuoPlannerMigrationPlan.self, configurations: config)
+        HostedTestStores.retain(container)
         let scene = try activeScene()
         let window = UIWindow(windowScene: scene)
         window.rootViewController = UIHostingController(
@@ -497,8 +498,7 @@ private func makeRolloverFixture(
         } right: {
             TodayGoalsTasksPane(
                 period: day,
-                session: session,
-                taskRepository: SwiftDataTaskRepository(context: container.mainContext)
+                session: session
             )
         }
         .onPreferenceChange(TodayFramePreferenceKey.self) { frames.values = $0 }

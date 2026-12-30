@@ -36,6 +36,21 @@ Stitch is the visual lock; this specification supplies exact tokens, layout numb
 | **D13** | Today — Partly Folded, Horizontal Fold | Inner display, portrait, partly folded · panes stacked above and below the fold · horizontal bottom tabs | `8fd1883d0c3345469aa5bb203f7099f9` | `D13_today_partly_folded_horizontal_fold.png` |
 | **D14** | Rollover Review — Compact One-Pane | Outer display, portrait · one pane · native sheet, single scrolling column | `107e595002bb4cbc87b28793e08273bb` | `D14_rollover_compact.png` |
 | **D15** | Rollover Review — Horizontal Fold | Inner display, portrait, partly folded · sheet in the lower pane, single scrolling column | `7c42e6b0d68d4e419253942afee7316f` | `D15_rollover_horizontal_fold.png` |
+| **R1e** | Today's Tasks — Populated: Overdue, Due today, completed today ticked | One pane | `f0be3ea077d7450fbcf7a06a542d1c14` | `reminders-shots/R1e_f0be3ea077d7450fbcf7a06a542d1c14.png` |
+| **R2d** | Today's Tasks — Populated | Narrow two-pane | `8f079f1cc9c34292b3fd29530e2489a7` | `reminders-shots/R2d_8f079f1cc9c34292b3fd29530e2489a7.png` |
+| **R3e** | Today's Tasks — Populated, accessibility size, scrolled to Today's Tasks | One pane, AX | `efaf7aaa64bf4c078cc5a3299451fd60` | `reminders-shots/R3e_efaf7aaa64bf4c078cc5a3299451fd60.png` |
+| **R4d** | Today's Tasks — Populated, xxxLarge | Narrow two-pane, large text | `9b38fe6529824148a701422328748c4d` | `reminders-shots/R4d_9b38fe6529824148a701422328748c4d.png` |
+| **R5** | Today's Tasks — Not connected | One pane | `52a235c9b4b54753aaba6161e1fb095c` | `reminders-shots/R5_52a235c9b4b54753aaba6161e1fb095c.png` |
+| **R6b** | Today's Tasks — Not connected | Narrow two-pane | `4d45eb4bd1df4250ba716c52ea198bb4` | `reminders-shots/R6b_4d45eb4bd1df4250ba716c52ea198bb4.png` |
+| **R7** | Today's Tasks — Not connected, accessibility size | One pane, AX | `889bb2bc6e354c98bf8a6f6dea420d9d` | `reminders-shots/R7_889bb2bc6e354c98bf8a6f6dea420d9d.png` |
+| **R8** | Today's Tasks — Denied, Open Settings | One pane | `45656ec237f84682ba46eff3a10c284a` | `reminders-shots/R8_45656ec237f84682ba46eff3a10c284a.png` |
+| **R9** | Today's Tasks — Restricted | One pane | `c2dfba8bed844dfda77a31815794cd96` | `reminders-shots/R9_c2dfba8bed844dfda77a31815794cd96.png` |
+| **R10** | Today's Tasks — Choose lists | One pane | `303f5da75321470f8617744ad5c6ce3c` | `reminders-shots/R10_303f5da75321470f8617744ad5c6ce3c.png` |
+| **R11** | Today's Tasks — Empty | One pane | `fb3054392cac41b8bc25027098db3fea` | `reminders-shots/R11_fb3054392cac41b8bc25027098db3fea.png` |
+| **R12e** | Today's Tasks — Error toast | One pane | `48d39aaa8e3443ca9deff951b93ac418` | `reminders-shots/R12e_48d39aaa8e3443ca9deff951b93ac418.png` |
+| **R13b** | Reminder Lists sheet | One pane | `6136cbc8f3cc4a039b1ccf3140491ca7` | `reminders-shots/R13b_6136cbc8f3cc4a039b1ccf3140491ca7.png` |
+| **R14d** | Reminder Lists sheet | Narrow two-pane | `107076b2622e49e1837e231f93af7ca4` | `reminders-shots/R14d_107076b2622e49e1837e231f93af7ca4.png` |
+| **R15** | Reminder Lists sheet, accessibility size | One pane, AX | `b7c4ab94c68c45aeb297311e1df8b86a` | `reminders-shots/R15_b7c4ab94c68c45aeb297311e1df8b86a.png` |
 
 *Stitch titles:* some Stitch screen titles still carry the source screen's name (for example a D8 or D11 title that names D1 or D3; D13's title still ends in "Placeholder" and its stored device type is DESKTOP, though its HTML draws the D11-sized inner portrait frame). The Stitch screen IDs in this table are authoritative.
 
@@ -162,7 +177,7 @@ Use native Apple `SF Pro Display` / `SF Pro Text` via SwiftUI semantic `Font` st
   2. `Goals` (`list.bullet.indent`)
   3. `Tasks` (`checkmark.square`)
   4. `Vision` (`sparkles`)
-- **Zero Stacked Modals:** Goal editing (D3/D4), Task editing & goal linking (D5), and Vision/Reflection editing (D6) happen inline in the live Inspector pane (unfolded) or single-depth `NavigationStack` push (folded). Only **Rollover Review (D7)** uses a single-layer native sheet/presentation, and **Subtree Cascade Delete** uses a native iOS `confirmationDialog` / `alert`. Never stack a modal on top of another modal.
+- **Zero Stacked Modals:** Goal editing (D3/D4), Task editing & goal linking (D5), and Vision/Reflection editing (D6) happen inline in the live Inspector pane (unfolded) or single-depth `NavigationStack` push (folded). **Rollover Review (D7)** and the **Reminder Lists** picker from Today's Tasks (§4.10.6) each use a single-layer native sheet. **Subtree Cascade Delete** uses a native iOS `confirmationDialog` / `alert`. Never stack a modal on top of another modal.
 - **Tap Targets:** Every interactive control (status circles, disclosure chevrons, filter chips, quick-add submit, ancestor crumbs, rollover action buttons) enforces a minimum **`44×44pt`** hit area, including the Today header `Rollover` pill (`.contentShape(Rectangle())` + `.frame(minWidth: 44, minHeight: 44)`).
 
 ---
@@ -187,7 +202,7 @@ Use native Apple `SF Pro Display` / `SF Pro Text` via SwiftUI semantic `Font` st
    - In list rows: the leading status circle is the only status control (no status pill in rows; the domain pill stays). Symbols follow §2.3 (`circle`, `circle.lefthalf.filled` for Doing, `checkmark.circle.fill`, `minus.circle`). A tap marks the item `Done`; a tap on a `Done` or `Cancelled` item returns it to `To Do`. Touch and hold opens a native `Menu` with all four statuses (`Menu` with `primaryAction`). The control has a `44×44pt` hit area. VoiceOver reads the status and offers the four status actions.
    - **Narrow two-pane goal rows:** the title sits first, at the full row width. The status circle starts the meta row under the title, then the domain pill, then the progress bar and percent. If that meta row does not fit, the pill wraps to its own line and the circle stays first. The circle keeps its `44×44pt` hit area, and its visible circle aligns with the meta-row text. VoiceOver order is title, status, domain, progress. One-pane and wide postures keep the circle beside the title's first line.
    - **Goal rows on Today (interim, until the Goals tab build):** Tapping a goal's row does nothing until the Goals tab and its detail view are built, then opens that goal. Until then the row must not look tappable: no chevron, no selected or pressed fill, and nothing suggesting the row opens. Only the status circle is interactive, and it keeps the tap and touch-and-hold behaviour above. VoiceOver does not offer `Inspect Goal` on Today until then. Until the inspector exists, touch and hold (or the VoiceOver status actions) is the only route to `Doing` and `Cancelled` on Today.
-   - **Task rows on Today (interim, read-only until the Tasks tab build):** Task rows are shown but read-only, and the read-only status must not look tappable. No leading circle or any checkbox-like glyph, and no capsule. The title starts at the card's `16pt` padding. Status is plain text in the metadata line (`To Do`, `Doing`, `Done`, `Cancelled`), footnote size, `ink.tertiary` `#6B655F`. Only `Cancelled` tasks have the title strikethrough, as for goals (§2.3); `Done` tasks do not. The Tasks section header has a trailing plain `View only` label in the same caption style as the goals header's trailing count, `#6B655F`. VoiceOver reads the row as static text `"<Title>, task, status <Status>"`, with no button trait and no actions. Marking a task done from Today, with the leading circle, ships with the Tasks tab.
+   - **Task rows on Today (interim, read-only until the Tasks tab build):** Superseded for MVP1 by §4.10.
    - In Inspector panes: native 4-segment control (`To Do | Doing | Done | Cancelled`).
 5. **EventKit Read-Only Apple Calendar (D1, D2, D8, D9, D10, D13):**
    - Strictly read-only (`EKEventStore`). Displays time-blocks with a solid left bar in the calendar's own colour and a 12% fill of that colour over white, with no domain label; block text uses `ink.primary` and `ink.secondary`. Plus a `#1D4ED8` current-time indicator line. The current-time line is drawn behind event blocks, and the blocks are opaque (the 12% tint composited on white), so the line shows only outside blocks and never crosses event text. VoiceOver includes the calendar name.
@@ -246,6 +261,122 @@ Use native Apple `SF Pro Display` / `SF Pro Text` via SwiftUI semantic `Font` st
    - Left pane switches cleanly between `Ideal Self` (`Success`, `Principles`, `Non-Negotiables`, `Regrets to Avoid`) and `10-Yr | 5-Yr | 1-Yr` (`Vision`, `Gaps`, `Next Steps`), plus the 2×4 `8 Life Domains` overview grid.
    - Right pane switches between `Day | Week | Month | Quarter` reflection editors (`Wins` + `Improvements`). Saving appends an immutable dated entry to `Reflection History (Append-Only)`.
 
+## 4.10 Reminders on Today's Tasks (MVP1)
+
+Today's Tasks shows Apple Reminders from the lists the user picks: unfinished overdue reminders first, then reminders due today, with two-way check-off. The planner keeps no copy of reminders (PRD §4, §8). MVP1 writes nothing into a reminder except the completed flag (PRD §7, SAD Flow 8.7). Reminders never roll over (SAD Flow 8.6).
+
+### 4.10.1 Placement and card anatomy
+
+- **Where:** Today's Tasks sits below Today's Goals, in the right pane in side-by-side two-pane layouts and in the `Goals & Tasks` segment in one pane. Same position as today.
+- **Section label:** `TODAY'S TASKS`, uppercase caption semibold, `ink.secondary`. The trailing `View only` label is removed.
+- **`Lists` action:** once at least one list is chosen (populated and empty states), a trailing text button `Lists` in `accent.primary` `#1D4ED8`, no chevron, 44×44pt hit area. It opens the Reminder Lists picker sheet (§4.10.6). At accessibility sizes, and in narrow two-pane when it doesn't fit beside the label, `Lists` moves to its own line under `TODAY'S TASKS`, leading aligned (same stacking rule as other section labels).
+- **Groups:** two groups, each with a small uppercase caption label in `ink.secondary` and its own grouped white card (`#FFFFFF`, 1px `#E6E1D8` hairline, 14pt continuous corners, 16pt padding, hairline dividers between rows):
+  1. `OVERDUE` — unfinished reminders whose due date is before today, plus overdue reminders completed today. Always on top.
+  2. `DUE TODAY` — reminders due today, including ones completed today.
+  A group with no rows is hidden, label included. **Order inside each group** (SAD §4 Reminder grouping; PR #41 `ReminderDayGrouping.swift`): earlier due day first; within a day, all-day reminders first, then timed reminders by due moment ascending; then title (localized standard comparison); then id. Checking or unchecking a reminder doesn't change its position.
+- **Row:** leading check-off circle, then the reminder title (`.body.weight(.medium)`, `ink.primary`), then an optional metadata line (`.footnote`, `ink.secondary`):
+  - Overdue, with a due time or not: the due date, e.g. `Mon, Dec 28`.
+  - Due today with a time: the time, e.g. `5:00 PM`, monospaced digits.
+  - Due today with no time: no metadata line.
+  - Completed today: `Completed` in Due today; in Overdue, keep the due date, e.g. `Dec 26`. The ticked circle shows completion.
+  No chevron, no pressed fill on the row. MVP1 can't edit reminders, so only the check-off circle is interactive.
+- **Check-off circle:** 44×44pt hit area. Not complete: `circle` outline, `ink.secondary` stroke. Complete: `checkmark.circle.fill`, fill `#15803D` (Done token, §2.3) with a white check.
+
+### 4.10.2 States
+
+| State | Card content | Frame |
+|---|---|---|
+| Not connected (permission not asked) | Title "See today's reminders here" (`.headline`, `ink.primary`). Body "Show reminders from the lists you choose, and check them off here." (`ink.secondary`). Filled `#1D4ED8` button `Connect Reminders`, white label, 44pt tall, 12pt corners, full content width. Tapping it shows the iOS permission prompt; the prompt is never shown automatically (SAD §7). | R5, R6b, R7 |
+| Denied | Title "Reminders access is off". Body "To see today's reminders, allow access to Reminders in Settings." Button `Open Settings` (SAD §7). | R8 |
+| Restricted | Title "Reminders isn't available". Body "Reminders access is restricted on this device." No button or link (SAD §7). | R9 |
+| Access granted, no lists chosen (or no chosen list still exists) | Title "Choose your lists". Body "Pick which Reminders lists show up here." Button `Choose lists`, which opens the picker sheet. Nothing is fetched in this state (SAD Flow 8.2, 8.3). | R10 |
+| Lists chosen, nothing overdue or due today, nothing completed today | `Lists` action shown. One white card: "Nothing due today." (`.body`, `ink.secondary`). | R11 |
+| Populated | `OVERDUE` then `DUE TODAY`, completed-today rows ticked in place. | R1e, R2d, R3e, R4d |
+| Check-off failed | The tick rolls back and the toast "Couldn't update your reminder." appears (§4.10.4). | R12e |
+
+State cards reuse the calendar access card style (§4.5): white card, `.headline` title in `ink.primary`, body in `ink.secondary`, pane margins. The state is rechecked whenever the app becomes active, so returning from Settings updates the card without a relaunch (same as §4.5). Goals are never blocked by any Reminders state.
+
+d1 interim: the Choose your lists card body is "Choose lists in Settings on the Vision tab." and the card has no button, until d2 restores the §4.10 copy and the `Choose lists` button.
+
+### 4.10.3 Check-off, both directions
+
+- Tapping the circle on an incomplete reminder marks it complete. The tick shows immediately; `isCompleted` is written through EventKit (SAD Flow 8.4).
+- Tapping the circle on a completed reminder marks it not complete. Same immediate feedback, symmetric (SAD Flow 8.4).
+- **Completed today:** a reminder completed today stays visible in its original group and position, ticked, and can be unchecked until the day changes (SAD §4 Reminder grouping; PR #41). An overdue reminder completed today stays in `OVERDUE` and does not move to `DUE TODAY`. It leaves at the next day change (midnight reload, SAD Flow 8.5). Title has no strikethrough.
+- While a write is in flight, further taps on that circle are ignored until it finishes. An in-flight write wins over a reload (SAD Flow 8.5).
+- Delight: `sensoryFeedback(.success)` when a reminder becomes complete, `.selection` when it becomes incomplete (matches §5.2).
+
+### 4.10.4 Error toast
+
+- Copy: "Couldn't update your reminder." (SAD Flow 8.4). Shown when a check or un-check fails, after the tick rolls back.
+- Look: white card, 1px `#E6E1D8` hairline, 14pt continuous corners, no shadow. Leading `exclamationmark.circle` in `semantic.destructive` `#BA1A1A` (icon only; the text stays `ink.secondary`, matching the inline error-copy rule). Text `.subheadline`, wraps between words.
+- Position: bottom of the screen, 16pt above the bottom safe area, horizontally centred in the content area, clear of the trailing tab rail and status bar. In two-pane it is centred in the pane that holds Today's Tasks and never crosses the gutter.
+- Duration: 4 seconds (accepted), then fades out. Reduce Motion: appears and disappears without sliding. A new failure replaces the current toast and restarts the timer. Tapping the toast dismisses it.
+- VoiceOver: posted as an announcement with the same text when it appears.
+
+### 4.10.5 Narrow two-pane and Dynamic Type (§3.1 applies)
+
+- Narrow two-pane keeps two panes. Nothing crosses the gutter; 20pt insets from both pane edges; content keeps trailing clearance from the status bar and the floating tab rail.
+- Dynamic Type on the Today screen in narrow two-pane is capped at xxxLarge (§3.1).
+- Static copy (section label, `Lists`, group labels, state titles, body, buttons, toast) wraps between words, never inside a word, and never hyphenates.
+- Reminder titles and list names are user-entered: they wrap between words first. System hyphenation is allowed for user-entered text only (§3.1). Static copy never hyphenates.
+- Rows: the circle stays leading, centred on the title's first line. Title and metadata stack. At accessibility sizes in one pane, rows grow taller; nothing truncates.
+- Narrow two-pane reminder rows match goal rows: the title sits first at the full row width, then a meta row with the 44×44 check circle and the metadata. If the metadata does not fit beside the circle, it wraps onto its own line below, leading-aligned. Metadata never hyphenates, and a time such as `5:00 PM` stays one unbreakable unit. One-pane and wide layouts keep the circle beside the title.
+- State-card buttons span the card's content width; their labels wrap between words rather than truncating.
+
+### 4.10.6 Reminder Lists picker
+
+- **Where it lives (design decision):** a single-layer native sheet opened from Today's Tasks, from the `Choose lists` button and from the `Lists` action. The same picker is pushed onto the navigation stack from Settings → Reminders. It is never stacked on another modal (§3.3).
+- **Navigation bar:** title `Reminder Lists`. Sheet: trailing `Done`. Pushed from Settings: leading back button `‹ Reminders` (or the Settings title) and trailing `Done`. `Done` is a native toolbar text button in `#1D4ED8`.
+- **Helper text** under the bar (in narrow two-pane, under the body heading), `.subheadline`, `ink.secondary`: "Choose which lists show in Today's Tasks."
+- **Rows:** one grouped white card, hairline dividers. Each row, minimum 44pt: the list's own colour as a 10pt dot (decorative), the list name (`.body`, `ink.primary`), and a trailing `checkmark` in `#1D4ED8` when selected. Multi-select; tapping a row toggles it. List order follows Reminders.
+- **Footer** under the card, `.footnote`, `ink.secondary`: "Your lists stay in Reminders. Duo Planner only reads the lists you choose."
+- **Saving:** each toggle is saved on the device right away (device-local chosen list ids, SAD §7 / ADR-15). `Done`, swiping the sheet down, and going back all keep the current selection. There is no Cancel.
+- **No lists in Reminders:** centred text "No lists in Reminders" (`.headline`, `ink.primary`) and "Create a list in the Reminders app, then come back here." (`ink.secondary`). `Done` stays available.
+- **Two-pane:** the sheet stays inside one pane and never spans the gutter (§3.1 hinge safety). In narrow two-pane the title `Reminder Lists` is a leading-aligned large heading at the top of the sheet body, split between words onto two lines (`Reminder` / `Lists`), and the navigation bar holds only `Done` at its trailing side (R14d). `Done` stays fully visible inside the sheet's safe area.
+- **AX:** rows grow; list names wrap between words; title, helper and footer wrap; nothing truncates.
+- **Picker chrome (Mugatu, #43 review):** one way out per presentation. Sheet from Today: trailing `Done` only. Pushed from Settings: leading system back only, no `Done`. Hide the helper line "Choose which lists show in Today's Tasks." in the denied and failed states. Put the "No lists in Reminders" empty state in the same white hairline card as the failed and denied states.
+
+### 4.10.7 VoiceOver
+
+- Section label `TODAY'S TASKS`: heading trait.
+- `Lists`: label `Lists`, button trait, hint `Chooses which Reminders lists show here.`
+- Group labels `OVERDUE` and `DUE TODAY`: heading trait.
+- Incomplete row: `"<Title>, reminder, overdue, due <date>"` or `"<Title>, reminder, due today, <time>"` (omit the time when there is none).
+- Completed row: `"<Title>, reminder, completed"`.
+- Check-off circle is its own element with the button trait. Not complete: label `"Mark <Title> complete"`. Complete: label `"Mark <Title> not complete"`.
+- State cards: title and body read as static text; the button reads its label (`Connect Reminders`, `Open Settings`, `Choose lists`) with the button trait.
+- Picker row: `"<List name>"`, button trait, value `Selected` / `Not selected`. The colour dot is hidden from VoiceOver. `Done`: label `Done`, hint `Closes Reminder Lists.`
+
+### 4.10.8 Stitch frames
+
+| ID | State | Posture | Stitch Screen ID | Preview |
+|---|---|---|---|---|
+| R1e | Populated: Overdue, Due today, completed today ticked | One pane | `f0be3ea077d7450fbcf7a06a542d1c14` | `reminders-shots/R1e_f0be3ea077d7450fbcf7a06a542d1c14.png` |
+| R2d | Populated | Narrow two-pane | `8f079f1cc9c34292b3fd29530e2489a7` | `reminders-shots/R2d_8f079f1cc9c34292b3fd29530e2489a7.png` |
+| R3e | Populated, accessibility size, scrolled to Today's Tasks | One pane, AX | `efaf7aaa64bf4c078cc5a3299451fd60` | `reminders-shots/R3e_efaf7aaa64bf4c078cc5a3299451fd60.png` |
+| R4d | Populated, xxxLarge | Narrow two-pane, large text | `9b38fe6529824148a701422328748c4d` | `reminders-shots/R4d_9b38fe6529824148a701422328748c4d.png` |
+| R5 | Not connected | One pane | `52a235c9b4b54753aaba6161e1fb095c` | `reminders-shots/R5_52a235c9b4b54753aaba6161e1fb095c.png` |
+| R6b | Not connected | Narrow two-pane | `4d45eb4bd1df4250ba716c52ea198bb4` | `reminders-shots/R6b_4d45eb4bd1df4250ba716c52ea198bb4.png` |
+| R7 | Not connected, accessibility size | One pane, AX | `889bb2bc6e354c98bf8a6f6dea420d9d` | `reminders-shots/R7_889bb2bc6e354c98bf8a6f6dea420d9d.png` |
+| R8 | Denied, Open Settings | One pane | `45656ec237f84682ba46eff3a10c284a` | `reminders-shots/R8_45656ec237f84682ba46eff3a10c284a.png` |
+| R9 | Restricted | One pane | `c2dfba8bed844dfda77a31815794cd96` | `reminders-shots/R9_c2dfba8bed844dfda77a31815794cd96.png` |
+| R10 | Choose lists | One pane | `303f5da75321470f8617744ad5c6ce3c` | `reminders-shots/R10_303f5da75321470f8617744ad5c6ce3c.png` |
+| R11 | Empty | One pane | `fb3054392cac41b8bc25027098db3fea` | `reminders-shots/R11_fb3054392cac41b8bc25027098db3fea.png` |
+| R12e | Error toast | One pane | `48d39aaa8e3443ca9deff951b93ac418` | `reminders-shots/R12e_48d39aaa8e3443ca9deff951b93ac418.png` |
+| R13b | Reminder Lists sheet | One pane | `6136cbc8f3cc4a039b1ccf3140491ca7` | `reminders-shots/R13b_6136cbc8f3cc4a039b1ccf3140491ca7.png` |
+| R14d | Reminder Lists sheet | Narrow two-pane | `107076b2622e49e1837e231f93af7ca4` | `reminders-shots/R14d_107076b2622e49e1837e231f93af7ca4.png` |
+| R15 | Reminder Lists sheet, accessibility size | One pane, AX | `b7c4ab94c68c45aeb297311e1df8b86a` | `reminders-shots/R15_b7c4ab94c68c45aeb297311e1df8b86a.png` |
+
+**Named differences from the frames (§1 rule: this document wins until the frame is corrected):**
+- R2d, R4d and R14d are drawn in the middle of a larger preview canvas. Only the device frame is the design.
+- R2d draws the completed "Completed" metadata in green. Build metadata in `ink.secondary`.
+- R15: the tab rail shows beside the sheet. A modal sheet covers the rail; don't draw the rail over the sheet.
+- R3e and R7 draw large text, but not a full accessibility size. Build the real Dynamic Type sizes.
+- Some frames draw other dates behind the sheets. The date is the current day.
+
+Superseded explorations, not for build: R2 `1fd785236065452689f2377d2d0a3833`, R2 edit `1fb3118119e347b594e0408e16b356c4`, R3 `6fba884928164c799017b0210692420f` (cut off at OVERDUE), R4 `c4e41be7dd2b43fea7e81b23236f7be6`, R6 `a8e67668da13419aa8df8539be3745a9`, R6 edit `5b64a74c1e7447cba5aff8f5116a362a`, R13 `33324e03311b4815a2725949692c45cf`, R14 `31a1dfd589a54bbbb41db35ac3bb922c`, R14 edit `750c601b1b954301933255d00e53ac49`, R1 `9741e5ff0b7f4b2fafaf5b75ef5ee5ce`, R2b `0a40e5376430481285312186f693c7ac`, R3b `a36f86a530f74bf38748cb8ccb56084d`, R4b `cad9e4eb24174dde89ea210565fce83b`, R12 `b6b85316ede3437e9b416cd134cb475f`, R14b `cdaf790bfeca41adafd7caa9df657ec3`.
+
 ---
 
 ## 5. Accessibility (WCAG 2.2 AA) & Delight Pass
@@ -254,7 +385,7 @@ Use native Apple `SF Pro Display` / `SF Pro Text` via SwiftUI semantic `Font` st
 - **Contrast:** All text tokens ≥ 4.5:1 (primary ink 16.2:1+, tertiary ink 5.3:1+, all 8 domain pills 4.9:1–6.7:1); all UI strokes, dots, and progress fills ≥ 3.0:1.
 - **VoiceOver:**
   - Goal rows announce: `"<Title>, <Timeframe> goal, <Domain> domain, status <Status>, <Percent>% complete, <Done> of <Active> active steps done"` with custom accessibility actions (`Mark To Do`, `Mark Doing`, `Mark Done`, `Mark Cancelled`, `Inspect Goal`). On Today, `Inspect Goal` is not offered until the Goals tab build (§4.4).
-  - Task rows on Today, while read-only, announce static text `"<Title>, task, status <Status>"`, with no button trait and no actions (§4.4).
+  - Reminder rows on Today's Tasks follow §4.10.7.
   - Pinned Ancestor Cascade Strip uses `.accessibilityElement(children: .contain)` with `"Ancestor path"` label and individual tappable crumbs.
   - EventKit timeline blocks announce `"<Event Title>, <Start> to <End>, <Calendar Name>, read-only Apple Calendar event"`.
   - Rollover pill, once the review sheet is built: a button. N = 0 label `Rollover`, hint `Opens Rollover Review.` N = 1 label `Rollover (1)`, hint `1 unfinished goal rolled over. Opens Rollover Review.` N > 1 label `Rollover (N)`, hint `N unfinished goals rolled over. Opens Rollover Review.` Banner `Review` button: label `Review`, hint `Opens Rollover Review.`
@@ -282,4 +413,5 @@ Use native Apple `SF Pro Display` / `SF Pro Text` via SwiftUI semantic `Font` st
 - **Rev 2.2, wording fixes from the duo-planner PR #23 review (2026-12-23):** Status line dates and sources Rev 2.2 separately (header); this document wins only where it names a difference from a frame (§1, §3.1); Schedule opens at the top in one pane at accessibility text sizes (§3.1, §4.5); the next-event strip needs full calendar access (§3.2); pill and banner depend on N (§3.1, §4.6); `Mark To Do` and the calendar name added to VoiceOver (§5.1). Doc only; no frames redrawn.
 - **Rev 2.3 (2026-12-23):** Follow-ups from the duo-planner PR #23 review. §4.6: interim, information-only pill and banner until the review sheet is built, and what they open afterwards. §4.5: the calendar opens at the top at every text size when now is outside the displayed range. Doc only; no frames redrawn.
 - **Narrow-pane two-pane (2026-12-29):** Mugatu locked the under-320pt pane rules in §3.1. Slice A of issue #38 builds header, gutter, insets, Rollover entry, banner wrap, and Quick-Add. Goal rows and calendar blocks follow in slice B.
+- **Reminders on Today's Tasks (2026-12-30):** Landed Mugatu's §4.10 draft. Today's Tasks reads chosen Apple Reminders lists, with overdue and due-today groups, two-way check-off, and the Reminder Lists sheet. §4.4 interim read-only task rows are superseded for MVP1. Stitch: R1e–R15 added to §1.
 - **Rev 2.4 (2026-12-29):** D7 Rollover Review lock for Today Build 6a. §4.6 Pending Bill gate retired: Bill locked 2026-12-27, "Yes, a goal and its sub-goal can be on different days after a rollover review and stay linked." (SAD Rev 2.2 §4, ADR-13). Header status and Source Docs now name SAD Rev 2.2 (Dinesh FYI 28-01). Locked sheet chrome: title `Rollover Review`, toolbar `Cancel` and `Done`, `Keep All Today`, summary labels and count copy, cancelled rollup note, `Apply Rollover Decisions (N)`, margins, empty state. One-pane layout (D14) and horizontal-fold layout (D15) are one scrolling column; side-by-side stays two columns (D7). Banner button copy `Review` and its style. Quiet pill VoiceOver when N is 0. Stitch: added D14 `107e595002bb4cbc87b28793e08273bb` and D15 `7c42e6b0d68d4e419253942afee7316f`. D7 not redrawn; named difference: D7 draws `Done` as a filled button, build a native toolbar text button. D15 differences named in §4.6. Contact sheet updated.

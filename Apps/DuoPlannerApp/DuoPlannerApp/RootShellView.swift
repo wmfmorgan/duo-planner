@@ -25,7 +25,59 @@ struct PlannerProviders {
             reminders: nil
         )
     }
+
+    #if DEBUG
+    static func stubTodayReminders() -> PlannerProviders {
+        let day = PeriodKey.day(containing: Date(), timeZone: .current)
+        let due = day.dateInterval()?.start.addingTimeInterval(17 * 3_600) ?? Date()
+        return PlannerProviders(
+            calendar: StubCalendarEventProvider(status: .notDetermined),
+            reminders: ReminderSource(
+                provider: StubTodayReminderProvider(
+                    lists: [ReminderList(id: "list-a", title: "Personal")],
+                    reminders: [ReminderItem(id: "milk", title: "Milk", listID: "list-a", due: .timed(due))]
+                ),
+                lists: InMemoryUIReminderListSelectionStore(selectedIDs: ["list-a"])
+            )
+        )
+    }
+    #endif
 }
+
+#if DEBUG
+final class InMemoryUIReminderListSelectionStore: ReminderListSelectionStore {
+    var selectedIDs: [String]
+    init(selectedIDs: [String] = []) { self.selectedIDs = selectedIDs }
+    func setSelectedIDs(_ selectedIDs: [String]) { self.selectedIDs = selectedIDs }
+}
+
+actor StubTodayReminderProvider: ReminderProvider {
+    var storedLists: [ReminderList]
+    var storedReminders: [ReminderItem]
+
+    init(lists: [ReminderList], reminders: [ReminderItem]) {
+        self.storedLists = lists
+        self.storedReminders = reminders
+    }
+
+    var authStatus: ReminderAuthStatus { get async { .fullAccess } }
+
+    func requestAccess() async -> ReminderAuthStatus { .fullAccess }
+
+    func reminders(listIDs: [String], on day: PeriodKey) async throws -> [ReminderItem] {
+        let allowed = Set(listIDs)
+        return storedReminders.filter { allowed.contains($0.listID) }
+    }
+
+    func setCompleted(id: String, _ completed: Bool) async throws {
+        guard let index = storedReminders.firstIndex(where: { $0.id == id }) else { return }
+        storedReminders[index].isCompleted = completed
+        storedReminders[index].completionDate = completed ? Date() : nil
+    }
+
+    func lists() async throws -> [ReminderList] { storedLists }
+}
+#endif
 
 enum TodayDayRefresh {
     static func period(now: Date, timeZone: TimeZone) -> PeriodKey {
@@ -45,7 +97,6 @@ struct RootShellView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.scenePhase) private var scenePhase
     @State private var session: SpreadSession?
-    @State private var taskRepository: SwiftDataTaskRepository?
     @State private var todayPeriod: PeriodKey
     @State private var currentNow: Date
     @State private var eventStoreReload: Task<Void, Never>?
@@ -125,7 +176,6 @@ struct RootShellView: View {
         .overlay(alignment: .bottomTrailing) { postureControls }
         #endif
         .task(id: todayPeriod) {
-            if taskRepository == nil { taskRepository = SwiftDataTaskRepository(context: modelContext) }
             if session == nil {
                 session = SpreadSession(
                     repository: SwiftDataGoalRepository(context: modelContext),
@@ -266,11 +316,10 @@ struct RootShellView: View {
 
     @ViewBuilder
     private func rightPane(session: SpreadSession?) -> some View {
-        if let session, let taskRepository {
+        if let session {
             TodayGoalsTasksPane(
                 period: todayPeriod,
-                session: session,
-                taskRepository: taskRepository
+                session: session
             )
         }
     }

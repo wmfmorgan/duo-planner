@@ -40,24 +40,20 @@ struct TodayGoalsTasksTests {
         #expect(saved.status == .toDo)
     }
 
-    @Test func paneShowsEmptySectionsQuickAddAndReadOnlyTasks() async throws {
+    @Test func paneShowsEmptySectionsQuickAddAndConnectReminders() async throws {
         let empty = try await makeFixture(empty: true)
         defer { empty.host.close() }
         #expect(await empty.waitUntilIdentifier("today-goals-empty"))
-        #expect(await empty.waitUntilIdentifier("today-tasks-empty"))
+        #expect(await empty.waitUntilIdentifier("today-connect-reminders"))
         let goalsEmpty = try #require(empty.measuredFrame("today-goals-empty"))
         let goalsCard = try #require(empty.measuredFrame("today-goals-card"))
-        let tasksEmpty = try #require(empty.measuredFrame("today-tasks-empty"))
-        let tasksCard = try #require(empty.measuredFrame("today-tasks-card"))
         #expect(goalsEmpty.width >= goalsCard.width - 34)
-        #expect(tasksEmpty.width >= tasksCard.width - 34)
 
         let fixture = try await makeFixture()
         defer { fixture.host.close() }
         let goal = try #require(fixture.session.goals.first { $0.title == "Ship pane" })
-        let task = try #require(fixture.tasks.first)
         #expect(await fixture.waitUntilIdentifier("today-quick-add"))
-        #expect(await fixture.waitUntilIdentifier("today-task-row-\(task.id.uuidString)"))
+        #expect(await fixture.waitUntilIdentifier("today-connect-reminders"))
         #expect(fixture.measuredFrame("today-quick-add-button").map { $0.width >= 44 - 0.01 && $0.height >= 44 - 0.01 } == true)
         #expect(fixture.measuredFrame("today-goals-header") != nil)
         #expect(fixture.measuredFrame("today-tasks-header") != nil)
@@ -65,10 +61,6 @@ struct TodayGoalsTasksTests {
         #expect(fixture.measuredFrame("today-tasks-card") != nil)
         #expect(fixture.measuredFrame("today-goal-status-\(goal.id.uuidString)").map { $0.width >= 44 - 0.01 && $0.height >= 44 - 0.01 } == true)
         #expect(fixture.measuredFrame("today-goal-progress-\(goal.id.uuidString)").map { abs($0.height - 6) <= 1 } == true)
-        let taskFrame = try #require(fixture.measuredFrame("today-task-row-\(task.id.uuidString)"))
-        let card = try #require(fixture.measuredFrame("today-tasks-card"))
-        #expect(taskFrame.minX >= card.minX + 15)
-        #expect(TodayGoalsTasksPane.taskAccessibilityLabel(task) == "Buy milk, task, status To Do")
         let cancelled = try #require(fixture.session.goals.first { $0.status == .cancelled })
         #expect(fixture.measuredFrame("today-goal-progress-\(cancelled.id.uuidString)") == nil)
     }
@@ -78,7 +70,7 @@ struct TodayGoalsTasksTests {
         let week = try #require(PeriodKey(rawValue: "2026-W16"))
         let now = try #require(day.dateInterval()?.start.addingTimeInterval(3_600))
         let (goalRepo, container) = try makeGoalRepository()
-        defer { _ = container }
+        HostedTestStores.retain(container)
         let dayGoal = Goal(title: "Ship pane", periodKey: day, status: .doing)
         try await goalRepo.save(dayGoal)
         try await goalRepo.save(Goal(title: "Week goal", periodKey: week))
@@ -324,8 +316,7 @@ private func makeFixture(
             if paneOnly {
                 TodayGoalsTasksPane(
                     period: day,
-                    session: session,
-                    taskRepository: taskRepo
+                    session: session
                 )
                 .padding(.horizontal, 20)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -336,8 +327,7 @@ private func makeFixture(
                 } right: {
                     TodayGoalsTasksPane(
                         period: day,
-                        session: session,
-                        taskRepository: taskRepo
+                        session: session
                     )
                 }
             }

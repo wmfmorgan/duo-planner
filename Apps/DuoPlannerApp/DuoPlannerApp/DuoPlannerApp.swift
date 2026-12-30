@@ -5,11 +5,20 @@ import DuoPlannerCore
 @main
 struct DuoPlannerApp: App {
     @State private var router = DuoPlannerApp.makeRouter()
-    @State private var providers = PlannerProviders.eventKit()
+    @State private var providers = DuoPlannerApp.makeProviders()
     private let container: ModelContainer
 
     static func makeRouter(now: Date = Date(), timeZone: TimeZone = .current) -> PlannerRouter {
         PlannerRouter(activeSpread: PeriodKey.day(containing: now, timeZone: timeZone))
+    }
+
+    static func makeProviders() -> PlannerProviders {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-stubTodayReminders") {
+            return PlannerProviders.stubTodayReminders()
+        }
+        #endif
+        return PlannerProviders.eventKit()
     }
 
     init() {

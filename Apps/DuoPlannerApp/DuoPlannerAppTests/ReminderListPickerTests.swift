@@ -206,6 +206,7 @@ struct ReminderListPickerTests {
             migrationPlan: DuoPlannerMigrationPlan.self,
             configurations: ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
         )
+        HostedTestStores.retain(container)
         let router = PlannerRouter(activeSpread: day)
         let frames = PickerFrameBox()
         let host = try HostedTodaySpread(size: CGSize(width: 390, height: 844)) {

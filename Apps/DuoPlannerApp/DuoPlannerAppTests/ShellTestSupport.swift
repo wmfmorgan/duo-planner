@@ -6,6 +6,15 @@ import DuoPlannerCore
 @testable import DuoPlannerApp
 
 @MainActor
+enum HostedTestStores {
+    private static var containers: [ModelContainer] = []
+
+    static func retain(_ container: ModelContainer) {
+        containers.append(container)
+    }
+}
+
+@MainActor
 final class HostedShell {
     let router: PlannerRouter
     let scene: UIWindowScene
@@ -22,6 +31,7 @@ final class HostedShell {
         let schema = Schema(versionedSchema: DuoPlannerSchemaV3.self)
         let config = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
         container = try ModelContainer(for: schema, migrationPlan: DuoPlannerMigrationPlan.self, configurations: config)
+        HostedTestStores.retain(container)
         scene = try activeScene()
         window = UIWindow(windowScene: scene)
         window.rootViewController = UIHostingController(

@@ -352,7 +352,7 @@ struct TodayCalendarTimelineTests {
         let now = try #require(day.dateInterval()?.start.addingTimeInterval(3_600))
         let provider = CountingCalendarEventProvider(status: .notDetermined)
         let (_, container) = try makeGoalRepository()
-        defer { _ = container }
+        HostedTestStores.retain(container)
         let router = PlannerRouter(activeSpread: day)
         let frames = CalendarFrameBox()
         let host = try HostedTodaySpread(size: CGSize(width: 669, height: 951)) {
@@ -572,8 +572,7 @@ private func makeFixture(
                 } right: {
                     TodayGoalsTasksPane(
                         period: day,
-                        session: session,
-                        taskRepository: taskRepo
+                        session: session
                     )
                 }
             }
