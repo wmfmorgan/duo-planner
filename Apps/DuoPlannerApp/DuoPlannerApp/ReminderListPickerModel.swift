@@ -22,26 +22,18 @@ final class ReminderListPickerModel {
             seededSelection = true
         }
         switch await session.reminderAuthStatus() {
-        case .notDetermined:
-            pickerState = .connect
-        case .denied:
-            pickerState = .denied
+        case .notDetermined: pickerState = .connect
+        case .denied: pickerState = .denied
         case .fullAccess:
             do {
                 let lists = try await session.availableReminderLists()
                 pickerState = lists.isEmpty ? .empty : .lists(lists)
-            } catch {
-                pickerState = .failed
-            }
+            } catch { pickerState = .failed }
         }
     }
 
     func toggle(_ id: String) {
-        if selected.contains(id) {
-            selected.remove(id)
-        } else {
-            selected.insert(id)
-        }
+        if selected.contains(id) { selected.remove(id) } else { selected.insert(id) }
     }
 
     func connect() async {

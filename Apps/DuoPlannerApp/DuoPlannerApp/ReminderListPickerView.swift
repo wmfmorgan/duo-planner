@@ -10,8 +10,6 @@ enum PickerState {
 }
 
 struct ReminderListPickerView: View {
-    var session: SpreadSession
-    var period: PeriodKey
     var presentation: ReminderListPickerPresentation
     var router: PlannerRouter?
     @Environment(\.dismiss) private var dismiss
@@ -25,8 +23,6 @@ struct ReminderListPickerView: View {
         presentation: ReminderListPickerPresentation,
         router: PlannerRouter? = nil
     ) {
-        self.session = session
-        self.period = period
         self.presentation = presentation
         self.router = router
         _model = State(initialValue: ReminderListPickerModel(session: session, period: period))
@@ -58,9 +54,9 @@ struct ReminderListPickerView: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
                 }
-                copy("Choose which lists show in Today's Tasks.", font: .body, ink: TodayInk.secondary, id: "reminder-lists-helper")
+                Self.copy("Choose which lists show in Today's Tasks.", font: .body, ink: TodayInk.secondary, id: "reminder-lists-helper")
                 stateBody
-                copy(
+                Self.copy(
                     "Your lists stay in Reminders. Duo Planner only reads the lists you choose.",
                     font: .footnote,
                     ink: TodayInk.secondary,
@@ -93,38 +89,44 @@ struct ReminderListPickerView: View {
             ProgressView()
                 .frame(maxWidth: .infinity, minHeight: 44)
         case .connect:
-            stateCard(
+            TodayCalendarTimelinePane.card(
                 "See today's reminders here",
                 "Show reminders from the lists you choose, and check them off here.",
                 "Connect Reminders",
-                "reminder-lists-connect"
+                "reminder-lists-connect",
+                cardID: "reminder-lists-card",
+                posture: posture
             ) {
                 Task { await model.connect() }
             }
         case .denied:
-            stateCard(
+            TodayCalendarTimelinePane.card(
                 "Reminders access is off",
                 "To see today's reminders, allow access to Reminders in Settings.",
                 "Open Settings",
-                "reminder-lists-open-settings"
+                "reminder-lists-open-settings",
+                cardID: "reminder-lists-card",
+                posture: posture
             ) {
                 if let url = URL(string: UIApplication.openSettingsURLString) {
                     UIApplication.shared.open(url)
                 }
             }
         case .failed:
-            stateCard(
+            TodayCalendarTimelinePane.card(
                 "Couldn't load your lists",
                 "Check your connection to Reminders and try again.",
                 "Try Again",
-                "reminder-lists-try-again"
+                "reminder-lists-try-again",
+                cardID: "reminder-lists-card",
+                posture: posture
             ) {
                 Task { await model.prepare() }
             }
         case .empty:
             VStack(alignment: .leading, spacing: 8) {
-                copy("No lists in Reminders", font: .headline, ink: TodayInk.primary, id: "reminder-lists-empty-title")
-                copy(
+                Self.copy("No lists in Reminders", font: .headline, ink: TodayInk.primary, id: "reminder-lists-empty-title")
+                Self.copy(
                     "Create a list in the Reminders app, then come back here.",
                     font: .body,
                     ink: TodayInk.secondary,
@@ -137,52 +139,13 @@ struct ReminderListPickerView: View {
         }
     }
 
-    private func copy(_ text: String, font: Font, ink: Color, id: String) -> some View {
+    static func copy(_ text: String, font: Font, ink: Color, id: String) -> some View {
         TodayCopy.text(text)
             .font(font)
             .foregroundStyle(ink)
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityIdentifier(id)
             .todayMeasured(id)
-    }
-
-    private func stateCard(
-        _ title: String, _ message: String, _ button: String, _ id: String,
-        action: @escaping () -> Void
-    ) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            TodayCopy.text(title)
-                .font(.headline)
-                .foregroundStyle(TodayInk.primary)
-                .fixedSize(horizontal: false, vertical: true)
-            TodayCopy.text(message)
-                .font(.body)
-                .foregroundStyle(TodayInk.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-            Button(action: action) {
-                TodayCopy.text(button)
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(.white)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, posture.isNarrowTwoPane ? 4 : 12)
-                    .frame(maxWidth: posture.isNarrowTwoPane ? .infinity : nil, minHeight: 44)
-            }
-            .frame(minWidth: 44, minHeight: 44)
-            .background(TodayInk.accent, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .accessibilityIdentifier(id)
-            .todayMeasured(id)
-        }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .stroke(TodayInk.hairline, lineWidth: 1)
-        )
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("reminder-lists-card")
-        .todayMeasured("reminder-lists-card")
     }
 
     private func listRows(_ lists: [ReminderList]) -> some View {
