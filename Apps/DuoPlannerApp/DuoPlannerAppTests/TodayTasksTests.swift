@@ -95,10 +95,10 @@ struct TodayTasksTests {
         )
         defer { fixture.close() }
         #expect(await fixture.waitUntilIdentifier("today-reminder-check-milk"))
-        #expect(await fixture.session.toggleReminder(id: "milk") == false)
+        #expect(await fixture.session.toggleReminder(id: "milk") == .failed)
         #expect(fixture.session.reminderGroups.dueToday.map(\ReminderItem.isCompleted) == [false])
         #expect(fixture.session.lastErrorMessage == nil)
-        #expect(await fixture.session.toggleReminder(id: "milk") == false)
+        #expect(await fixture.session.toggleReminder(id: "milk") == .failed)
         #expect(fixture.session.reminderGroups.dueToday.map(\ReminderItem.isCompleted) == [false])
     }
 

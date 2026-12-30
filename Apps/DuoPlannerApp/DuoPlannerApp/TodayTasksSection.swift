@@ -163,11 +163,14 @@ struct TodayTasksSection: View {
 
     private func toggle(_ item: ReminderItem) async {
         let becomingComplete = !item.isCompleted
-        guard await session.toggleReminder(id: item.id) else {
+        switch await session.toggleReminder(id: item.id) {
+        case .written:
+            if becomingComplete { doneHaptic += 1 } else { undoHaptic += 1 }
+        case .failed:
             showToast(SpreadSession.updateReminderErrorMessage)
-            return
+        case .ignored:
+            break
         }
-        if becomingComplete { doneHaptic += 1 } else { undoHaptic += 1 }
     }
 
     @ViewBuilder private var toastBanner: some View {
