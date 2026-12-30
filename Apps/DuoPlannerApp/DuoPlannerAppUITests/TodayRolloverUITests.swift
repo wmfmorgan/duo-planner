@@ -160,6 +160,34 @@ final class TodayRolloverUITests: XCTestCase {
         return status
     }
 
+    func testNarrowTwoPaneVoiceOverReadsTitleStatusDomainThenProgress() {
+        assertVoiceOverOrder(contentSizeCategory: nil)
+        assertVoiceOverOrder(contentSizeCategory: "UICTContentSizeCategoryExtraExtraExtraLarge")
+    }
+
+    private func assertVoiceOverOrder(contentSizeCategory: String?) {
+        launchRollover(contentSizeCategory: contentSizeCategory)
+        unfoldForTwoPanes()
+        let row = app.descendants(matching: .any).matching(
+            NSPredicate(format: "identifier BEGINSWITH %@", "today-goal-row-")
+        ).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "Goal row missing")
+        let goalID = String(row.identifier.dropFirst("today-goal-row-".count))
+        let wanted = [
+            "today-goal-title-\(goalID)",
+            "today-goal-status-\(goalID)",
+            "today-goal-domain-\(goalID)",
+            "today-goal-progress-\(goalID)"
+        ]
+        var order: [String] = []
+        let descendants = row.descendants(matching: .any)
+        for index in 0..<descendants.count {
+            let identifier = descendants.element(boundBy: index).identifier
+            if wanted.contains(identifier) { order.append(identifier) }
+        }
+        XCTAssertEqual(order, wanted)
+    }
+
     func testNarrowTwoPaneSliceATextStaysInsidePaneBounds() {
         assertSliceATextInsidePanes(contentSizeCategory: nil)
         assertSliceATextInsidePanes(contentSizeCategory: "UICTContentSizeCategoryAccessibilityXL")

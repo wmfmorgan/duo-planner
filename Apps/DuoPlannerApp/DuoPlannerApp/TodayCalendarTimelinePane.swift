@@ -13,7 +13,6 @@ struct TodayCalendarTimelinePane: View {
     @Environment(\.todayNarrowTwoPane) private var narrowTwoPane
     @ScaledMetric(relativeTo: .caption) private var hourLabelBand: CGFloat = 16
     @ScaledMetric(relativeTo: .caption2) private var gutterLabelBand: CGFloat = 16
-    @ScaledMetric(relativeTo: .caption) private var eventLine: CGFloat = 20
 
 
     var body: some View {
@@ -91,8 +90,8 @@ struct TodayCalendarTimelinePane: View {
         let labelBand = narrowTwoPane ? hourLabelBand : gutterLabelBand
         let inset = labelsAboveLine ? labelBand : 0
         let gridHeight = CGFloat(range.hourCount) * hourHeight
-        let grown = grownHeights(placed)
-        let lastBottom = placed.map { CGFloat($0.y) + (grown[$0.id] ?? CGFloat($0.height)) }.max() ?? 0
+        let grown = grownHeights(placed, gridHeight: gridHeight)
+        let lastBottom = placed.map { CGFloat($0.y) + (grown[$0.id]?.height ?? CGFloat($0.height)) }.max() ?? 0
         let height = max(gridHeight, lastBottom) + inset
         return HStack(alignment: .top, spacing: narrowTwoPane ? 0 : 8) {
             VStack(alignment: .trailing, spacing: 0) {
@@ -145,7 +144,7 @@ struct TodayCalendarTimelinePane: View {
                     }
                     ForEach(placed, id: \.id) { item in
                         if let event = session.events.first(where: { $0.id == item.id }) {
-                            eventBlock(event, item, width: proxy.size.width, maxHeight: grown[item.id] ?? CGFloat(item.height), inset: inset)
+                            eventBlock(event, item, width: proxy.size.width, fit: grown[item.id] ?? BlockFit(height: CGFloat(item.height), titleLines: 2, verticalPadding: 6), inset: inset)
                         }
                     }
                 }
@@ -153,26 +152,12 @@ struct TodayCalendarTimelinePane: View {
         }.frame(height: height)
     }
 
-    private func grownHeights(_ placed: [CalendarTimelineLayout.TimedPlacement]) -> [String: CGFloat] {
-        var result: [String: CGFloat] = [:]
+    private func grownHeights(_ placed: [CalendarTimelineLayout.TimedPlacement], gridHeight: CGFloat) -> [String: BlockFit] {
+        var result: [String: BlockFit] = [:]
         for item in placed {
-            let nextY = placed
-                .filter { $0.column == item.column && $0.y > item.y }
-                .map { CGFloat($0.y) }
-                .min()
-            let slot = nextY.map { max($0 - CGFloat(item.y) - 2, 0) }
-            let duration = max(CGFloat(item.height) - 2, 0)
-            if let slot {
-                if slot + 1 >= eventBlockTwoLines {
-                    result[item.id] = min(max(duration, eventBlockTwoLines), slot)
-                } else if slot + 1 >= eventBlockMinimum {
-                    result[item.id] = min(max(duration, eventBlockMinimum), slot)
-                } else {
-                    result[item.id] = min(slot, 12 + eventLine)
-                }
-            } else {
-                result[item.id] = max(duration, eventBlockTwoLines)
-            }
+            let nextY = placed.filter { $0.column == item.column && $0.y > item.y }.map { CGFloat($0.y) }.min() ?? gridHeight
+            let available = max(nextY - CGFloat(item.y) - 2, 0)
+            result[item.id] = Self.blockFit(available: available, duration: CGFloat(item.height), typeSize: dynamicTypeSize, narrowTwoPane: narrowTwoPane)
         }
         return result
     }
@@ -181,7 +166,7 @@ struct TodayCalendarTimelinePane: View {
         _ hour: Int,
         range: CalendarTimelineLayout.HourRange,
         placed: [CalendarTimelineLayout.TimedPlacement],
-        grown: [String: CGFloat],
+        grown: [String: BlockFit],
         hourHeight: CGFloat,
         inset: CGFloat
     ) -> Bool {
@@ -189,7 +174,7 @@ struct TodayCalendarTimelinePane: View {
         let bandHeight = narrowTwoPane ? hourLabelBand : gutterLabelBand
         let band = CGRect(x: 0, y: lineY - bandHeight, width: 10_000, height: bandHeight)
         return placed.contains { item in
-            let height = grown[item.id] ?? CGFloat(item.height)
+            let height = grown[item.id]?.height ?? CGFloat(item.height)
             return CGRect(x: 0, y: CGFloat(item.y) + inset, width: 10_000, height: height).intersects(band)
         }
     }
@@ -198,12 +183,13 @@ struct TodayCalendarTimelinePane: View {
         _ event: CalendarEventItem,
         _ item: CalendarTimelineLayout.TimedPlacement,
         width: CGFloat,
-        maxHeight: CGFloat,
+        fit: BlockFit,
         inset: CGFloat
     ) -> some View {
         let columnWidth = width / CGFloat(max(item.columnCount, 1))
-        let showsTitle = maxHeight > 12 + eventLine + 4
-        let drawnHeight = showsTitle ? maxHeight : min(maxHeight, 12 + eventLine)
+        let showsTitle = fit.titleLines > 0
+        let drawnHeight = fit.height
+        let maxHeight = fit.height
         return HStack(alignment: .top, spacing: 6) {
             event.bar.frame(width: 4)
             VStack(alignment: .leading, spacing: 2) {
@@ -211,7 +197,7 @@ struct TodayCalendarTimelinePane: View {
                     .todayMeasured("today-event-time-\(event.id)")
                 if showsTitle {
                     Text(event.title).font(.caption.weight(.medium)).foregroundStyle(CalendarInk.primary)
-                        .lineLimit(2)
+                        .lineLimit(fit.titleLines)
                         .truncationMode(.tail)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .todayMeasured("today-event-title-\(event.id)")
@@ -219,7 +205,8 @@ struct TodayCalendarTimelinePane: View {
             }
             Spacer(minLength: 0)
         }
-        .padding(6)
+        .padding(.horizontal, 6)
+        .padding(.vertical, fit.verticalPadding)
         .frame(width: max(columnWidth - 4, 0), alignment: .topLeading)
         .frame(minHeight: drawnHeight, maxHeight: maxHeight, alignment: .topLeading)
         .background(event.fill, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
@@ -231,8 +218,43 @@ struct TodayCalendarTimelinePane: View {
         .padding(.top, CGFloat(item.y) + inset)
     }
 
-    private var eventBlockMinimum: CGFloat { 12 + eventLine * 2 + 2 }
-    private var eventBlockTwoLines: CGFloat { eventBlockMinimum + eventLine }
+    static func titleLineHeight(for typeSize: DynamicTypeSize) -> CGFloat {
+        UIFont.preferredFont(forTextStyle: .caption1, compatibleWith: traits(typeSize)).lineHeight
+    }
+
+    static func blockNeed(lines: Int, typeSize: DynamicTypeSize, narrowTwoPane: Bool, padding: CGFloat = 12) -> CGFloat {
+        let timeStyle: UIFont.TextStyle = narrowTwoPane ? .caption1 : .caption2
+        let time = UIFont.preferredFont(forTextStyle: timeStyle, compatibleWith: traits(typeSize)).lineHeight
+        return padding + time + CGFloat(lines) * titleLineHeight(for: typeSize)
+    }
+
+    static func blockFit(available: CGFloat, duration: CGFloat, typeSize: DynamicTypeSize, narrowTwoPane: Bool) -> BlockFit {
+        let two = blockNeed(lines: 2, typeSize: typeSize, narrowTwoPane: narrowTwoPane)
+        let one = blockNeed(lines: 1, typeSize: typeSize, narrowTwoPane: narrowTwoPane)
+        if two <= available { return BlockFit(height: two, titleLines: 2, verticalPadding: 6) }
+        if one <= available { return BlockFit(height: one, titleLines: 1, verticalPadding: 6) }
+        if one <= available + 4 { return BlockFit(height: available, titleLines: 1, verticalPadding: 4) }
+        let timeOnly = blockNeed(lines: 0, typeSize: typeSize, narrowTwoPane: narrowTwoPane)
+        return BlockFit(height: min(available, max(duration, timeOnly)), titleLines: 0, verticalPadding: 6)
+    }
+
+    private static func traits(_ typeSize: DynamicTypeSize) -> UITraitCollection {
+        let category: UIContentSizeCategory = switch typeSize {
+        case .xSmall: .extraSmall
+        case .small: .small
+        case .medium: .medium
+        case .large: .large
+        case .xLarge: .extraLarge
+        case .xxLarge: .extraExtraLarge
+        case .xxxLarge: .extraExtraExtraLarge
+        case .accessibility1: .accessibilityMedium
+        case .accessibility2: .accessibilityLarge
+        case .accessibility3: .accessibilityExtraLarge
+        case .accessibility4: .accessibilityExtraExtraLarge
+        default: .accessibilityExtraExtraExtraLarge
+        }
+        return UITraitCollection(preferredContentSizeCategory: category)
+    }
 
     @ViewBuilder
     private func eventTime(_ event: CalendarEventItem) -> some View {
@@ -327,6 +349,12 @@ struct TodayCalendarTimelinePane: View {
         if h == 0 { return "12 AM" }; if h < 12 { return "\(h) AM" }; if h == 12 { return "12 PM" }
         return "\(h - 12) PM"
     }
+}
+
+struct BlockFit {
+    var height: CGFloat
+    var titleLines: Int
+    var verticalPadding: CGFloat
 }
 
 enum CalendarInk {

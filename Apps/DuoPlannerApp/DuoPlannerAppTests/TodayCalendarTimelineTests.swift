@@ -224,7 +224,7 @@ struct TodayCalendarTimelineTests {
         let first = try #require(fixture.measuredFrame("today-event-first"))
         let second = try #require(fixture.measuredFrame("today-event-second"))
         #expect(!first.intersects(second))
-        #expect(second.minY >= first.maxY + 1)
+        #expect(second.minY >= first.maxY + 2)
         for hour in 7..<20 {
             guard let label = fixture.measuredFrame("today-hour-label-\(hour)") else { continue }
             #expect(!label.intersects(first) && !label.intersects(second))
@@ -255,8 +255,9 @@ struct TodayCalendarTimelineTests {
         #expect(fixture.measuredFrame("today-hour-label-10") == nil)
     }
 
-    @Test(arguments: [false, true])
-    func shortEveningBlockShowsATitleLineWhenTheNextEventLeavesRoom(onePaneAX5: Bool) async throws {
+    @Test(arguments: [DynamicTypeSize.large, .xxxLarge, .accessibility5])
+    func shortEveningBlockShowsATitleLineWhenTheNextEventLeavesRoom(typeSize: DynamicTypeSize) async throws {
+        let onePaneAX5 = typeSize == .accessibility5
         let size = onePaneAX5 ? CGSize(width: 390, height: 844) : CGSize(width: 444, height: 669)
         let day = try #require(PeriodKey(rawValue: "2026-04-15"))
         let start = try #require(day.dateInterval()?.start.addingTimeInterval(18 * 3_600 + 45 * 60))
@@ -271,7 +272,7 @@ struct TodayCalendarTimelineTests {
             size: size,
             posture: onePaneAX5 ? .folded : unfoldedLayout(size: size, division: nil),
             paneOnly: onePaneAX5,
-            typeSize: onePaneAX5 ? .accessibility5 : .xxxLarge
+            typeSize: typeSize
         )
         defer { fixture.host.close() }
         #expect(await fixture.waitUntilIdentifier("today-event-plan"))
@@ -280,16 +281,26 @@ struct TodayCalendarTimelineTests {
         let block = try #require(fixture.measuredFrame("today-event-plan"))
         let next = try #require(fixture.measuredFrame("today-event-review"))
         let time = try #require(fixture.measuredFrame("today-event-time-plan"))
-        #expect(next.minY >= block.maxY + 1)
+        #expect(next.minY >= block.maxY + 2)
         #expect(time.minY >= block.minY - 1)
         #expect(time.maxY <= block.maxY + 1)
         #expect(time.height > 8)
-        let room = next.minY - block.minY - 2
-        let titleLine = measuredCalendarWordWidth("Neighborhood", style: .caption1, weight: .medium, typeSize: onePaneAX5 ? .accessibility5 : .xxxLarge)
-        if room + 1 >= time.height + titleLine + 14 {
+        let available = next.minY - block.minY - 2
+        let fit = TodayCalendarTimelinePane.blockFit(
+            available: available,
+            duration: 45 * 56 / 60,
+            typeSize: typeSize,
+            narrowTwoPane: !onePaneAX5
+        )
+        if typeSize == .xxxLarge { #expect(fit.titleLines == 1) }
+        if typeSize == .accessibility5 { #expect(fit.titleLines == 0) }
+        if typeSize == .large { #expect(fit.titleLines >= 1) }
+        if fit.titleLines > 0 {
             #expect(await fixture.waitUntilIdentifier("today-event-title-plan"))
             let title = try #require(fixture.measuredFrame("today-event-title-plan"))
-            #expect(title.height > 8)
+            let line = TodayCalendarTimelinePane.titleLineHeight(for: typeSize)
+            #expect(title.height + 1 >= line * CGFloat(fit.titleLines) - 2)
+            #expect(title.height <= line * CGFloat(fit.titleLines) + 2)
             #expect(title.minY >= block.minY - 1)
             #expect(title.maxY <= block.maxY + 1)
         } else {

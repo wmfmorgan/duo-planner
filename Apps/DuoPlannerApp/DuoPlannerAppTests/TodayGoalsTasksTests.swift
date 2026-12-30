@@ -208,32 +208,6 @@ struct TodayGoalsTasksTests {
         }
     }
 
-    @Test(arguments: [DynamicTypeSize.large, .xxxLarge])
-    func narrowTwoPaneVoiceOverReadsTitleStatusDomainThenProgress(typeSize: DynamicTypeSize) async throws {
-        let size = CGSize(width: 444, height: 669)
-        let fixture = try await makeFixture(
-            size: size,
-            posture: unfoldedLayout(size: size, division: nil),
-            typeSize: typeSize
-        )
-        defer { fixture.host.close() }
-        let goal = try #require(fixture.session.goals.first { $0.title == "Ship pane" })
-        #expect(await fixture.waitUntilIdentifier("today-goal-row-\(goal.id.uuidString)"))
-        let titleID = "today-goal-title-\(goal.id.uuidString)"
-        let statusID = "today-goal-status-\(goal.id.uuidString)"
-        let domainID = "today-goal-domain-\(goal.id.uuidString)"
-        let progressID = "today-goal-progress-\(goal.id.uuidString)"
-        let percentID = "today-goal-percent-\(goal.id.uuidString)"
-        let order = accessibilityIdentifiers(in: fixture.host.window).filter {
-            [titleID, statusID, domainID, progressID, percentID].contains($0)
-        }
-        #expect(order.count >= 4)
-        #expect(Array(order.prefix(3)) == [titleID, statusID, domainID])
-        let tail = Array(order.dropFirst(3))
-        #expect(tail.contains(progressID))
-        #expect(tail.allSatisfy { $0 == progressID || $0 == percentID })
-    }
-
     @Test func twoPaneGoalsKeepsSystemScrollIndicators() async throws {
         let fixture = try await makeFixture(
             size: CGSize(width: 951, height: 669),
@@ -368,27 +342,6 @@ private func makeFixture(
         .environment(\.dynamicTypeSize, typeSize)
     }
     return PaneFixture(host: host, session: session, container: container, frames: frames, tasks: seededTasks, router: router)
-}
-
-@MainActor
-private func accessibilityIdentifiers(in root: NSObject) -> [String] {
-    var found: [String] = []
-    if let id = (root as? UIAccessibilityIdentification)?.accessibilityIdentifier, !id.isEmpty {
-        found.append(id)
-    }
-    let count = root.accessibilityElementCount()
-    if count > 0 && count != NSNotFound {
-        for index in 0..<count {
-            if let child = root.accessibilityElement(at: index) as? NSObject {
-                found.append(contentsOf: accessibilityIdentifiers(in: child))
-            }
-        }
-    } else if let view = root as? UIView {
-        for subview in view.subviews {
-            found.append(contentsOf: accessibilityIdentifiers(in: subview))
-        }
-    }
-    return found
 }
 
 @MainActor
