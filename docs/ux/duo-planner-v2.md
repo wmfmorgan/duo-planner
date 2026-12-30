@@ -377,6 +377,135 @@ Superseded explorations, not for build: R2 `1fd785236065452689f2377d2d0a3833`, R
 
 ---
 
+## 4.11 Goals tab (MVP1)
+
+Light mode only. Existing tokens (§2), 44×44pt targets (§3.3), and the §3.1 narrow two-pane rules apply: panes under 320pt inset text 20pt, controls that share a row move to their own row before text wraps, static copy never breaks inside a word or hyphenates, and Dynamic Type in narrow two-pane is capped at xxxLarge.
+
+### 4.11.1 Left pane controls (D3, D11, D12)
+
+Stays:
+- Pane title `Goals` (`.largeTitle.bold()` two panes, `.title.bold()` one pane). Named difference: the frames read "Goals · Strategic Backlog".
+- Timeframe pills `All | Life | Year | Qtr | Month | Week | Day`. They stay.
+- Quick-Add (§4.1), placeholder `Add goal…`, leading `+`.
+- The tree card.
+
+Goes (MVP1 out of scope or undefined):
+- Search field.
+- `All 8 Domains` and `Active` filter menus.
+- The `…` "Tree options" button (no action is defined for it).
+- `Spread: Week 51 ›` in the inspector header.
+- Domain pills on rows and in the inspector.
+
+**What the pills do.** They are timeframe jumps (SAD §3: "Timeframe jumps move into the Goals tab"). They do not filter. The D3 prototype script hides rows of other levels; that is not the build.
+- `All` scrolls the tree to the top.
+- A level pill scrolls the tree so the first goal of that level is at the top. Nothing is hidden, and the selection does not change.
+- If no goal has that level, the tree does not move and VoiceOver announces `No <Level> goals.` (for `Qtr`, `No Quarter goals.`).
+- The selected pill also sets the level of a new root goal made with Quick-Add (§4.11.5).
+- Style as D3: selected fill `accent.primary` with white text; unselected `bg.secondary` fill, `ink.secondary` text. Each pill is at least 44pt tall with a 44pt hit area (the frames draw 36px; build 44pt).
+- Layout: one row that scrolls horizontally when the pills don't fit. In narrow two-pane the pills wrap onto more rows instead, so no pill is clipped (G2b).
+- VoiceOver: each pill is a button with the selected trait when chosen. Labels `All`, `Life`, `Year`, `Quarter`, `Month`, `Week`, `Day`. Hints: `Scrolls to the top of the goals.` and `Scrolls to the first <Level> goal.`
+
+### 4.11.2 Tree rows
+
+The tree is a depth-first outline: each goal, then its children in `GoalCascade.ordered` order.
+
+- **Indent follows tree depth, not level.** 16pt per depth, as D3 steps (depth 1 `pl-8`, then +16px per depth). Depth 0 is a root.
+- **Narrow two-pane (pane content under 320pt):** 8pt per depth, capped at depth 3 (24pt). Deeper rows stay at 24pt; the level label carries the level.
+- **No collapse.** D3, D11 and D12 draw no disclosure chevrons, so every row is always expanded. No chevron, and no expand/collapse VoiceOver action.
+- **Level label on every row,** as D3 draws, not only where a level is skipped. Labels: `Life`, `Year`, `Quarter`, `Month`, `Week`, `Day`. A Day goal whose parent is also a Day goal reads `Day → Day` (D3). Style: `.caption.weight(.semibold)`, `ink.secondary`, `bg.secondary` fill, 4pt corners.
+- **Row contents:** leading status circle (§4.4 list behaviour: tap marks `Done`; tap on `Done` or `Cancelled` returns `To Do`; touch and hold opens the four-status menu), level label, title, trailing rollup. Rows with active descendants show the percent and the 6pt rollup bar (§4.3). Rows without show the percent, or `Done` in `#15803D` when Done. A Cancelled title is struck through, `ink.tertiary`.
+- **Narrow two-pane rows** follow §4.4 narrow goal rows: the title first at full row width; under it a meta row starting with the status circle, then the level label, then the rollup. If the meta row doesn't fit, the label wraps to its own line and the circle stays first.
+- **Selected row** (two panes): `accent.tint` fill with a 4pt `accent.primary` leading bar, as D3.
+- Tapping a row selects it: two panes show it in the inspector; one pane pushes the inspector (`‹ Goals`, §3.2).
+- **VoiceOver:** `"<Title>, <Level> goal, status <Status>, <Percent>% complete, <Done> of <Active> active steps done"`; for `Day → Day`, `"<Title>, Day sub-goal of a Day goal, …"`. Depth is read as `"level <depth + 1>"`. Actions: `Mark To Do`, `Mark Doing`, `Mark Done`, `Mark Cancelled`. No domain in MVP1.
+
+### 4.11.3 Trimmed inspector (detail)
+
+Top to bottom:
+1. **Ancestor strip** (§4.2), kept. Crumbs read `<Level>: <Title>`, joined by `›`. Hidden for a root goal.
+2. **Parent-done banner** (§4.3) when it applies. It ships in PR 3.
+3. **Title card:** title (`.title2.weight(.semibold)`); under it the level label and the period (`Life`, `2027`, `Q1 2027`, `Mar 2027`, `Week 51, 2026`, `Wed, Dec 30`); then the status control.
+4. **Status: the §4.4 inspector 4-segment control** `To Do | Doing | Done | Cancelled`, not the circle. Selected segment `accent.primary` fill, white text. At accessibility sizes it becomes a vertical stacked picker (§5.1). VoiceOver: a picker; each segment `"Status, <Status>"` with the selected trait.
+5. **Live recursive rollup** (§4.3), kept. Label `LIVE RECURSIVE ROLLUP`. Line: `<Done> of <Active> active steps done`, plus ` · <N> Cancelled excluded from denominator` when N > 0. A goal with no active descendants shows its own status instead.
+6. **Child goals:** label `CHILD GOALS (<N>)`, direct children only, each with status circle, title and trailing rollup or status. Tapping a child selects it. The `Add child goal…` row (§4.11.4) sits under the list from PR 2.
+7. **Delete**, at the bottom (§4.11.6), from PR 3.
+
+`Edit` is a plain `accent.primary` text button, trailing in the inspector header (two panes) or the navigation bar (one pane), 44pt hit area. VoiceOver label `Edit`, hint `Edits the title, level, period and parent.`
+
+Not shown in MVP1: domain pill, SMART Description, Motivation, Future Me, tags, linked tasks, Spread jump, the `…` button.
+
+**Two panes with nothing selected:** the inspector shows `Select a goal` (`.headline`, `ink.secondary`, centred).
+
+### 4.11.4 Add and edit
+
+**Adding stays title-only (§4.1).** Return creates the goal at once, with no picker.
+- **Quick-Add in the tree** makes a root goal. Level = the selected pill; when the pill is `All`, level `Day` (§4.11.5). Period = the current period of that level.
+- **`Add child goal…` in the inspector** makes a child of the inspected goal. Placeholder `Add child goal…` (named difference: D3 reads "inherits Health & defaults", which is MVP2 content). Level = the next level below the parent; under a Day parent it is `Day` (Day→Day). Period = the period of that level that contains today when it lies inside the parent's period, otherwise the first period of that level inside the parent's period. A Day→Day child takes its parent's day.
+- In two panes the new goal is selected in the inspector; in one pane it is selected in the tree and opens on tap.
+
+**Editing** opens from `Edit`. It replaces the inspector content in the same pane (two panes) or pushes one screen from the inspector (one pane). No sheet, no stacked modal (§3.3). Header: leading `Cancel`, title `Edit Goal`, trailing `Save` (semibold). In narrow two-pane, `Cancel` and `Save` take their own row and `Edit Goal` sits on one line below (G2b). Fields, top to bottom (G1, G2b):
+
+1. **TITLE**: text field.
+2. **LEVEL**: six capsules `Life | Year | Quarter | Month | Week | Day`, wrapping as needed, each 44pt. Selected: `accent.primary` fill, white text. Unavailable: `bg.secondary` fill, `ink.tertiary` text, not tappable. Footnote under the row when any level is unavailable, for example `Its parent is a Year goal, so it must be Quarter or lower.` Under a Day parent: `Its parent is a Day goal, so it must be a Day goal.`
+3. **PERIOD**:
+   - Life: no control; the row reads `Life goals have no period.`
+   - Year, Quarter, Month, Week: a stepper row, leading `chevron.left`, centred period, trailing `chevron.right`, with the date span as a footnote (`Jan 1 – Mar 31, 2027`). Labels: `2027`, `Q1 2027`, `Mar 2027`, `Week 51, 2026`. Weeks are ISO weeks.
+   - Day: a native graphical date picker.
+   - A Day goal whose parent is a Day goal on the same day shows its day as fixed text with `Same day as its parent.` It moves by re-dating the parent (Decisions 2026-12-29).
+   - Stepper buttons stop at the parent's period bounds. VoiceOver: buttons `Previous <level>` / `Next <level>`; the value is a header.
+4. **PARENT**: a grouped list. First row `None (top level)`. Then each valid parent as `<Level> · <Title>`, ordered by level, then `GoalCascade.ordered`. The current parent has a trailing `accent.primary` checkmark and `accent.tint` fill. Footnote: `Only goals above <Level> whose period contains <period> are listed.` When the level is Day: `Only goals whose period contains <day> are listed.` If there are none: `No goal can be its parent. It can stay at the top level.`
+
+**Valid parents** (SAD §4 cascade invariants, `parentCandidates`):
+- The parent's level is strictly above the goal's level. Skipped levels are fine: a Day goal may sit under a Quarter or Life goal.
+- Day→Day: a Day goal may sit under a Day goal.
+- Nothing but a Day goal may sit under a Day goal.
+- The goal's period must lie inside the parent's period. A Day→Day child must share its parent's day, unless rollover already split them (ADR-13); that pair stays valid.
+- Not the goal itself, not a descendant, not a Cancelled goal (the current parent stays listed).
+- The deepest descendant may not end up deeper than depth 6 (max display depth 6).
+- `None (top level)` is always allowed.
+
+**Changing the level** keeps the goal's dates where it can: the new period is the one of the new level that contains the old period's start (or today when moving from Life), then clamped into the parent's period. If the new level would break a child (a child not below it, or a child's period outside it), `Save` is disabled and the footnote reads `Can't change to <Level>: <N> sub-goals wouldn't fit.` (`1 sub-goal wouldn't fit.`)
+
+**Changing the parent** keeps the period if it fits; otherwise the period moves to the nearest period of the same level inside the new parent, and the footnote reads `Period moves to <period> to fit the new parent.`
+
+**Re-dating a Day parent** moves its same-day sub-goals with it, Done and Cancelled included (Decisions 2026-12-29). Before `Save`, a footnote reads `<N> sub-goals on this day will move with it.` (`1 sub-goal on this day will move with it.`)
+
+`Save` is disabled while the title is empty. `Cancel` discards the edits. VoiceOver labels: `Title`, `Level, <Level>` (unavailable levels add `, unavailable`), `Parent, <Level>, <Title>` or `Parent, none, top level`, `Cancel`, `Save`.
+
+### 4.11.5 Default period for a new root goal
+
+- Pill `All`: the new root is a **Day goal for today**. Today Quick-Add already makes Day goals for today, and a Day goal can be moved to any level or period in Edit.
+- A level pill: that level, in the current period (this year, quarter, month, week, or today). `Life` has no period.
+
+### 4.11.6 Empty tree and delete
+
+**Empty tree** (no goals): in place of the tree card, centred, `No goals yet` (`.headline`, `ink.primary`) and `Add a goal above to start your tree.` (`.subheadline`, `ink.secondary`). Quick-Add and the pills stay. VoiceOver reads both lines as static text.
+
+**Delete** sits at the bottom of the inspector, after the child goals, leading aligned, plain text in `semantic.destructive` `#BA1A1A`, 44pt tall, scrolling with the content (D3).
+- With descendants: `Delete Subtree (<N> descendants)…`; `Delete Subtree (1 descendant)…`
+- With none: `Delete Goal…`
+- VoiceOver label `Delete subtree, <N> descendants` / `Delete goal`, hint `Asks for confirmation.`
+
+**Confirmation** is a native destructive alert (§4.7):
+- N > 1: `Delete "<Title>" and its <N> descendant goals? This removes them from this device and iCloud.`
+- N = 1: `Delete "<Title>" and its 1 descendant goal? This removes them from this device and iCloud.`
+- N = 0: `Delete "<Title>"? This removes it from this device and iCloud.`
+- Buttons: `Delete Subtree` (destructive) when N > 0, `Delete` (destructive) when N = 0, and `Cancel`.
+
+After deleting, two panes select the deleted goal's parent, or show `Select a goal` if it was a root; one pane returns to the tree.
+
+### 4.11.7 Today rows
+
+§4.4: a Today goal row opens that goal once the Goals tab and its detail view are built. So tapping a Today goal row opens it in the Goals inspector when PR 1 lands. It does not wait for MVP2.
+
+### 4.11.8 Split across the 3 PRs
+
+- **PR 1, tree/selection/detail:** §4.11.1, §4.11.2, §4.11.3 without `Edit`, `Add child goal…` and delete; empty tree; `Select a goal`; Today row tap opens the goal.
+- **PR 2, add/edit:** Quick-Add root and child defaults, `Edit` and the G1/G2b picker.
+- **PR 3, cascade delete and parent-done prompt:** delete button and alert, parent-done banner in the inspector and on Today.
+
+---
+
 ## 5. Accessibility (WCAG 2.2 AA) & Delight Pass
 
 ### 5.1 Accessibility
@@ -413,3 +542,4 @@ Superseded explorations, not for build: R2 `1fd785236065452689f2377d2d0a3833`, R
 - **Narrow-pane two-pane (2026-12-29):** Mugatu locked the under-320pt pane rules in §3.1. Slice A of issue #38 builds header, gutter, insets, Rollover entry, banner wrap, and Quick-Add. Goal rows and calendar blocks follow in slice B.
 - **Reminders on Today's Tasks (2026-12-30):** Landed Mugatu's §4.10 draft. Today's Tasks reads chosen Apple Reminders lists, with overdue and due-today groups, two-way check-off, and the Reminder Lists sheet. §4.4 interim read-only task rows are superseded for MVP1. Stitch: R1e–R15 added to §1.
 - **Rev 2.4 (2026-12-29):** D7 Rollover Review lock for Today Build 6a. §4.6 Pending Bill gate retired: Bill locked 2026-12-27, "Yes, a goal and its sub-goal can be on different days after a rollover review and stay linked." (SAD Rev 2.2 §4, ADR-13). Header status and Source Docs now name SAD Rev 2.2 (Dinesh FYI 28-01). Locked sheet chrome: title `Rollover Review`, toolbar `Cancel` and `Done`, `Keep All Today`, summary labels and count copy, cancelled rollup note, `Apply Rollover Decisions (N)`, margins, empty state. One-pane layout (D14) and horizontal-fold layout (D15) are one scrolling column; side-by-side stays two columns (D7). Banner button copy `Review` and its style. Quiet pill VoiceOver when N is 0. Stitch: added D14 `107e595002bb4cbc87b28793e08273bb` and D15 `7c42e6b0d68d4e419253942afee7316f`. D7 not redrawn; named difference: D7 draws `Done` as a filled button, build a native toolbar text button. D15 differences named in §4.6. Contact sheet updated.
+- **Rev 2.5 (2026-12-30):** §4.11 Goals tab (MVP1) — Mugatu ruling.

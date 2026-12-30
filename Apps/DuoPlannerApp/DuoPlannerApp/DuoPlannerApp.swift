@@ -37,6 +37,9 @@ struct DuoPlannerApp: App {
                     trio: args.contains("-seedRolloverReviewTrio")
                 )
             }
+            if args.contains("-uiTesting") && args.contains("-seedGoalsTree") {
+                try Self.seedGoalsTree(in: container.mainContext)
+            }
             #else
             container = try ModelContainer(for: schema, migrationPlan: DuoPlannerMigrationPlan.self)
             #endif
@@ -103,6 +106,29 @@ struct DuoPlannerApp: App {
             if let parentID = goal.parentID {
                 stored.parent = records[parentID]
             }
+            records[goal.id] = stored
+        }
+        try context.save()
+    }
+
+    private static func seedGoalsTree(in context: ModelContext) throws {
+        let day = PeriodKey.day(containing: Date(), timeZone: .current)
+        let ancestors = day.ancestorPeriodKeys()
+        guard let yearKey = ancestors.first(where: { $0.level == .year }),
+              let quarterKey = ancestors.first(where: { $0.level == .quarter })
+        else { return }
+        let life = Goal(title: "Seed Life", periodKey: .life, status: .doing)
+        let year = Goal(title: "Seed Year", periodKey: yearKey, parentID: life.id)
+        let quarter = Goal(title: "Seed Quarter", periodKey: quarterKey, parentID: year.id, status: .done)
+        let skipped = Goal(title: "Seed Day", periodKey: day, parentID: quarter.id, status: .cancelled)
+        let parent = Goal(title: "Seed Day Parent", periodKey: day, sortOrder: 1)
+        let child = Goal(title: "Seed Day Child", periodKey: day, parentID: parent.id, status: .doing)
+        var records: [UUID: DuoPlannerSchemaV3.GoalRecord] = [:]
+        for goal in [life, year, quarter, skipped, parent, child] {
+            let stored = DuoPlannerSchemaV3.GoalRecord()
+            stored.apply(goal)
+            context.insert(stored)
+            if let parentID = goal.parentID { stored.parent = records[parentID] }
             records[goal.id] = stored
         }
         try context.save()

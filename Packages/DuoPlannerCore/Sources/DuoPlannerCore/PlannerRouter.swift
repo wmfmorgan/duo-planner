@@ -77,6 +77,8 @@ public final class PlannerRouter {
     public var activeEditorID: UUID?
     public var scrollAnchors: [PeriodKey: String]
     public var todaySegment: TodaySegment
+    public var goalsTimeframe: TimeframeLevel? = nil
+    public var goalsTreeScrollAnchor: String? = nil
 
     public init(
         activeSpread: PeriodKey = .life,
