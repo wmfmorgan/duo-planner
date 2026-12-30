@@ -37,7 +37,9 @@ struct PlannerProviders {
                     lists: [ReminderList(id: "list-a", title: "Personal")],
                     reminders: [ReminderItem(id: "milk", title: "Milk", listID: "list-a", due: .timed(due))]
                 ),
-                lists: InMemoryUIReminderListSelectionStore(selectedIDs: ["list-a"])
+                lists: InMemoryUIReminderListSelectionStore(
+                    selectedIDs: ProcessInfo.processInfo.arguments.contains("-stubTodayChooseLists") ? [] : ["list-a"]
+                )
             )
         )
     }

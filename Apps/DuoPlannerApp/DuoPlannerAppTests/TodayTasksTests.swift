@@ -63,6 +63,7 @@ struct TodayTasksTests {
         let choose = try await makeTasksFixture(selectedIDs: [])
         defer { choose.close() }
         #expect(await choose.waitUntilIdentifier("today-tasks-card"))
+        #expect(await choose.waitUntilIdentifier("today-choose-lists"))
 
         let empty = try await makeTasksFixture(reminders: [])
         defer { empty.close() }
@@ -99,6 +100,50 @@ struct TodayTasksTests {
         #expect(fixture.session.lastErrorMessage == nil)
         #expect(await fixture.session.toggleReminder(id: "milk") == false)
         #expect(fixture.session.reminderGroups.dueToday.map(\ReminderItem.isCompleted) == [false])
+    }
+
+    @Test func listsAndChooseButtonsPresentThePickerSheet() async throws {
+        let ready = try await makeTasksFixture(
+            reminders: [ReminderItem(id: "milk", title: "Milk", listID: "list-a", due: .allDay(ReminderDay(year: 2026, month: 4, day: 15)))]
+        )
+        defer { ready.close() }
+        #expect(await ready.waitUntilIdentifier("today-tasks-lists"))
+        ready.router.present(.reminderLists)
+        #expect(ready.router.presentedSheet == .reminderLists)
+
+        let choose = try await makeTasksFixture(selectedIDs: [])
+        defer { choose.close() }
+        #expect(await choose.waitUntilIdentifier("today-choose-lists"))
+        choose.router.present(.reminderLists)
+        #expect(choose.router.presentedSheet == .reminderLists)
+    }
+
+    @Test func narrowTwoPaneAXReminderRowsStayInsideTheCard() async throws {
+        let day = try #require(PeriodKey(rawValue: "2026-04-15"))
+        let calendar = utcCalendar()
+        let overdue = calendar.date(from: DateComponents(year: 2026, month: 4, day: 14, hour: 17))!
+        let today = calendar.date(from: DateComponents(year: 2026, month: 4, day: 15, hour: 17))!
+        let fixture = try await makeTasksFixture(
+            day: day,
+            reminders: [
+                ReminderItem(id: "call", title: "Call the clinic", listID: "list-a", due: .timed(overdue)),
+                ReminderItem(id: "milk", title: "Milk", listID: "list-a", due: .timed(today)),
+            ],
+            calendar: calendar,
+            size: CGSize(width: 200, height: 844),
+            narrowTwoPane: true,
+            typeSize: .accessibility5
+        )
+        defer { fixture.close() }
+        #expect(await fixture.waitUntilIdentifier("today-tasks-overdue-card"))
+        #expect(await fixture.waitUntilIdentifier("today-reminder-row-call"))
+        #expect(await fixture.waitUntilIdentifier("today-reminder-row-milk"))
+        let overdueCard = try #require(fixture.measuredFrame("today-tasks-overdue-card"))
+        let dueCard = try #require(fixture.measuredFrame("today-tasks-due-today-card"))
+        let overdueRow = try #require(fixture.measuredFrame("today-reminder-row-call"))
+        let dueRow = try #require(fixture.measuredFrame("today-reminder-row-milk"))
+        #expect(overdueRow.minX >= overdueCard.minX - 1 && overdueRow.maxX <= overdueCard.maxX + 1)
+        #expect(dueRow.minX >= dueCard.minX - 1 && dueRow.maxX <= dueCard.maxX + 1)
     }
 
     @Test func narrowTwoPaneReminderTitleSitsAboveTheCheckCircle() async throws {
@@ -203,7 +248,8 @@ private func makeTasksFixture(
     failSetCompleted: Bool = false,
     calendar: Calendar = utcCalendar(),
     size: CGSize = CGSize(width: 390, height: 844),
-    narrowTwoPane: Bool = false
+    narrowTwoPane: Bool = false,
+    typeSize: DynamicTypeSize = .large
 ) async throws -> TasksFixture {
     let schema = Schema(versionedSchema: DuoPlannerSchemaV3.self)
     let container = try ModelContainer(
@@ -233,8 +279,10 @@ private func makeTasksFixture(
     let router = PlannerRouter(activeSpread: day)
     let host = try HostedTodaySpread(size: size) {
         TodayGoalsTasksPane(period: day, session: session)
+            .environment(router)
             .environment(\.displayPosture, .folded)
             .environment(\.todayNarrowTwoPane, narrowTwoPane)
+            .environment(\.dynamicTypeSize, typeSize)
             .onPreferenceChange(TodayFramePreferenceKey.self) { frames.values = $0 }
     }
     return TasksFixture(

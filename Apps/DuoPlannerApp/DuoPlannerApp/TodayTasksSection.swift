@@ -7,6 +7,7 @@ struct TodayTasksSection: View {
     var session: SpreadSession
     @Environment(\.displayPosture) private var posture
     @Environment(\.todayNarrowTwoPane) private var narrowTwoPane
+    @Environment(PlannerRouter.self) private var router
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var doneHaptic = 0
     @State private var undoHaptic = 0
@@ -15,10 +16,7 @@ struct TodayTasksSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            TodayCopy.text("TODAY'S TASKS").font(.caption.weight(.semibold)).tracking(0.7)
-                .foregroundStyle(TodayInk.secondary).fixedSize(horizontal: false, vertical: true)
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier("today-tasks-header").todayMeasured("today-tasks-header")
+            header
             content
         }
         .sensoryFeedback(.success, trigger: doneHaptic)
@@ -42,7 +40,9 @@ struct TodayTasksSection: View {
                 if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
             }
         case .needsListChoice:
-            stateCard("Choose your lists", "Choose lists in Settings on the Vision tab.", nil, "today-choose-lists") {}
+            stateCard("Choose your lists", "Pick which Reminders lists show up here.", "Choose lists", "today-choose-lists") {
+                router.present(.reminderLists)
+            }
         case .failed:
             stateCard("Couldn't load today's reminders", "Reminders didn't respond. Try again in a moment.", "Try Again", "today-reminders-try-again") {
                 Task { await session.reloadExternal(period: period) }
@@ -62,8 +62,34 @@ struct TodayTasksSection: View {
         }
     }
 
+    @ViewBuilder private var header: some View {
+        let label = TodayCopy.text("TODAY'S TASKS").font(.caption.weight(.semibold)).tracking(0.7)
+            .foregroundStyle(TodayInk.secondary).fixedSize(horizontal: false, vertical: true)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier("today-tasks-header").todayMeasured("today-tasks-header")
+        if session.reminderConnection == .ready {
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .center, spacing: 8) { label; Spacer(minLength: 8); listsButton }
+                VStack(alignment: .leading, spacing: 4) { label; listsButton }
+            }
+        } else {
+            label
+        }
+    }
+
+    private var listsButton: some View {
+        Button { router.present(.reminderLists) } label: {
+            TodayCopy.text("Lists").font(.body).foregroundStyle(TodayInk.accent)
+        }
+        .frame(minWidth: 44, minHeight: 44)
+        .accessibilityLabel("Lists")
+        .accessibilityHint("Chooses which Reminders lists show here.")
+        .accessibilityIdentifier("today-tasks-lists")
+        .todayMeasured("today-tasks-lists")
+    }
+
     private func stateCard(_ title: String, _ message: String, _ button: String?, _ id: String, action: @escaping () -> Void) -> some View {
-        TodayCalendarTimelinePane.card(title, message, button, id, cardID: "today-tasks-card", posture: posture, action: action)
+        TodayStateCard.card(title, message, button, id, cardID: "today-tasks-card", posture: posture, action: action)
     }
 
     @ViewBuilder private func group(_ title: String, items: [ReminderItem], overdue: Bool) -> some View {
@@ -128,7 +154,11 @@ struct TodayTasksSection: View {
     }
 
     @ViewBuilder private func metaLabel(_ meta: String?) -> some View {
-        if let meta { Text(meta).font(.footnote).foregroundStyle(TodayInk.secondary).monospacedDigit().lineLimit(1).fixedSize() }
+        if let meta {
+            let time = meta.contains("\u{202F}") || meta.hasSuffix("AM") || meta.hasSuffix("PM")
+            Text(meta).font(.footnote).foregroundStyle(TodayInk.secondary).monospacedDigit()
+                .fixedSize(horizontal: time, vertical: true)
+        }
     }
 
     private func toggle(_ item: ReminderItem) async {

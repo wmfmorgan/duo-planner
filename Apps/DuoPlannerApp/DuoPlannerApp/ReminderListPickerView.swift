@@ -54,7 +54,9 @@ struct ReminderListPickerView: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
                 }
-                TodayCopy.styled("Choose which lists show in Today's Tasks.", font: .body, ink: TodayInk.secondary, id: "reminder-lists-helper")
+                if showsHelper {
+                    TodayCopy.styled("Choose which lists show in Today's Tasks.", font: .body, ink: TodayInk.secondary, id: "reminder-lists-helper")
+                }
                 stateBody
                 TodayCopy.styled(
                     "Your lists stay in Reminders. Duo Planner only reads the lists you choose.",
@@ -71,14 +73,26 @@ struct ReminderListPickerView: View {
         .navigationTitle(posture.isNarrowTwoPane ? "" : "Reminder Lists")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .confirmationAction) {
-                Button("Done") { finish() }
-                    .fontWeight(.semibold)
-                    .foregroundStyle(TodayInk.accent)
-                    .frame(minWidth: 44, minHeight: 44)
-                    .accessibilityIdentifier("reminder-lists-done")
-                    .todayMeasured("reminder-lists-done")
+            if presentation == .sheet {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { finish() }
+                        .fontWeight(.semibold)
+                        .foregroundStyle(TodayInk.accent)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .accessibilityIdentifier("reminder-lists-done")
+                        .todayMeasured("reminder-lists-done")
+                }
             }
+        }
+        .onDisappear {
+            if presentation == .pushed { Task { await model.finish() } }
+        }
+    }
+
+    private var showsHelper: Bool {
+        switch model.pickerState {
+        case .denied, .failed: false
+        default: true
         }
     }
 
@@ -89,7 +103,7 @@ struct ReminderListPickerView: View {
             ProgressView()
                 .frame(maxWidth: .infinity, minHeight: 44)
         case .connect:
-            TodayCalendarTimelinePane.card(
+            TodayStateCard.card(
                 "See today's reminders here",
                 "Show reminders from the lists you choose, and check them off here.",
                 "Connect Reminders",
@@ -100,7 +114,7 @@ struct ReminderListPickerView: View {
                 Task { await model.connect() }
             }
         case .denied:
-            TodayCalendarTimelinePane.card(
+            TodayStateCard.card(
                 "Reminders access is off",
                 "To see today's reminders, allow access to Reminders in Settings.",
                 "Open Settings",
@@ -113,7 +127,7 @@ struct ReminderListPickerView: View {
                 }
             }
         case .failed:
-            TodayCalendarTimelinePane.card(
+            TodayStateCard.card(
                 "Couldn't load your lists",
                 "Reminders didn't respond. Try again in a moment.",
                 "Try Again",
@@ -133,7 +147,11 @@ struct ReminderListPickerView: View {
                     id: "reminder-lists-empty-body"
                 )
             }
+            .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
+            .todayCard()
+            .accessibilityIdentifier("reminder-lists-empty-card")
+            .todayMeasured("reminder-lists-empty-card")
         case .lists(let lists):
             listRows(lists)
         }

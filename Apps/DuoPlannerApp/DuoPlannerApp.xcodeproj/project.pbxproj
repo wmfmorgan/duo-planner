@@ -27,6 +27,7 @@
 		A10000000000000000000107 /* ReminderListPickerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000106 /* ReminderListPickerView.swift */; };
 		A10000000000000000000113 /* ReminderListPickerModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000112 /* ReminderListPickerModel.swift */; };
 		A10000000000000000000117 /* TodayTasksSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000116 /* TodayTasksSection.swift */; };
+		A10000000000000000000123 /* TodayStateCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000122 /* TodayStateCard.swift */; };
 		A10000000000000000000119 /* TodayTasksTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000118 /* TodayTasksTests.swift */; };
 		A10000000000000000000121 /* TodayTasksUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000120 /* TodayTasksUITests.swift */; };
 		A10000000000000000000109 /* PlannerSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000108 /* PlannerSettingsView.swift */; };
@@ -111,6 +112,7 @@
 		A10000000000000000000106 /* ReminderListPickerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReminderListPickerView.swift; sourceTree = "<group>"; };
 		A10000000000000000000112 /* ReminderListPickerModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReminderListPickerModel.swift; sourceTree = "<group>"; };
 		A10000000000000000000116 /* TodayTasksSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayTasksSection.swift; sourceTree = "<group>"; };
+		A10000000000000000000122 /* TodayStateCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayStateCard.swift; sourceTree = "<group>"; };
 		A10000000000000000000118 /* TodayTasksTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayTasksTests.swift; sourceTree = "<group>"; };
 		A10000000000000000000120 /* TodayTasksUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayTasksUITests.swift; sourceTree = "<group>"; };
 		A10000000000000000000108 /* PlannerSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlannerSettingsView.swift; sourceTree = "<group>"; };
@@ -206,6 +208,7 @@
 				A100000000000000000000C1 /* TodaySpreadView.swift */,
 				A100000000000000000000D1 /* TodayGoalsTasksPane.swift */,
 				A10000000000000000000116 /* TodayTasksSection.swift */,
+				A10000000000000000000122 /* TodayStateCard.swift */,
 				A100000000000000000000E1 /* TodayCalendarTimelinePane.swift */,
 				A100000000000000000000E5 /* TodayOnePaneView.swift */,
 				A100000000000000000000ED /* TodayRolloverViews.swift */,
@@ -443,6 +446,7 @@
 				A100000000000000000000C0 /* TodaySpreadView.swift in Sources */,
 				A100000000000000000000D0 /* TodayGoalsTasksPane.swift in Sources */,
 				A10000000000000000000117 /* TodayTasksSection.swift in Sources */,
+				A10000000000000000000123 /* TodayStateCard.swift in Sources */,
 				A100000000000000000000E0 /* TodayCalendarTimelinePane.swift in Sources */,
 				A100000000000000000000E4 /* TodayOnePaneView.swift in Sources */,
 				A100000000000000000000EC /* TodayRolloverViews.swift in Sources */,
