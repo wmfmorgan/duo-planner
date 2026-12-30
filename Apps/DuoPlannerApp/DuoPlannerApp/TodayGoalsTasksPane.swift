@@ -84,6 +84,8 @@ struct TodayGoalsTasksPane: View {
                 }
                 TextField("", text: Bindable(session).draftTitle)
                     .lineLimit(narrowTwoPane && requestedAX ? 2 : 1)
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
                     .onSubmit { Task { await session.addGoal(period: period) } }
                     .accessibilityLabel("Add today's goal")
                     .accessibilityIdentifier("today-quick-add-field")
@@ -235,6 +237,7 @@ struct TodayGoalsTasksPane: View {
         } primaryAction: {
             Task { await apply(goal, goal.status == .done || goal.status == .cancelled ? .toDo : .done) }
         }
+        .frame(width: narrowTwoPane ? 22 : 44, height: 44)
         .offset(y: -11)
         .accessibilityIdentifier("today-goal-status-\(goal.id.uuidString)").todayMeasured("today-goal-status-\(goal.id.uuidString)")
     }

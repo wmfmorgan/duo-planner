@@ -343,6 +343,7 @@ struct TodayRolloverTests {
         let add = try #require(fixture.measuredFrame("today-quick-add-button"))
         let layout = DisplayPosture.spreadLayout(contentBounds: CGRect(origin: .zero, size: size), division: nil)
         #expect(add.minY >= field.maxY - 1)
+        #expect(field.height >= 44 - 0.01)
         #expect(field.maxX <= layout.second.maxX - 20 + 1)
     }
 

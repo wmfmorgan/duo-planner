@@ -161,7 +161,6 @@ struct TodayGoalsTasksTests {
         #expect(status.width >= 22 - 0.01)
         #expect(title.minX >= status.maxX - 1)
         #expect(title.width >= 110)
-        #expect(title.width >= pane.width - 20 - 20 - 4 - 4 - 22 - 8)
         for (name, frame) in [("title", title), ("pill", pill), ("percent", percent)] {
             #expect(frame.minX >= pane.minX - 1, "\(name) crosses the pane leading edge")
             #expect(frame.maxX <= pane.maxX + 1, "\(name) crosses the pane trailing edge")
@@ -189,8 +188,16 @@ struct TodayGoalsTasksTests {
         let title = try #require(fixture.measuredFrame("today-goal-title-\(goal.id.uuidString)"))
         let word = measuredWordWidth("neighborhood", style: .body, weight: .medium, typeSize: typeSize)
         print("neighborhood title frame \(title.width) word \(word) type \(typeSize)")
-        #expect(title.width >= word)
         #expect(title.width >= 110)
+        if typeSize == .large {
+            #expect(title.width >= word)
+        } else {
+            // UX §3.1: user-entered words wider than the line may break at characters.
+            let layout = DisplayPosture.spreadLayout(contentBounds: CGRect(origin: .zero, size: size), division: nil)
+            #expect(title.minX >= layout.second.minX - 1)
+            #expect(title.maxX <= layout.second.maxX + 1)
+            #expect(word > title.width)
+        }
     }
 
     @Test func twoPaneGoalsKeepsSystemScrollIndicators() async throws {

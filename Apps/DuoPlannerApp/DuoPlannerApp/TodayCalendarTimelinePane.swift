@@ -83,28 +83,22 @@ struct TodayCalendarTimelinePane: View {
     private func hourGrid(range: CalendarTimelineLayout.HourRange, placed: [CalendarTimelineLayout.TimedPlacement]) -> some View {
         let hourHeight = CGFloat(CalendarTimelineLayout.hourHeight)
         let height = CGFloat(range.hourCount) * hourHeight
-        let gutter: CGFloat = narrowTwoPane ? 0 : 44
-        return HStack(alignment: .top, spacing: narrowTwoPane ? 0 : 8) {
+        return HStack(alignment: .top, spacing: narrowTwoPane ? 4 : 8) {
             VStack(alignment: .trailing, spacing: 0) {
                 ForEach(range.startHour..<range.endHour, id: \.self) { hour in
                     Text(Self.hourLabel(hour)).font(.caption2).monospacedDigit().foregroundStyle(CalendarInk.secondary)
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
                         .frame(height: hourHeight, alignment: .top)
+                        .todayMeasured("today-hour-label-\(hour)")
                 }
             }
-            .frame(width: gutter)
-            .opacity(narrowTwoPane ? 0 : 1)
-            .accessibilityHidden(narrowTwoPane)
+            .frame(width: narrowTwoPane ? nil : 44, alignment: .trailing)
             GeometryReader { proxy in
                 ZStack(alignment: .topLeading) {
                     VStack(spacing: 0) {
-                        ForEach(range.startHour..<range.endHour, id: \.self) { hour in
-                            ZStack(alignment: .topLeading) {
-                                CalendarInk.hairline.frame(height: 1).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                                Text(Self.hourLabel(hour)).font(.caption2).monospacedDigit().foregroundStyle(CalendarInk.secondary)
-                                    .opacity(narrowTwoPane ? 1 : 0)
-                                    .accessibilityHidden(!narrowTwoPane)
-                            }
-                            .frame(height: hourHeight, alignment: .top)
+                        ForEach(range.startHour..<range.endHour, id: \.self) { _ in
+                            CalendarInk.hairline.frame(height: 1).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                         }
                     }
                     if let y = CalendarTimelineLayout.nowOffset(now: now, range: range) {
@@ -130,10 +124,7 @@ struct TodayCalendarTimelinePane: View {
         return HStack(alignment: .top, spacing: 6) {
             event.bar.frame(width: 4)
             VStack(alignment: .leading, spacing: 2) {
-                Text(narrowTwoPane ? Self.compactTimeText(event, calendar: calendar) : Self.timeText(event, calendar: calendar))
-                    .font(.caption2).monospacedDigit().foregroundStyle(CalendarInk.secondary)
-                    .lineLimit(1)
-                    .fixedSize(horizontal: true, vertical: false)
+                eventTime(event)
                     .todayMeasured("today-event-time-\(event.id)")
                 Text(event.title).font(.caption.weight(.medium)).foregroundStyle(CalendarInk.primary)
                     .lineLimit(2)
@@ -152,6 +143,30 @@ struct TodayCalendarTimelinePane: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Self.accessibilityLabel(event, calendar: calendar))
         .accessibilityIdentifier("today-event-\(event.id)").todayMeasured("today-event-\(event.id)")
+    }
+
+    @ViewBuilder
+    private func eventTime(_ event: CalendarEventItem) -> some View {
+        let start = Self.unbrokenTime(event.start, calendar: calendar)
+        let end = Self.unbrokenTime(event.end, calendar: calendar)
+        let range = Text("\(start) to \(end)")
+        Group {
+            if narrowTwoPane {
+                Text(start)
+                    .lineLimit(1)
+            } else {
+                ViewThatFits(in: .horizontal) {
+                    range.lineLimit(1).fixedSize(horizontal: true, vertical: false)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(start)
+                        Text("to \(end)")
+                    }
+                }
+            }
+        }
+        .font(.caption2).monospacedDigit().foregroundStyle(CalendarInk.secondary)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func card(_ title: String, _ message: String, _ button: String?, _ id: String, action: @escaping () -> Void) -> some View {
@@ -202,10 +217,14 @@ struct TodayCalendarTimelinePane: View {
     }
 
     static func compactTimeText(_ event: CalendarEventItem, calendar: Calendar) -> String {
+        unbrokenTime(event.start, calendar: calendar)
+    }
+
+    static func unbrokenTime(_ date: Date, calendar: Calendar) -> String {
         var style = Date.FormatStyle(date: .omitted, time: .shortened)
         style.locale = calendar.locale ?? .current
         style.timeZone = calendar.timeZone
-        return event.start.formatted(style)
+        return date.formatted(style).replacingOccurrences(of: " ", with: "\u{00A0}")
     }
 
     static func hourLabel(_ hour: Int) -> String {
