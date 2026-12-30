@@ -11,7 +11,8 @@ struct GoalsTreePane: View {
 
     var body: some View {
         let rows = GoalTreeOutline.rows(in: session.catalog)
-        let narrow = twoPanes && (posture.paneWidth(.first) ?? 320) < DisplayPosture.narrowPaneWidth
+        let width = posture.paneWidth(.first) ?? CGFloat(320)
+        let narrow = twoPanes && width < DisplayPosture.narrowPaneWidth
         let _ = dynamicTypeSize
         ScrollViewReader { proxy in
             ScrollView {
@@ -21,12 +22,14 @@ struct GoalsTreePane: View {
                     pills(rows: rows, proxy: proxy, narrow: narrow)
                     if rows.isEmpty { empty } else { tree(rows, narrow: narrow) }
                 }
-                .padding(.horizontal, narrow || !twoPanes ? 20 : 24).padding(.vertical, 16)
+                .padding(.horizontal, horizontalInset(narrow: narrow)).padding(.vertical, 16)
             }
             .onAppear { if let anchor = router.goalsTreeScrollAnchor { proxy.scrollTo(anchor, anchor: .top) } }
         }
         .background(TabPlaceholderView.canvas)
     }
+
+    private func horizontalInset(narrow: Bool) -> CGFloat { (narrow || !twoPanes) ? 20 : 24 }
 
     private func pills(rows: [GoalTreeRow], proxy: ScrollViewProxy, narrow: Bool) -> some View {
         let items: [(String, TimeframeLevel?)] = [("All", nil), ("Life", .life), ("Year", .year), ("Qtr", .quarter), ("Month", .month), ("Week", .week), ("Day", .day)]
@@ -53,14 +56,19 @@ struct GoalsTreePane: View {
                 AccessibilityNotification.Announcement(GoalTreeOutline.missingLevelAnnouncement(for: level)).post()
             }
         } label: {
-            TodayCopy.text(title).font(.subheadline.weight(.semibold))
-                .foregroundStyle(selected ? Color.white : TodayInk.secondary)
-                .padding(.horizontal, 12).frame(minWidth: 44, minHeight: 44)
-                .background(selected ? TodayInk.accent : TodayInk.quietFill, in: Capsule())
+            pillLabel(title, selected: selected)
         }
         .accessibilityLabel(spoken).accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
         .accessibilityHint(level == nil ? "Scrolls to the top of the goals." : "Scrolls to the first \(spoken) goal.")
         .accessibilityIdentifier("goals-pill-\(title)").todayMeasured("goals-pill-\(title)")
+    }
+
+    private func pillLabel(_ title: String, selected: Bool) -> some View {
+        let ink: Color = selected ? Color.white : TodayInk.secondary
+        let fill: Color = selected ? TodayInk.accent : TodayInk.quietFill
+        return TodayCopy.text(title).font(.subheadline.weight(.semibold)).foregroundStyle(ink)
+            .padding(.horizontal, 12).frame(minWidth: 44, minHeight: 44)
+            .background(fill, in: Capsule())
     }
 
     private func tree(_ rows: [GoalTreeRow], narrow: Bool) -> some View {

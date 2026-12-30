@@ -13,11 +13,16 @@ struct GoalStatusCircle: View {
                 Button(TodayInk.statusName(value)) { onSelect(value) }
             }
         } label: {
-            Image(systemName: TodayInk.symbol(status)).font(.system(size: 22))
-                .foregroundStyle(TodayInk.statusTint(status))
-                .frame(width: 22, height: 22).frame(width: 44, height: 44).contentShape(Rectangle())
+            circleLabel
         } primaryAction: { onPrimary() }
         .frame(width: 44, height: 44)
         .accessibilityIdentifier(identifier).todayMeasured(identifier)
+    }
+
+    private var circleLabel: some View {
+        Image(systemName: TodayInk.symbol(status)).font(.system(size: 22))
+            .foregroundStyle(TodayInk.statusTint(status))
+            .frame(width: 22, height: 22).frame(width: 44, height: 44)
+            .contentShape(Rectangle())
     }
 }

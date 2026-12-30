@@ -17,7 +17,11 @@ struct GoalsSpreadView: View {
         .background(TabPlaceholderView.canvas.ignoresSafeArea())
         .environment(\.todayRequestedTypeSize, dynamicTypeSize)
         .environment(\.todayNarrowTwoPane, posture.isNarrowTwoPane)
-        .dynamicTypeSize(...(posture.isNarrowTwoPane ? TodayTypeCap.narrowCap : .accessibility5))
+        .dynamicTypeSize(typeCap)
+    }
+
+    private var typeCap: PartialRangeThrough<DynamicTypeSize> {
+        ...(posture.isNarrowTwoPane ? TodayTypeCap.narrowCap : DynamicTypeSize.accessibility5)
     }
 
     private func tree(_ twoPanes: Bool) -> some View {

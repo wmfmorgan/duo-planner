@@ -11,13 +11,7 @@ struct GoalsTreeRow: View {
     var onStatus: (GoalStatus) -> Void
 
     var body: some View {
-        Button(action: onSelect) {
-            Group { if narrow { narrowBody } else { wideBody } }
-                .padding(.leading, CGFloat(GoalTreeOutline.indent(depth: row.depth, narrow: narrow)))
-                .padding(.vertical, 8).frame(maxWidth: .infinity, alignment: .leading)
-                .background(selected && twoPanes ? TodayInk.keepAllTint : Color.clear)
-                .overlay(alignment: .leading) { if selected && twoPanes { TodayInk.accent.frame(width: 4) } }
-        }
+        Button(action: onSelect) { rowChrome }
         .buttonStyle(.plain)
         .accessibilityElement(children: .contain).accessibilityLabel(voiceLabel)
         .accessibilityValue("level \(row.depth + 1)")
@@ -27,6 +21,25 @@ struct GoalsTreeRow: View {
         .accessibilityAction(named: "Mark Cancelled") { onStatus(.cancelled) }
         .accessibilityIdentifier("goals-tree-row-\(row.goal.id.uuidString)")
         .todayMeasured("goals-tree-row-\(row.goal.id.uuidString)").id(row.goal.id.uuidString)
+    }
+
+    private var indent: CGFloat { CGFloat(GoalTreeOutline.indent(depth: row.depth, narrow: narrow)) }
+    private var showsSelection: Bool { selected && twoPanes }
+    private var selectionFill: Color { showsSelection ? TodayInk.keepAllTint : Color.clear }
+
+    private var rowChrome: some View {
+        rowContent.padding(.leading, indent).padding(.vertical, 8)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(selectionFill)
+            .overlay(alignment: .leading) { selectionBar }
+    }
+
+    private var rowContent: some View {
+        Group { if narrow { narrowBody } else { wideBody } }
+    }
+
+    private var selectionBar: some View {
+        Group { if showsSelection { TodayInk.accent.frame(width: 4) } }
     }
 
     private var wideBody: some View {
@@ -48,8 +61,12 @@ struct GoalsTreeRow: View {
 
     private var circle: some View {
         GoalStatusCircle(status: row.goal.status, identifier: "goals-status-\(row.goal.id.uuidString)",
-                         onPrimary: { onStatus(row.goal.status == .done || row.goal.status == .cancelled ? .toDo : .done) },
-                         onSelect: onStatus)
+                         onPrimary: toggleStatus, onSelect: onStatus)
+    }
+
+    private func toggleStatus() {
+        let next: GoalStatus = (row.goal.status == .done || row.goal.status == .cancelled) ? .toDo : .done
+        onStatus(next)
     }
 
     private var levelChip: some View {
@@ -60,27 +77,34 @@ struct GoalsTreeRow: View {
 
     private var title: some View {
         Text(row.goal.title).font(.body.weight(.medium))
-            .foregroundStyle(row.goal.status == .cancelled ? TodayInk.tertiary : TodayInk.primary)
+            .foregroundStyle(titleInk)
             .strikethrough(row.goal.status == .cancelled).fixedSize(horizontal: false, vertical: true)
     }
+
+    private var titleInk: Color { row.goal.status == .cancelled ? TodayInk.tertiary : TodayInk.primary }
 
     @ViewBuilder private var rollup: some View {
         let active = GoalCascade.descendants(of: row.goal.id, in: catalog).filter { $0.status != .cancelled }
         let progress = GoalCascade.progress(for: row.goal.id, in: catalog)
         let percent = Int((progress * 100).rounded())
         if !active.isEmpty {
-            HStack(spacing: 6) {
-                Capsule().fill(TodayInk.hairline).frame(width: 36, height: 6).overlay(alignment: .leading) {
-                    Capsule().fill(progress >= 1 ? TodayInk.complete : TodayInk.accent)
-                        .frame(width: 36 * min(1, max(0, progress)), height: 6)
-                }
-                Text("\(percent)%").font(.footnote).monospacedDigit().foregroundStyle(TodayInk.secondary)
-            }
+            HStack(spacing: 6) { progressBar(progress); percentLabel(percent) }
         } else if row.goal.status == .done {
             Text("Done").font(.footnote).foregroundStyle(TodayInk.complete)
         } else {
-            Text("\(percent)%").font(.footnote).monospacedDigit().foregroundStyle(TodayInk.secondary)
+            percentLabel(percent)
         }
+    }
+
+    private func percentLabel(_ percent: Int) -> some View {
+        Text("\(percent)%").font(.footnote).monospacedDigit().foregroundStyle(TodayInk.secondary)
+    }
+
+    private func progressBar(_ progress: Double) -> some View {
+        let fillWidth: CGFloat = CGFloat(36) * CGFloat(min(1, max(0, progress)))
+        let fill: Color = progress >= 1 ? TodayInk.complete : TodayInk.accent
+        return Capsule().fill(TodayInk.hairline).frame(width: 36, height: 6)
+            .overlay(alignment: .leading) { Capsule().fill(fill).frame(width: fillWidth, height: 6) }
     }
 
     private var voiceLabel: String {
