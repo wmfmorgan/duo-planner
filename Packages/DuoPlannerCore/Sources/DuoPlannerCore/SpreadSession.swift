@@ -171,11 +171,11 @@ public final class SpreadSession {
         reminders?.lists.setSelectedIDs(ids)
     }
 
-    public func toggleReminder(id: String) async {
+    public func toggleReminder(id: String) async -> Bool {
         guard let reminders, reminderConnection == .ready,
               !reminderWrites.contains(id),
               let index = reminderItems.firstIndex(where: { $0.id == id })
-        else { return }
+        else { return true }
         reminderWrites.insert(id)
         defer { reminderWrites.remove(id) }
         let original = reminderItems[index]
@@ -187,17 +187,13 @@ public final class SpreadSession {
         let gen = loadGeneration
         do {
             try await reminders.provider.setCompleted(id: id, item.isCompleted)
-            if lastErrorMessage == Self.updateReminderErrorMessage {
-                lastErrorMessage = nil
-            }
+            return true
         } catch {
-            guard loadGeneration == gen, let i = reminderItems.firstIndex(where: { $0.id == id }) else {
-                lastErrorMessage = Self.updateReminderErrorMessage
-                return
+            if loadGeneration == gen, let i = reminderItems.firstIndex(where: { $0.id == id }) {
+                reminderItems[i] = original
+                regroupReminders()
             }
-            reminderItems[i] = original
-            regroupReminders()
-            lastErrorMessage = Self.updateReminderErrorMessage
+            return false
         }
     }
 

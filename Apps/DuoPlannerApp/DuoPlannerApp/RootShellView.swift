@@ -26,6 +26,7 @@ struct PlannerProviders {
         )
     }
 
+    #if DEBUG
     static func stubTodayReminders() -> PlannerProviders {
         let day = PeriodKey.day(containing: Date(), timeZone: .current)
         let due = day.dateInterval()?.start.addingTimeInterval(17 * 3_600) ?? Date()
@@ -40,8 +41,10 @@ struct PlannerProviders {
             )
         )
     }
+    #endif
 }
 
+#if DEBUG
 final class InMemoryUIReminderListSelectionStore: ReminderListSelectionStore {
     var selectedIDs: [String]
     init(selectedIDs: [String] = []) { self.selectedIDs = selectedIDs }
@@ -51,22 +54,15 @@ final class InMemoryUIReminderListSelectionStore: ReminderListSelectionStore {
 actor StubTodayReminderProvider: ReminderProvider {
     var storedLists: [ReminderList]
     var storedReminders: [ReminderItem]
-    var status: ReminderAuthStatus
-    private(set) var requestCount = 0
 
-    init(lists: [ReminderList], reminders: [ReminderItem], status: ReminderAuthStatus = .fullAccess) {
+    init(lists: [ReminderList], reminders: [ReminderItem]) {
         self.storedLists = lists
         self.storedReminders = reminders
-        self.status = status
     }
 
-    var authStatus: ReminderAuthStatus { get async { status } }
+    var authStatus: ReminderAuthStatus { get async { .fullAccess } }
 
-    func requestAccess() async -> ReminderAuthStatus {
-        requestCount += 1
-        if status == .notDetermined { status = .fullAccess }
-        return status
-    }
+    func requestAccess() async -> ReminderAuthStatus { .fullAccess }
 
     func reminders(listIDs: [String], on day: PeriodKey) async throws -> [ReminderItem] {
         let allowed = Set(listIDs)
@@ -81,6 +77,7 @@ actor StubTodayReminderProvider: ReminderProvider {
 
     func lists() async throws -> [ReminderList] { storedLists }
 }
+#endif
 
 enum TodayDayRefresh {
     static func period(now: Date, timeZone: TimeZone) -> PeriodKey {

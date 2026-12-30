@@ -139,25 +139,24 @@ struct TodayGoalsTasksPane: View {
     }
 
     private func goalRow(_ goal: Goal) -> some View {
-        let meta = goalMeta(goal)
-        let progress = meta.progress
-        let descendants = meta.descendants
-        let domain = meta.domain
+        let progress = session.progressByGoal[goal.id] ?? GoalCascade.progress(for: goal.id, in: session.catalog)
+        let descendants = GoalCascade.descendants(of: goal.id, in: session.catalog)
+        let domain = GoalCascade.resolvedDomain(of: goal.id, in: session.catalog)
         let title = HyphenatingTitle(text: goal.title, cancelled: goal.status == .cancelled)
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityIdentifier("today-goal-title-\(goal.id.uuidString)")
             .todayMeasured("today-goal-title-\(goal.id.uuidString)")
-        let metaLine = ViewThatFits(in: .horizontal) {
-            HStack(alignment: .center, spacing: 8) { metaItems(goal, meta: meta, includeStatus: false) }
-            VStack(alignment: .leading, spacing: 4) { metaItems(goal, meta: meta, includeStatus: false) }
+        let meta = ViewThatFits(in: .horizontal) {
+            HStack(alignment: .center, spacing: 8) { metaItems(goal, includeStatus: false) }
+            VStack(alignment: .leading, spacing: 4) { metaItems(goal, includeStatus: false) }
         }
         return Group {
             if narrowTwoPane {
                 VStack(alignment: .leading, spacing: 6) {
                     title.accessibilitySortPriority(4)
                     ViewThatFits(in: .horizontal) {
-                        HStack(alignment: .center, spacing: 8) { metaItems(goal, meta: meta, includeStatus: true) }
-                        VStack(alignment: .leading, spacing: 4) { metaItems(goal, meta: meta, includeStatus: true) }
+                        HStack(alignment: .center, spacing: 8) { metaItems(goal, includeStatus: true) }
+                        VStack(alignment: .leading, spacing: 4) { metaItems(goal, includeStatus: true) }
                     }
                     goalExtras(goal)
                 }
@@ -166,7 +165,7 @@ struct TodayGoalsTasksPane: View {
                     statusMenu(goal)
                     VStack(alignment: .leading, spacing: 6) {
                         title
-                        metaLine
+                        meta
                         goalExtras(goal)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -184,23 +183,17 @@ struct TodayGoalsTasksPane: View {
         .accessibilityIdentifier("today-goal-row-\(goal.id.uuidString)").todayMeasured("today-goal-row-\(goal.id.uuidString)")
     }
 
-    @ViewBuilder private func metaItems(_ goal: Goal, meta: GoalMeta, includeStatus: Bool) -> some View {
+    @ViewBuilder private func metaItems(_ goal: Goal, includeStatus: Bool) -> some View {
+        let progress = session.progressByGoal[goal.id] ?? GoalCascade.progress(for: goal.id, in: session.catalog)
+        let descendants = GoalCascade.descendants(of: goal.id, in: session.catalog)
+        let cancelled = descendants.filter { $0.status == .cancelled }.count
+        let domain = GoalCascade.resolvedDomain(of: goal.id, in: session.catalog)
         if includeStatus { statusMenu(goal).accessibilitySortPriority(3) }
-        domainPill(meta.domain, goalID: goal.id).accessibilitySortPriority(includeStatus ? 2 : 0)
+        domainPill(domain, goalID: goal.id).accessibilitySortPriority(includeStatus ? 2 : 0)
         if goal.status != .cancelled {
-            progressLine(goal: goal, progress: meta.progress, descendants: meta.descendants, cancelled: meta.cancelled)
+            progressLine(goal: goal, progress: progress, descendants: descendants, cancelled: cancelled)
                 .accessibilitySortPriority(includeStatus ? 1 : 0)
         }
-    }
-
-    private func goalMeta(_ goal: Goal) -> GoalMeta {
-        let descendants = GoalCascade.descendants(of: goal.id, in: session.catalog)
-        return GoalMeta(
-            progress: session.progressByGoal[goal.id] ?? GoalCascade.progress(for: goal.id, in: session.catalog),
-            descendants: descendants,
-            cancelled: descendants.filter { $0.status == .cancelled }.count,
-            domain: GoalCascade.resolvedDomain(of: goal.id, in: session.catalog)
-        )
     }
 
     @ViewBuilder private func goalExtras(_ goal: Goal) -> some View {
@@ -218,7 +211,7 @@ struct TodayGoalsTasksPane: View {
         } label: {
             Image(systemName: TodayInk.symbol(goal.status)).font(.system(size: 22))
                 .foregroundStyle(TodayInk.statusTint(goal.status))
-                .frame(width: 22, height: 22).frame(width: 44, height: 44).contentShape(Rectangle()) // Inner 44×44 is required for off-center taps (r12).
+                .frame(width: 22, height: 22).frame(width: 44, height: 44).contentShape(Rectangle())
         } primaryAction: {
             Task { await apply(goal, goal.status == .done || goal.status == .cancelled ? .toDo : .done) }
         }
@@ -313,13 +306,6 @@ struct TodayFramePreferenceKey: PreferenceKey {
 }
 #endif
 
-private struct GoalMeta {
-    var progress: Double
-    var descendants: [Goal]
-    var cancelled: Int
-    var domain: LifeDomain?
-}
-
 struct HyphenatingTitle: UIViewRepresentable {
     var text: String
     var cancelled: Bool
@@ -346,12 +332,12 @@ struct HyphenatingTitle: UIViewRepresentable {
     }
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: UILabel, context: Context) -> CGSize? {
         guard let width = proposal.width else { return uiView.intrinsicContentSize }
+        uiView.numberOfLines = lineLimit
         let fitted = uiView.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height
         guard lineLimit > 0 else { return CGSize(width: width, height: fitted) }
         let traits = TodayCalendarTimelinePane.traits(context.environment.dynamicTypeSize)
         let line = UIFont.preferredFont(forTextStyle: textStyle, compatibleWith: traits).lineHeight
-        let lineRoundingSlack: CGFloat = 0.01
-        let lines = min(lineLimit, max(1, Int(ceil(fitted / max(line, 1) - lineRoundingSlack))))
+        let lines = min(lineLimit, max(1, Int(ceil(fitted / max(line, 1) - 0.01))))
         return CGSize(width: width, height: CGFloat(lines) * line)
     }
 }

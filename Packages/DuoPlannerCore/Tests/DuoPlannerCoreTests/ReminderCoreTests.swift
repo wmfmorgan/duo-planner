@@ -348,9 +348,37 @@ private func item(
     await session.load(period: period)
     #expect(session.reminderConnection == .ready)
     #expect(session.reminderGroups.dueToday.map(\.isCompleted) == [false])
-    await session.toggleReminder(id: "milk")
+    #expect(await session.toggleReminder(id: "milk") == false)
     #expect(session.reminderGroups.dueToday.map(\.isCompleted) == [false])
-    #expect(session.lastErrorMessage == "Couldn't update your reminder.")
+    #expect(session.lastErrorMessage == nil)
+}
+
+@MainActor
+@Test func twoConsecutiveFailedReminderTogglesBothReturnFalse() async throws {
+    let period = day("2026-04-15")
+    let calendar = utcCalendar()
+    let due = date(2026, 4, 15, 9, 0, calendar: calendar)
+    let provider = FakeReminderProvider(
+        status: .fullAccess,
+        lists: [ReminderList(id: "list-a", title: "Personal")],
+        reminders: [item("milk", due: .timed(due))],
+        failSetCompleted: true
+    )
+    let session = SpreadSession(
+        repository: EmptyReminderGoalRepository(),
+        calendar: StubCalendarEventProvider(status: .denied),
+        now: { date(2026, 4, 15, 12, 0, calendar: calendar) },
+        reminders: ReminderSource(
+            provider: provider,
+            lists: InMemoryReminderListSelectionStore(selectedIDs: ["list-a"])
+        ),
+        dayCalendar: calendar
+    )
+    await session.load(period: period)
+    #expect(await session.toggleReminder(id: "milk") == false)
+    #expect(await session.toggleReminder(id: "milk") == false)
+    #expect(session.reminderGroups.dueToday.map(\.isCompleted) == [false])
+    #expect(session.lastErrorMessage == nil)
 }
 
 @MainActor
@@ -375,9 +403,9 @@ private func item(
         dayCalendar: calendar
     )
     await session.load(period: period)
-    await session.toggleReminder(id: "milk")
+    #expect(await session.toggleReminder(id: "milk") == true)
     #expect(session.reminderGroups.dueToday.map(\.isCompleted) == [true])
-    await session.toggleReminder(id: "milk")
+    #expect(await session.toggleReminder(id: "milk") == true)
     #expect(session.reminderGroups.dueToday.map(\.isCompleted) == [false])
     #expect(session.lastErrorMessage == nil)
 }
@@ -460,14 +488,14 @@ private func item(
         dayCalendar: calendar
     )
     await session.load(period: period)
-    async let failed: Void = session.toggleReminder(id: "a")
+    async let failed: Bool = session.toggleReminder(id: "a")
     try await Task.sleep(nanoseconds: 10_000_000)
-    await session.toggleReminder(id: "b")
-    await failed
+    #expect(await session.toggleReminder(id: "b") == true)
+    #expect(await failed == false)
     let byID = Dictionary(uniqueKeysWithValues: session.reminderGroups.dueToday.map { ($0.id, $0.isCompleted) })
     #expect(byID["a"] == false)
     #expect(byID["b"] == true)
-    #expect(session.lastErrorMessage == "Couldn't update your reminder.")
+    #expect(session.lastErrorMessage == nil)
 }
 
 @MainActor
@@ -493,14 +521,14 @@ private func item(
         dayCalendar: calendar
     )
     await session.load(period: period)
-    async let failed: Void = session.toggleReminder(id: "milk")
+    async let failed: Bool = session.toggleReminder(id: "milk")
     try await Task.sleep(nanoseconds: 10_000_000)
     await provider.replaceReminders([item("bread", due: .timed(due))])
     await session.load(period: period)
-    await failed
+    #expect(await failed == false)
     #expect(session.reminderGroups.dueToday.map(\.id) == ["bread"])
     #expect(session.reminderGroups.dueToday.map(\.isCompleted) == [false])
-    #expect(session.lastErrorMessage == "Couldn't update your reminder.")
+    #expect(session.lastErrorMessage == nil)
 }
 
 @MainActor
@@ -588,7 +616,7 @@ private func item(
     )
     await session.load(period: period)
     #expect(session.lastErrorMessage == SpreadSession.rolloverErrorMessage)
-    await session.toggleReminder(id: "milk")
+    #expect(await session.toggleReminder(id: "milk") == true)
     #expect(session.reminderGroups.dueToday.map(\.isCompleted) == [true])
     #expect(session.lastErrorMessage == SpreadSession.rolloverErrorMessage)
 }
@@ -615,10 +643,10 @@ private func item(
         dayCalendar: calendar
     )
     await session.load(period: period)
-    await session.toggleReminder(id: "milk")
-    #expect(session.lastErrorMessage == SpreadSession.updateReminderErrorMessage)
+    #expect(await session.toggleReminder(id: "milk") == false)
+    #expect(session.lastErrorMessage == nil)
     await provider.setFailSetCompleted(false)
-    await session.toggleReminder(id: "milk")
+    #expect(await session.toggleReminder(id: "milk") == true)
     #expect(session.reminderGroups.dueToday.map(\.isCompleted) == [true])
     #expect(session.lastErrorMessage == nil)
 }

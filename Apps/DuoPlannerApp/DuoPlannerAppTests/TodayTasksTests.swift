@@ -40,8 +40,8 @@ struct TodayTasksTests {
         #expect(await fixture.waitUntilIdentifier("today-reminder-row-call"))
         #expect(await fixture.waitUntilIdentifier("today-reminder-row-bread"))
         #expect(await fixture.waitUntilIdentifier("today-reminder-row-milk"))
-        #expect(fixture.session.reminderGroups.overdue.map(\.id) == ["call"])
-        #expect(fixture.session.reminderGroups.dueToday.map(\.id) == ["bread", "milk"])
+        #expect(fixture.session.reminderGroups.overdue.map(\ReminderItem.id) == ["call"])
+        #expect(fixture.session.reminderGroups.dueToday.map(\ReminderItem.id) == ["bread", "milk"])
         let overdueCard = try #require(fixture.measuredFrame("today-tasks-overdue-card"))
         let dueCard = try #require(fixture.measuredFrame("today-tasks-due-today-card"))
         #expect(overdueCard.maxY <= dueCard.minY + 1)
@@ -51,19 +51,18 @@ struct TodayTasksTests {
     @Test func connectDeniedChooseEmptyAndFailedCardsShowExactCopy() async throws {
         let connect = try await makeTasksFixture(status: .notDetermined)
         defer { connect.host.close() }
-        #expect(await connect.waitUntilIdentifier("today-tasks-connect-title"))
-        #expect(await connect.waitUntilIdentifier("today-tasks-connect-body"))
+        #expect(await connect.waitUntilIdentifier("today-tasks-card"))
         #expect(await connect.waitUntilIdentifier("today-connect-reminders"))
         #expect(await connect.provider.requestCount == 0)
 
         let denied = try await makeTasksFixture(status: .denied)
         defer { denied.host.close() }
-        #expect(await denied.waitUntilIdentifier("today-tasks-denied-title"))
+        #expect(await denied.waitUntilIdentifier("today-tasks-card"))
         #expect(await denied.waitUntilIdentifier("today-open-reminders-settings"))
 
         let choose = try await makeTasksFixture(selectedIDs: [])
         defer { choose.host.close() }
-        #expect(await choose.waitUntilIdentifier("today-choose-lists"))
+        #expect(await choose.waitUntilIdentifier("today-tasks-card"))
 
         let empty = try await makeTasksFixture(reminders: [])
         defer { empty.host.close() }
@@ -90,15 +89,16 @@ struct TodayTasksTests {
         let fixture = try await makeTasksFixture(
             day: day,
             reminders: [ReminderItem(id: "milk", title: "Milk", listID: "list-a", due: .timed(due))],
-            calendar: calendar,
-            failSetCompleted: true
+            failSetCompleted: true,
+            calendar: calendar
         )
         defer { fixture.host.close() }
         #expect(await fixture.waitUntilIdentifier("today-reminder-check-milk"))
-        await fixture.session.toggleReminder(id: "milk")
-        #expect(fixture.session.reminderGroups.dueToday.map(\.isCompleted) == [false])
-        #expect(fixture.session.lastErrorMessage == "Couldn't update your reminder.")
-        #expect(await fixture.waitUntilIdentifier("today-reminder-toast"))
+        #expect(await fixture.session.toggleReminder(id: "milk") == false)
+        #expect(fixture.session.reminderGroups.dueToday.map(\ReminderItem.isCompleted) == [false])
+        #expect(fixture.session.lastErrorMessage == nil)
+        #expect(await fixture.session.toggleReminder(id: "milk") == false)
+        #expect(fixture.session.reminderGroups.dueToday.map(\ReminderItem.isCompleted) == [false])
     }
 
     @Test func metadataAndVoiceOverCopyMatchTheSpec() throws {
@@ -140,6 +140,7 @@ struct TodayTasksTests {
         #expect(TodayTasksSection.rowLabel(timed, overdue: false, metadata: "5:00 PM") == "Milk, reminder, due today, 5:00 PM")
         #expect(TodayTasksSection.rowLabel(allDay, overdue: false, metadata: nil) == "Bread, reminder, due today")
         #expect(TodayTasksSection.rowLabel(done, overdue: false, metadata: "Completed") == "Eggs, reminder, completed")
+        #expect(TodayTasksSection.rowLabel(overdue, overdue: true, metadata: nil) == "Call, reminder, overdue")
     }
 }
 

@@ -5,6 +5,7 @@ import DuoPlannerCore
 struct TodayTasksSection: View {
     var period: PeriodKey
     var session: SpreadSession
+    @Environment(\.displayPosture) private var posture
     @Environment(\.todayNarrowTwoPane) private var narrowTwoPane
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var doneHaptic = 0
@@ -23,26 +24,27 @@ struct TodayTasksSection: View {
         .sensoryFeedback(.success, trigger: doneHaptic)
         .sensoryFeedback(.selection, trigger: undoHaptic)
         .overlay(alignment: .bottom) { toastBanner }
-        .onChange(of: session.lastErrorMessage) { _, message in
-            guard message == SpreadSession.updateReminderErrorMessage else { return }
-            showToast(message!)
+        .task(id: toastTick) {
+            guard toast != nil else { return }
+            try? await Task.sleep(for: .seconds(4))
+            toast = nil
         }
     }
 
     @ViewBuilder private var content: some View {
         switch session.reminderConnection {
         case .notConnected:
-            stateCard("See today's reminders here", "Show reminders from the lists you choose, and check them off here.", "Connect Reminders", "today-connect-reminders", "today-tasks-connect-title", "today-tasks-connect-body") {
+            stateCard("See today's reminders here", "Show reminders from the lists you choose, and check them off here.", "Connect Reminders", "today-connect-reminders") {
                 Task { await session.connectReminders(period: period) }
             }
         case .denied:
-            stateCard("Reminders access is off", "To see today's reminders, allow access to Reminders in Settings.", "Open Settings", "today-open-reminders-settings", "today-tasks-denied-title", "today-tasks-denied-body") {
+            stateCard("Reminders access is off", "To see today's reminders, allow access to Reminders in Settings.", "Open Settings", "today-open-reminders-settings") {
                 if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
             }
         case .needsListChoice:
-            stateCard("Choose your lists", "Pick which Reminders lists show up here.", nil, "today-choose-lists", "today-tasks-choose-title", "today-tasks-choose-body") {}
+            stateCard("Choose your lists", "Pick which Reminders lists show up here.", nil, "today-choose-lists") {}
         case .failed:
-            stateCard("Couldn't load today's reminders", "Reminders didn't respond. Try again in a moment.", "Try Again", "today-reminders-try-again", "today-tasks-failed-title", "today-tasks-failed-body") {
+            stateCard("Couldn't load today's reminders", "Reminders didn't respond. Try again in a moment.", "Try Again", "today-reminders-try-again") {
                 Task { await session.reloadExternal(period: period) }
             }
         case .ready:
@@ -60,22 +62,8 @@ struct TodayTasksSection: View {
         }
     }
 
-    private func stateCard(_ title: String, _ message: String, _ button: String?, _ buttonID: String, _ titleID: String, _ bodyID: String, action: @escaping () -> Void) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            TodayCopy.styled(title, font: .headline, ink: TodayInk.primary, id: titleID)
-            TodayCopy.styled(message, font: .body, ink: TodayInk.secondary, id: bodyID)
-            if let button {
-                Button(action: action) {
-                    TodayCopy.text(button).font(.body.weight(.semibold)).foregroundStyle(.white)
-                        .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                }
-                .background(TodayInk.accent, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                .accessibilityIdentifier(buttonID).todayMeasured(buttonID)
-            }
-        }
-        .padding(16).frame(maxWidth: .infinity, alignment: .leading).todayCard()
-        .accessibilityIdentifier("today-tasks-card").todayMeasured("today-tasks-card")
+    private func stateCard(_ title: String, _ message: String, _ button: String?, _ id: String, action: @escaping () -> Void) -> some View {
+        TodayCalendarTimelinePane.card(title, message, button, id, cardID: "today-tasks-card", posture: posture, action: action)
     }
 
     @ViewBuilder private func group(_ title: String, items: [ReminderItem], overdue: Bool) -> some View {
@@ -129,8 +117,10 @@ struct TodayTasksSection: View {
 
     private func toggle(_ item: ReminderItem) async {
         let becomingComplete = !item.isCompleted
-        await session.toggleReminder(id: item.id)
-        guard session.lastErrorMessage != SpreadSession.updateReminderErrorMessage else { return }
+        guard await session.toggleReminder(id: item.id) else {
+            showToast(SpreadSession.updateReminderErrorMessage)
+            return
+        }
         if becomingComplete { doneHaptic += 1 } else { undoHaptic += 1 }
     }
 
@@ -156,12 +146,7 @@ struct TodayTasksSection: View {
     private func showToast(_ message: String) {
         toast = message
         toastTick += 1
-        let tick = toastTick
         AccessibilityNotification.Announcement(message).post()
-        Task {
-            try? await Task.sleep(for: .seconds(4))
-            if toastTick == tick { toast = nil }
-        }
     }
 
     static func metadata(_ item: ReminderItem, overdue: Bool, locale: Locale = .current, timeZone: TimeZone = .current) -> String? {
@@ -181,15 +166,19 @@ struct TodayTasksSection: View {
 
     static func rowLabel(_ item: ReminderItem, overdue: Bool, metadata: String?) -> String {
         if item.isCompleted { return "\(item.title), reminder, completed" }
-        if overdue { return "\(item.title), reminder, overdue, due \(metadata ?? "")" }
+        if overdue {
+            if let metadata { return "\(item.title), reminder, overdue, due \(metadata)" }
+            return "\(item.title), reminder, overdue"
+        }
         if let metadata { return "\(item.title), reminder, due today, \(metadata)" }
         return "\(item.title), reminder, due today"
     }
 
-    private static func formatDate(_ day: ReminderDay, locale: Locale, timeZone: TimeZone) -> String {
+    private static func formatDate(_ day: ReminderDay, locale: Locale, timeZone: TimeZone) -> String? {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
-        return formatDate(calendar.date(from: DateComponents(year: day.year, month: day.month, day: day.day)) ?? Date(), locale: locale, timeZone: timeZone)
+        guard let date = calendar.date(from: DateComponents(year: day.year, month: day.month, day: day.day)) else { return nil }
+        return formatDate(date, locale: locale, timeZone: timeZone)
     }
 
     private static func formatDate(_ date: Date, locale: Locale, timeZone: TimeZone) -> String {
