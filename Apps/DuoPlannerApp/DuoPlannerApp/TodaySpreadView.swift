@@ -23,6 +23,17 @@ extension EnvironmentValues {
     }
 }
 
+private struct TodayNarrowTwoPaneKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    var todayNarrowTwoPane: Bool {
+        get { self[TodayNarrowTwoPaneKey.self] }
+        set { self[TodayNarrowTwoPaneKey.self] = newValue }
+    }
+}
+
 struct TodaySpreadView<Left: View, Right: View>: View {
     var period: PeriodKey
     @Bindable var router: PlannerRouter
@@ -68,6 +79,7 @@ struct TodaySpreadView<Left: View, Right: View>: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(TabPlaceholderView.canvas.ignoresSafeArea())
         .environment(\.todayRequestedTypeSize, dynamicTypeSize)
+        .environment(\.todayNarrowTwoPane, posture.isNarrowTwoPane)
         .dynamicTypeSize(...(posture.isNarrowTwoPane ? TodayTypeCap.narrowCap : .accessibility5))
     }
 
@@ -320,10 +332,6 @@ enum TodayCopy {
         Text(string)
     }
 
-    static func joined(_ string: String) -> String {
-        unbroken(string)
-    }
-
     @MainActor
     @ViewBuilder
     static func styled(_ string: String, font: Font, ink: Color, id: String? = nil) -> some View {
@@ -331,8 +339,15 @@ enum TodayCopy {
         if let id { label.accessibilityIdentifier(id).todayMeasured(id) } else { label }
     }
 
-    private static func unbroken(_ string: String) -> String {
-        string.split(separator: " ", omittingEmptySubsequences: false).map { word in
+    static func unbroken(_ string: String) -> String {
+        var words = string.split(separator: " ", omittingEmptySubsequences: false).map(String.init)
+        // Keep a trailing "(N)" on the previous word so the count does not wrap alone.
+        if words.count >= 2, let last = words.last, last.first == "(", last.last == ")" {
+            let count = words.removeLast()
+            let stem = words.removeLast()
+            words.append(stem + "\u{00A0}" + count)
+        }
+        return words.map { word in
             word.map(String.init).joined(separator: "\u{2060}")
         }.joined(separator: " ")
     }

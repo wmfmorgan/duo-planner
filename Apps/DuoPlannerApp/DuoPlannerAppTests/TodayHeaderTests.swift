@@ -21,6 +21,13 @@ struct TodayHeaderTests {
         try assertCanvasEdgesAndBarStrip(shell)
     }
 
+    @Test func todayCopyKeepsTrailingCountWithThePreviousWord() {
+        let joined = TodayCopy.unbroken("TODAY'S GOALS (2)")
+        #expect(joined.contains("\u{00A0}"))
+        #expect(!joined.contains(" ("))
+        #expect(TodayCopy.unbroken("Today").contains("\u{2060}"))
+    }
+
     @Test func narrowPaneStaticWordsFitOneHundredFiftyPoints() {
         let cap = TodayTypeCap.narrowCap
         print("cap: \(cap)")
@@ -782,6 +789,9 @@ private func narrowPaneWordMeasurements(_ size: DynamicTypeSize) -> [(word: Stri
         ("TODAY'S", .caption1, .semibold, 0.7, pane),
         ("TASKS", .caption1, .semibold, 0.7, pane),
         ("(0)", .caption1, .semibold, 0.7, pane),
+        ("GOALS (2)", .caption1, .semibold, 0.7, pane),
+        ("Health", .caption1, .semibold, 0, pane - 16 - 16),
+        ("0%", .footnote, .regular, 0, pane),
         ("View", .caption1, .semibold, 0, pane),
         ("only", .caption1, .semibold, 0, pane),
         ("Review", .subheadline, .semibold, 0, pane - 16 - 20),

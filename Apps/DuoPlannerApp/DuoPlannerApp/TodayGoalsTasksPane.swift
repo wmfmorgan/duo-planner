@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import DuoPlannerCore
 
 struct TodayGoalsTasksPane: View {
@@ -8,6 +9,7 @@ struct TodayGoalsTasksPane: View {
     @Environment(\.displayPosture) private var posture
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.todayRequestedTypeSize) private var requestedTypeSize
+    @Environment(\.todayNarrowTwoPane) private var narrowTwoPane
     @Environment(\.todayEmbedsInParentScroll) private var embedsInParentScroll
     @State private var tasks: [TaskItem] = []
     @State private var taskError: String?
@@ -61,21 +63,34 @@ struct TodayGoalsTasksPane: View {
         }
     }
 
-    private var narrowTwoPane: Bool { posture.isNarrowTwoPane }
+    private var requestedAX: Bool { (requestedTypeSize ?? dynamicTypeSize).isAccessibilitySize }
 
     private var showsQuietRolloverRow: Bool {
-        narrowTwoPane && (requestedTypeSize ?? dynamicTypeSize).isAccessibilitySize && session.pendingReviewCount == 0
+        narrowTwoPane && requestedAX && session.pendingReviewCount == 0
     }
 
+    private var quickAddPlaceholder: String { narrowTwoPane ? "Add goal" : "Add today's goal…" }
+
     private var quickAddField: some View {
-        HStack(spacing: narrowTwoPane ? 4 : 6) {
+        HStack(alignment: .center, spacing: narrowTwoPane ? 4 : 6) {
             Image(systemName: "plus").foregroundStyle(TodayInk.accent)
-            TextField(narrowTwoPane ? "Add goal" : "Add today's goal…", text: Bindable(session).draftTitle)
-                .lineLimit(1)
-                .onSubmit { Task { await session.addGoal(period: period) } }
-                .accessibilityLabel("Add today's goal")
-                .accessibilityIdentifier("today-quick-add-field")
-                .todayMeasured("today-quick-add-field")
+            ZStack(alignment: .leading) {
+                if session.draftTitle.isEmpty {
+                    Text(quickAddPlaceholder)
+                        .foregroundStyle(TodayInk.tertiary)
+                        .lineLimit(narrowTwoPane && requestedAX ? 2 : 1)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
+                TextField("", text: Bindable(session).draftTitle)
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+                    .onSubmit { Task { await session.addGoal(period: period) } }
+                    .accessibilityLabel("Add today's goal")
+                    .accessibilityIdentifier("today-quick-add-field")
+                    .todayMeasured("today-quick-add-field")
+            }
         }
         .padding(.horizontal, narrowTwoPane ? 4 : 6).frame(minHeight: 44).frame(maxWidth: .infinity, alignment: .leading)
         .background(Color.white, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
@@ -124,7 +139,7 @@ struct TodayGoalsTasksPane: View {
                     goalRow(goal)
                 }
             }
-            .padding(16).todayCard().accessibilityIdentifier("today-goals-card").todayMeasured("today-goals-card")
+            .padding(.horizontal, narrowTwoPane ? 12 : 16).padding(.vertical, 16).todayCard().accessibilityIdentifier("today-goals-card").todayMeasured("today-goals-card")
         }
     }
 
@@ -160,22 +175,38 @@ struct TodayGoalsTasksPane: View {
     private func goalRow(_ goal: Goal) -> some View {
         let progress = session.progressByGoal[goal.id] ?? GoalCascade.progress(for: goal.id, in: session.catalog)
         let descendants = GoalCascade.descendants(of: goal.id, in: session.catalog)
-        let cancelled = descendants.filter { $0.status == .cancelled }.count
         let domain = GoalCascade.resolvedDomain(of: goal.id, in: session.catalog)
-        return HStack(alignment: .top, spacing: 8) {
-            statusMenu(goal)
-            VStack(alignment: .leading, spacing: 6) {
-                ViewThatFits(in: .horizontal) {
-                    HStack(alignment: .firstTextBaseline, spacing: 8) { goalTitle(goal); Spacer(minLength: 8); domainPill(domain, goalID: goal.id) }
-                    VStack(alignment: .leading, spacing: 4) { goalTitle(goal); domainPill(domain, goalID: goal.id) }
+        let title = HyphenatingTitle(text: goal.title, cancelled: goal.status == .cancelled)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityIdentifier("today-goal-title-\(goal.id.uuidString)")
+            .todayMeasured("today-goal-title-\(goal.id.uuidString)")
+        let meta = ViewThatFits(in: .horizontal) {
+            HStack(alignment: .center, spacing: 8) { metaItems(goal, includeStatus: false) }
+            VStack(alignment: .leading, spacing: 4) { metaItems(goal, includeStatus: false) }
+        }
+        return Group {
+            if narrowTwoPane {
+                VStack(alignment: .leading, spacing: 6) {
+                    title.accessibilitySortPriority(4)
+                    ViewThatFits(in: .horizontal) {
+                        HStack(alignment: .center, spacing: 8) { metaItems(goal, includeStatus: true) }
+                        VStack(alignment: .leading, spacing: 4) { metaItems(goal, includeStatus: true) }
+                    }
+                    goalExtras(goal)
                 }
-                if let path = ancestorPath(goal) {
-                    Text(path).font(.footnote).foregroundStyle(TodayInk.tertiary).fixedSize(horizontal: false, vertical: true)
+            } else {
+                HStack(alignment: .top, spacing: 8) {
+                    statusMenu(goal)
+                    VStack(alignment: .leading, spacing: 6) {
+                        title
+                        meta
+                        goalExtras(goal)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                if goal.status != .cancelled { progressLine(goal: goal, progress: progress, descendants: descendants, cancelled: cancelled) }
-                if goal.status == .cancelled { Text("Excluded from rollup").font(.footnote).foregroundStyle(TodayInk.tertiary) }
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, 8)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(goalLabel(goal, progress: progress, descendants: descendants, domain: domain))
@@ -186,11 +217,24 @@ struct TodayGoalsTasksPane: View {
         .accessibilityIdentifier("today-goal-row-\(goal.id.uuidString)").todayMeasured("today-goal-row-\(goal.id.uuidString)")
     }
 
-    private func goalTitle(_ goal: Goal) -> some View {
-        TodayCopy.userText(goal.title).font(.body.weight(.medium))
-            .foregroundStyle(goal.status == .cancelled ? TodayInk.tertiary : TodayInk.primary)
-            .strikethrough(goal.status == .cancelled, color: TodayInk.tertiary)
-            .fixedSize(horizontal: false, vertical: true)
+    @ViewBuilder private func metaItems(_ goal: Goal, includeStatus: Bool) -> some View {
+        let progress = session.progressByGoal[goal.id] ?? GoalCascade.progress(for: goal.id, in: session.catalog)
+        let descendants = GoalCascade.descendants(of: goal.id, in: session.catalog)
+        let cancelled = descendants.filter { $0.status == .cancelled }.count
+        let domain = GoalCascade.resolvedDomain(of: goal.id, in: session.catalog)
+        if includeStatus { statusMenu(goal).accessibilitySortPriority(3) }
+        domainPill(domain, goalID: goal.id).accessibilitySortPriority(includeStatus ? 2 : 0)
+        if goal.status != .cancelled {
+            progressLine(goal: goal, progress: progress, descendants: descendants, cancelled: cancelled)
+                .accessibilitySortPriority(includeStatus ? 1 : 0)
+        }
+    }
+
+    @ViewBuilder private func goalExtras(_ goal: Goal) -> some View {
+        if let path = ancestorPath(goal) {
+            Text(path).font(.footnote).foregroundStyle(TodayInk.tertiary).fixedSize(horizontal: false, vertical: true)
+        }
+        if goal.status == .cancelled { Text("Excluded from rollup").font(.footnote).foregroundStyle(TodayInk.tertiary) }
     }
 
     private func statusMenu(_ goal: Goal) -> some View {
@@ -201,18 +245,19 @@ struct TodayGoalsTasksPane: View {
         } label: {
             Image(systemName: TodayInk.symbol(goal.status)).font(.system(size: 22))
                 .foregroundStyle(TodayInk.statusTint(goal.status))
-                .frame(width: 22, height: 22).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+                .frame(width: 22, height: 22).frame(width: 44, height: 44).contentShape(Rectangle())
         } primaryAction: {
             Task { await apply(goal, goal.status == .done || goal.status == .cancelled ? .toDo : .done) }
         }
-        .offset(y: -11)
+        .frame(width: 44, height: 44).offset(y: narrowTwoPane ? 0 : -11)
         .accessibilityIdentifier("today-goal-status-\(goal.id.uuidString)").todayMeasured("today-goal-status-\(goal.id.uuidString)")
     }
 
     @ViewBuilder private func domainPill(_ domain: LifeDomain?, goalID: UUID) -> some View {
         if let domain {
             let colors = TodayInk.domain(domain)
-            Text(domain.rawValue.capitalized).font(.caption.weight(.semibold)).foregroundStyle(colors.text)
+            TodayCopy.text(domain.rawValue.capitalized).font(.caption.weight(.semibold)).foregroundStyle(colors.text)
+                .lineLimit(1).truncationMode(.tail).fixedSize(horizontal: true, vertical: false)
                 .padding(.horizontal, 8).padding(.vertical, 4).background(colors.fill, in: Capsule())
                 .accessibilityIdentifier("today-goal-domain-\(goalID.uuidString)").todayMeasured("today-goal-domain-\(goalID.uuidString)")
         }
@@ -226,11 +271,12 @@ struct TodayGoalsTasksPane: View {
         let caption = active.isEmpty ? "\(percent)%" : "\(done)/\(active.count) · \(percent)%"
         let bar = progressBar(progress, goalID: goal.id)
         let label = Text(caption).font(.footnote).monospacedDigit().foregroundStyle(TodayInk.secondary)
+            .lineLimit(1).fixedSize(horizontal: true, vertical: false)
+            .accessibilityIdentifier("today-goal-percent-\(goal.id.uuidString)").todayMeasured("today-goal-percent-\(goal.id.uuidString)")
         VStack(alignment: .leading, spacing: 4) {
-            if dynamicTypeSize.isAccessibilitySize {
-                VStack(alignment: .leading, spacing: 4) { bar; label }
-            } else {
+            ViewThatFits(in: .horizontal) {
                 HStack(spacing: 8) { bar; label }
+                VStack(alignment: .leading, spacing: 4) { bar; label }
             }
             if cancelled > 0 {
                 Text("\(cancelled) cancelled excluded").font(.footnote).foregroundStyle(TodayInk.tertiary)
@@ -247,6 +293,7 @@ struct TodayGoalsTasksPane: View {
                     .frame(width: proxy.size.width * clamped)
             }
         }
+        .frame(minWidth: 36, maxWidth: .infinity)
         .frame(height: 6)
         .accessibilityIdentifier("today-goal-progress-\(goalID.uuidString)").todayMeasured("today-goal-progress-\(goalID.uuidString)")
     }
@@ -303,9 +350,8 @@ struct TodayGoalsTasksPane: View {
     }
 
     private func sectionHeader(_ text: String, id: String) -> some View {
-        Text(TodayCopy.joined(text)).font(.caption.weight(.semibold)).tracking(0.7).foregroundStyle(TodayInk.secondary)
+        TodayCopy.text(text).font(.caption.weight(.semibold)).tracking(0.7).foregroundStyle(TodayInk.secondary)
             .fixedSize(horizontal: false, vertical: true)
-            .accessibilityLabel(text)
             .accessibilityIdentifier(id).todayMeasured(id)
     }
 
@@ -324,6 +370,41 @@ struct TodayFramePreferenceKey: PreferenceKey {
 }
 #endif
 
+struct HyphenatingTitle: UIViewRepresentable {
+    var text: String
+    var cancelled: Bool
+    var textStyle: UIFont.TextStyle = .body
+    var lineLimit = 0
+    func makeUIView(context: Context) -> UILabel {
+        let label = UILabel()
+        label.numberOfLines = lineLimit
+        return label
+    }
+    func updateUIView(_ label: UILabel, context: Context) {
+        label.numberOfLines = lineLimit
+        let style = NSMutableParagraphStyle()
+        style.hyphenationFactor = 1
+        let traits = TodayCalendarTimelinePane.traits(context.environment.dynamicTypeSize)
+        let size = UIFont.preferredFont(forTextStyle: textStyle, compatibleWith: traits).pointSize
+        label.attributedText = NSAttributedString(string: text, attributes: [
+            .font: UIFont.systemFont(ofSize: size, weight: .medium),
+            .paragraphStyle: style,
+            .foregroundColor: UIColor(cancelled ? TodayInk.tertiary : TodayInk.primary),
+            .strikethroughStyle: cancelled ? NSUnderlineStyle.single.rawValue : 0
+        ])
+        label.lineBreakMode = .byTruncatingTail
+    }
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: UILabel, context: Context) -> CGSize? {
+        guard let width = proposal.width else { return uiView.intrinsicContentSize }
+        uiView.numberOfLines = lineLimit
+        let fitted = uiView.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height
+        guard lineLimit > 0 else { return CGSize(width: width, height: fitted) }
+        let traits = TodayCalendarTimelinePane.traits(context.environment.dynamicTypeSize)
+        let line = UIFont.preferredFont(forTextStyle: textStyle, compatibleWith: traits).lineHeight
+        let lines = min(lineLimit, max(1, Int(ceil(fitted / max(line, 1) - 0.01))))
+        return CGSize(width: width, height: CGFloat(lines) * line)
+    }
+}
 extension View {
     func todayCard() -> some View {
         background(Color.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))

@@ -144,6 +144,76 @@ struct TodayGoalsTasksTests {
         #expect(card.maxX <= 390 + 1)
     }
 
+    @Test(arguments: [DynamicTypeSize.large, .xxxLarge, .accessibility1])
+    func narrowTwoPaneGoalRowKeepsTitlePillAndPercentInsidePane(typeSize: DynamicTypeSize) async throws {
+        let size = CGSize(width: 444, height: 669)
+        let fixture = try await makeFixture(
+            size: size,
+            posture: unfoldedLayout(size: size, division: nil),
+            typeSize: typeSize
+        )
+        defer { fixture.host.close() }
+        let goal = try #require(fixture.session.goals.first { $0.title == "Ship pane" })
+        #expect(await fixture.waitUntilIdentifier("today-goal-title-\(goal.id.uuidString)"))
+        #expect(await fixture.waitUntilIdentifier("today-goal-domain-\(goal.id.uuidString)"))
+        #expect(await fixture.waitUntilIdentifier("today-goal-percent-\(goal.id.uuidString)"))
+        let layout = DisplayPosture.spreadLayout(contentBounds: CGRect(origin: .zero, size: size), division: nil)
+        let pane = layout.second
+        let title = try #require(fixture.measuredFrame("today-goal-title-\(goal.id.uuidString)"))
+        let pill = try #require(fixture.measuredFrame("today-goal-domain-\(goal.id.uuidString)"))
+        let percent = try #require(fixture.measuredFrame("today-goal-percent-\(goal.id.uuidString)"))
+        let status = try #require(fixture.measuredFrame("today-goal-status-\(goal.id.uuidString)"))
+        #expect(status.width >= 44 - 0.01 && status.height >= 44 - 0.01)
+        let row = try #require(fixture.measuredFrame("today-goal-row-\(goal.id.uuidString)"))
+        let card = try #require(fixture.measuredFrame("today-goals-card"))
+        #expect(title.minX <= row.minX + 1)
+        #expect(title.width >= row.width - 1)
+        #expect(title.width >= card.width - 24 - 1)
+        #expect(status.minY >= title.maxY - 1)
+        for (name, frame) in [("title", title), ("pill", pill), ("percent", percent)] {
+            #expect(frame.minX >= pane.minX - 1, "\(name) crosses the pane leading edge")
+            #expect(frame.maxX <= pane.maxX + 1, "\(name) crosses the pane trailing edge")
+        }
+        #expect(pill.minY >= title.maxY - 1)
+        #expect(pill.height <= 40)
+        #expect(pill.width >= measuredWordWidth("Health", style: .caption1, weight: .semibold, typeSize: typeSize) + 16)
+        #expect(percent.height <= 36)
+        #expect(percent.width >= 18)
+        print("narrow goal title width \(title.width) type \(typeSize)")
+    }
+
+    @Test(arguments: [DynamicTypeSize.large, .xxxLarge])
+    func narrowTwoPaneNeighborhoodTitleFitsItsWord(typeSize: DynamicTypeSize) async throws {
+        let size = CGSize(width: 444, height: 669)
+        let fixture = try await makeFixture(
+            size: size,
+            posture: unfoldedLayout(size: size, division: nil),
+            typeSize: typeSize,
+            dayGoalTitle: "Plan a long weekend walk through the neighborhood parks with family and friends"
+        )
+        defer { fixture.host.close() }
+        let goal = try #require(fixture.session.goals.first { $0.title.contains("neighborhood") })
+        #expect(await fixture.waitUntilIdentifier("today-goal-title-\(goal.id.uuidString)"))
+        let title = try #require(fixture.measuredFrame("today-goal-title-\(goal.id.uuidString)"))
+        let word = measuredWordWidth("neighborhood", style: .body, weight: .medium, typeSize: typeSize)
+        print("neighborhood title frame \(title.width) word \(word) type \(typeSize)")
+        let row = try #require(fixture.measuredFrame("today-goal-row-\(goal.id.uuidString)"))
+        #expect(title.width >= row.width - 1)
+        if typeSize == .large {
+            #expect(title.width >= word)
+        } else {
+            let layout = DisplayPosture.spreadLayout(contentBounds: CGRect(origin: .zero, size: size), division: nil)
+            #expect(title.minX >= layout.second.minX - 1)
+            #expect(title.maxX <= layout.second.maxX + 1)
+            assertRenderedLinesWrapWholeOrHyphenated(
+                "Plan a long weekend walk through the neighborhood parks with family and friends",
+                width: title.width
+            )
+            assertWordHyphenatesWithoutBareBreak("through", narrowerThan: title.width)
+            assertWordHyphenatesWithoutBareBreak("neighborhood", narrowerThan: title.width)
+        }
+    }
+
     @Test func twoPaneGoalsKeepsSystemScrollIndicators() async throws {
         let fixture = try await makeFixture(
             size: CGSize(width: 951, height: 669),
@@ -215,7 +285,8 @@ private func makeFixture(
     size: CGSize = CGSize(width: 669, height: 951),
     posture: DisplayPosture? = nil,
     typeSize: DynamicTypeSize = .large,
-    paneOnly: Bool = false
+    paneOnly: Bool = false,
+    dayGoalTitle: String = "Ship pane"
 ) async throws -> PaneFixture {
     let (goalRepo, container) = try makeGoalRepository()
     let taskRepo = SwiftDataTaskRepository(context: container.mainContext)
@@ -236,7 +307,7 @@ private func makeFixture(
         } else {
             let life = Goal(title: "Thriving Health", periodKey: .life, domain: .health)
             try await goalRepo.save(life)
-            try await goalRepo.save(Goal(title: "Ship pane", periodKey: day, parentID: life.id, status: .doing))
+            try await goalRepo.save(Goal(title: dayGoalTitle, periodKey: day, parentID: life.id, status: .doing))
             try await goalRepo.save(Goal(title: "Cancelled walk", periodKey: day, status: .cancelled))
         }
         let task = TaskItem(title: "Buy milk", status: .toDo, dueDate: day.dateInterval()?.start.addingTimeInterval(3_600))
@@ -305,6 +376,63 @@ private func makeGoalRepository() throws -> (SwiftDataGoalRepository, ModelConta
     let config = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
     let container = try ModelContainer(for: schema, migrationPlan: DuoPlannerMigrationPlan.self, configurations: config)
     return (SwiftDataGoalRepository(context: container.mainContext), container)
+}
+
+private func renderedTextKitLines(_ text: String, width: CGFloat) -> [String] {
+    let base = UIFont.preferredFont(forTextStyle: .body, compatibleWith: UITraitCollection(preferredContentSizeCategory: .extraExtraExtraLarge))
+    let font = UIFont.systemFont(ofSize: base.pointSize, weight: .medium)
+    let style = NSMutableParagraphStyle()
+    style.hyphenationFactor = 1
+    style.lineBreakMode = .byWordWrapping
+    let content = NSTextContentStorage()
+    content.attributedString = NSAttributedString(string: text, attributes: [.font: font, .paragraphStyle: style])
+    let layout = NSTextLayoutManager()
+    content.addTextLayoutManager(layout)
+    let container = NSTextContainer(size: CGSize(width: width, height: .greatestFiniteMagnitude))
+    container.lineFragmentPadding = 0
+    layout.textContainer = container
+    var lines: [String] = []
+    layout.enumerateTextLayoutFragments(from: content.documentRange.location, options: [.ensuresLayout]) { fragment in
+        for line in fragment.textLineFragments {
+            lines.append(line.attributedString.string.trimmingCharacters(in: .whitespacesAndNewlines))
+        }
+        return true
+    }
+    return lines
+}
+
+private func assertWordHyphenatesWithoutBareBreak(_ word: String, narrowerThan width: CGFloat) {
+    let wordWidth = measuredWordWidth(word, style: .body, weight: .medium, typeSize: .xxxLarge)
+    let layoutWidth = min(width, wordWidth - 1)
+    let lines = renderedTextKitLines(word, width: layoutWidth)
+    #expect(lines.count >= 2)
+    #expect(lines.dropLast().allSatisfy { $0.hasSuffix("-") || $0 == word })
+    #expect(!lines.contains("throug"))
+    #expect(!lines.contains("h"))
+}
+
+private func assertRenderedLinesWrapWholeOrHyphenated(_ title: String, width: CGFloat) {
+    let lines = renderedTextKitLines(title, width: width)
+    let words = Set(title.split(separator: " ").map(String.init))
+    for line in lines.dropLast() where !line.isEmpty {
+        let token = line.split(separator: " ").last.map(String.init) ?? line
+        let hyphenated = token.hasSuffix("-") && words.contains { $0.hasPrefix(String(token.dropLast())) && $0 != String(token.dropLast()) }
+        #expect(words.contains(token) || hyphenated, "bare mid-word break in \(line)")
+    }
+    #expect(lines.contains { $0.contains("through") || $0.contains("throug-") || $0.contains("throu-") })
+    #expect(lines.contains { $0.contains("neigh-") || $0.contains("neighborhood") })
+}
+
+private func measuredWordWidth(
+    _ word: String,
+    style: UIFont.TextStyle,
+    weight: UIFont.Weight,
+    typeSize: DynamicTypeSize
+) -> CGFloat {
+    let category: UIContentSizeCategory = (typeSize == .xxxLarge || typeSize.isAccessibilitySize) ? .extraExtraExtraLarge : .large
+    let base = UIFont.preferredFont(forTextStyle: style, compatibleWith: UITraitCollection(preferredContentSizeCategory: category))
+    let font = UIFont.systemFont(ofSize: base.pointSize, weight: weight)
+    return (word as NSString).size(withAttributes: [.font: font]).width
 }
 
 private actor FailingGoalRepository: GoalRepository {

@@ -107,9 +107,126 @@ final class TodayRolloverUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Nothing to review"].waitForExistence(timeout: 5))
     }
 
+    func testStatusTapTogglesGoalInNarrowTwoPaneAndOnePane() {
+        assertStatusTapChangesGoal(twoPane: true)
+        assertStatusTapChangesGoal(twoPane: false)
+    }
+
+    func testNarrowTwoPaneTitleTapDoesNotToggleStatus() {
+        launchRollover()
+        unfoldForTwoPanes()
+        let goal = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "UI Rolled 0")).firstMatch
+        XCTAssertTrue(goal.waitForExistence(timeout: 10))
+        let before = goal.label
+        let title = app.descendants(matching: .any).matching(
+            NSPredicate(format: "identifier BEGINSWITH %@", "today-goal-title-")
+        ).firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: 10), "Goal title missing")
+        title.tap()
+        XCTAssertTrue(goal.waitForExistence(timeout: 5))
+        XCTAssertEqual(goal.label, before)
+    }
+
+    func testNarrowTwoPaneStatusTapEighteenPointsLeftOfCenterRegisters() {
+        launchRollover()
+        unfoldForTwoPanes()
+        let status = firstGoalStatus()
+        let goal = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "UI Rolled 0")).firstMatch
+        XCTAssertTrue(goal.waitForExistence(timeout: 10))
+        let before = goal.label
+        let origin = status.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        origin.withOffset(CGVector(dx: -18, dy: 0)).tap()
+        XCTAssertTrue(goal.waitForExistence(timeout: 5))
+        XCTAssertNotEqual(goal.label, before)
+    }
+
+    private func assertStatusTapChangesGoal(twoPane: Bool) {
+        launchRollover()
+        if twoPane { unfoldForTwoPanes() }
+        let status = firstGoalStatus()
+        let goal = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "UI Rolled 0")).firstMatch
+        XCTAssertTrue(goal.waitForExistence(timeout: 10))
+        let before = goal.label
+        status.tap()
+        XCTAssertTrue(goal.waitForExistence(timeout: 5))
+        XCTAssertNotEqual(goal.label, before)
+    }
+
+    private func firstGoalStatus() -> XCUIElement {
+        let status = app.descendants(matching: .any).matching(
+            NSPredicate(format: "identifier BEGINSWITH %@", "today-goal-status-")
+        ).firstMatch
+        XCTAssertTrue(status.waitForExistence(timeout: 10), "Goal status control missing")
+        return status
+    }
+
+    func testNarrowTwoPaneVoiceOverReadsTitleStatusDomainThenProgress() {
+        assertVoiceOverOrder(contentSizeCategory: nil)
+        assertVoiceOverOrder(contentSizeCategory: "UICTContentSizeCategoryExtraExtraExtraLarge")
+    }
+
+    private func assertVoiceOverOrder(contentSizeCategory: String?) {
+        launchRollover(contentSizeCategory: contentSizeCategory)
+        unfoldForTwoPanes()
+        let titleElement = app.descendants(matching: .any).matching(
+            NSPredicate(format: "identifier BEGINSWITH %@", "today-goal-title-")
+        ).firstMatch
+        XCTAssertTrue(titleElement.waitForExistence(timeout: 10), "Goal title missing")
+        let suffix = String(titleElement.identifier.dropFirst("today-goal-title-".count))
+        let wanted = [
+            "today-goal-title-\(suffix)",
+            "today-goal-status-\(suffix)",
+            "today-goal-domain-\(suffix)",
+            "today-goal-progress-\(suffix)"
+        ]
+        let card = app.otherElements["today-goals-card"]
+        let pool = card.exists ? card.descendants(matching: .any) : app.descendants(matching: .any)
+        var order: [String] = []
+        for index in 0..<pool.count {
+            let identifier = pool.element(boundBy: index).identifier
+            if wanted.contains(identifier) { order.append(identifier) }
+        }
+        XCTAssertEqual(order, wanted)
+    }
+
     func testNarrowTwoPaneSliceATextStaysInsidePaneBounds() {
         assertSliceATextInsidePanes(contentSizeCategory: nil)
         assertSliceATextInsidePanes(contentSizeCategory: "UICTContentSizeCategoryAccessibilityXL")
+    }
+
+    func testNarrowTwoPaneGoalAndEventTextStaysInsidePaneBounds() {
+        assertSliceBTextInsidePanes(contentSizeCategory: nil)
+        assertSliceBTextInsidePanes(contentSizeCategory: "UICTContentSizeCategoryAccessibilityXL")
+    }
+
+    func testNarrowTwoPaneGoalAndEventVoiceOverKeepsFullCopy() {
+        launchRollover(contentSizeCategory: "UICTContentSizeCategoryAccessibilityXL")
+        unfoldForTwoPanes()
+        let title = app.staticTexts["UI Rolled 0"]
+        XCTAssertTrue(title.waitForExistence(timeout: 10), "Goal title missing")
+        XCTAssertFalse(title.label.contains("\u{2060}"))
+        let health = app.staticTexts["Health"]
+        if health.waitForExistence(timeout: 5) {
+            XCTAssertEqual(health.label, "Health")
+            XCTAssertFalse(health.label.contains("-"))
+        }
+        let row = app.descendants(matching: .any).matching(
+            NSPredicate(format: "label CONTAINS %@", "UI Rolled 0")
+        ).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        XCTAssertTrue(row.label.contains("UI Rolled 0"))
+        let percent = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", ".*%")).firstMatch
+        if percent.waitForExistence(timeout: 5) {
+            XCTAssertFalse(percent.label.contains("\n"))
+            XCTAssertTrue(percent.label.contains("%"))
+        }
+        let events = app.descendants(matching: .any).matching(
+            NSPredicate(format: "identifier BEGINSWITH %@", "today-event-")
+        )
+        if events.count > 0 {
+            let event = events.element(boundBy: 0)
+            XCTAssertTrue(event.label.contains("read-only Apple Calendar event"))
+        }
     }
 
     func testAccessibilitySummaryRowsStackLabelThenCount() {
@@ -412,6 +529,54 @@ final class TodayRolloverUITests: XCTestCase {
         } else {
             XCTAssertFalse(app.buttons["today-rollover-count"].exists)
         }
+    }
+
+    private func assertSliceBTextInsidePanes(contentSizeCategory: String?) {
+        launchRollover(contentSizeCategory: contentSizeCategory)
+        unfoldForTwoPanes()
+        let first = app.descendants(matching: .any)["spread-first"]
+        let second = app.descendants(matching: .any)["spread-second"]
+        XCTAssertTrue(first.waitForExistence(timeout: 10), "Left pane missing")
+        XCTAssertTrue(second.waitForExistence(timeout: 10), "Right pane missing")
+
+        let goalsScroll = app.scrollViews.containing(.staticText, identifier: "today-goals-header").firstMatch
+        for title in ["UI Rolled 0", "UI Rolled 1"] {
+            let label = app.staticTexts[title]
+            for _ in 0..<12 where !(label.exists && label.isHittable) {
+                if goalsScroll.exists { goalsScroll.swipeUp(velocity: .slow) } else { app.swipeUp() }
+            }
+            assertFrameInsidePane(label, pane: second, name: title)
+        }
+        let health = app.staticTexts["Health"]
+        if health.waitForExistence(timeout: 5) {
+            assertFrameInsidePane(health, pane: second, name: "Health")
+            XCTAssertLessThanOrEqual(health.frame.height, 40, "Health pill must stay on one line")
+        }
+        let percents = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "[0-9]+%"))
+        for index in 0..<percents.count {
+            let percent = percents.element(boundBy: index)
+            if percent.exists {
+                assertFrameInsidePane(percent, pane: second, name: percent.label)
+                XCTAssertLessThanOrEqual(percent.frame.height, 36, "\(percent.label) must stay on one line")
+                XCTAssertFalse(percent.label.contains("\n"))
+            }
+        }
+        let calendarScroll = app.scrollViews.containing(.any, identifier: "today-calendar-timeline").firstMatch
+        let events = app.descendants(matching: .any).matching(
+            NSPredicate(format: "identifier BEGINSWITH %@", "today-event-")
+        )
+        for index in 0..<events.count {
+            let event = events.element(boundBy: index)
+            for _ in 0..<8 where !(event.exists && event.isHittable) {
+                if calendarScroll.exists { calendarScroll.swipeUp(velocity: .slow) } else { app.swipeUp() }
+            }
+            if event.exists {
+                assertFrameInsidePane(event, pane: first, name: event.identifier)
+            }
+        }
+        let field = app.descendants(matching: .any)["today-quick-add-field"]
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        XCTAssertGreaterThanOrEqual(field.frame.height, 44 - 0.01)
     }
 
     private func assertFrameInsidePane(_ element: XCUIElement, pane: XCUIElement, name: String) {
