@@ -21,16 +21,24 @@ final class GoalsTreeUITests: XCTestCase {
         let titles = ["Seed Life", "Seed Year", "Seed Quarter", "Seed Day", "Seed Day Parent", "Seed Day Child"]
         var previousY: CGFloat = -1
         for title in titles {
-            let row = app.staticTexts[title]
+            let row = goalRow(titled: title)
             XCTAssertTrue(row.waitForExistence(timeout: 10), "Missing row \(title)")
+            XCTAssertTrue(row.label.contains(title), "Row label missing \(title): \(row.label)")
             XCTAssertGreaterThan(row.frame.minY, previousY, "\(title) is out of tree order")
             previousY = row.frame.minY
         }
-        XCTAssertTrue(app.staticTexts["Day → Day"].waitForExistence(timeout: 5))
+        let dayToDay = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Day → Day")).firstMatch
+        XCTAssertTrue(dayToDay.waitForExistence(timeout: 5), "Day → Day missing")
         XCTAssertTrue(app.staticTexts["Select a goal"].waitForExistence(timeout: 5))
-        app.staticTexts["Seed Year"].tap()
+        goalRow(titled: "Seed Year").tap()
         XCTAssertTrue(app.descendants(matching: .any)["goals-selected-stub"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["Seed Year"].exists)
+        XCTAssertTrue(goalRow(titled: "Seed Year").exists)
+    }
+
+    private func goalRow(titled title: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(
+            NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@", "goals-tree-row-", title)
+        ).firstMatch
     }
 
     func testVoiceOverSelectsRowThroughAccessibilityElement() {
