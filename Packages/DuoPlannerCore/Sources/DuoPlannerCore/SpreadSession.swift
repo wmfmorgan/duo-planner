@@ -48,6 +48,7 @@ public final class SpreadSession {
     private let reminders: ReminderSource?
     private let dayCalendar: Calendar
     private var loadGeneration = 0
+    private var externalGeneration = 0
     private var reminderItems: [ReminderItem] = []
     private var reminderPeriod: PeriodKey?
 
@@ -69,7 +70,9 @@ public final class SpreadSession {
 
     public func load(period: PeriodKey) async {
         loadGeneration += 1
+        externalGeneration += 1
         let generation = loadGeneration
+        let external = externalGeneration
         var rolloverError: String?
         if period.level == .day, let rollover {
             do {
@@ -89,13 +92,7 @@ public final class SpreadSession {
             }
             let summaries = period.childPeriods(in: loadedCatalog).map { GoalCascade.rollup(for: $0, in: loadedCatalog) }
             let pinned = GoalCascade.pinnedGoals(for: period, in: loadedCatalog)
-            let status = await calendar.authStatus
-            var loadedEvents: [CalendarEventItem] = []
-            if status.allowsEventRead, let range = period.dateInterval() {
-                loadedEvents = CalendarEventItem.displaySorted(
-                    try await calendar.events(from: range.start, to: range.end)
-                )
-            }
+            let (status, loadedEvents) = try await fetchEvents(period: period)
             guard loadGeneration == generation, !Task.isCancelled else { return }
             goals = loadedGoals
             catalog = loadedCatalog
@@ -107,7 +104,7 @@ public final class SpreadSession {
             pendingReviewCount = period.level == .day
                 ? RolloverPlanner.pendingReview(in: loadedCatalog, today: period).count : 0
             lastErrorMessage = rolloverError
-            await loadReminders(period: period, generation: generation)
+            await loadReminders(period: period, load: generation, external: external)
         } catch {
             guard loadGeneration == generation, !Task.isCancelled else { return }
             lastErrorMessage = Self.loadErrorMessage
@@ -115,24 +112,30 @@ public final class SpreadSession {
     }
 
     public func reloadExternal(period: PeriodKey) async {
-        loadGeneration += 1
+        externalGeneration += 1
         let generation = loadGeneration
+        let external = externalGeneration
         do {
-            let status = await calendar.authStatus
-            var loadedEvents: [CalendarEventItem] = []
-            if status.allowsEventRead, let range = period.dateInterval() {
-                loadedEvents = CalendarEventItem.displaySorted(
-                    try await calendar.events(from: range.start, to: range.end)
-                )
-            }
-            guard loadGeneration == generation, !Task.isCancelled else { return }
+            let (status, loadedEvents) = try await fetchEvents(period: period)
+            guard loadGeneration == generation, externalGeneration == external, !Task.isCancelled else { return }
             authStatus = status
             events = loadedEvents
-            await loadReminders(period: period, generation: generation)
+            await loadReminders(period: period, load: generation, external: external)
         } catch {
-            guard loadGeneration == generation, !Task.isCancelled else { return }
+            guard loadGeneration == generation, externalGeneration == external, !Task.isCancelled else { return }
             lastErrorMessage = Self.loadErrorMessage
         }
+    }
+
+    private func fetchEvents(period: PeriodKey) async throws -> (CalendarAuthStatus, [CalendarEventItem]) {
+        let status = await calendar.authStatus
+        var loadedEvents: [CalendarEventItem] = []
+        if status.allowsEventRead, let range = period.dateInterval() {
+            loadedEvents = CalendarEventItem.displaySorted(
+                try await calendar.events(from: range.start, to: range.end)
+            )
+        }
+        return (status, loadedEvents)
     }
 
     public func connectCalendar(period: PeriodKey) async {
@@ -174,8 +177,8 @@ public final class SpreadSession {
         }
     }
 
-    private func loadReminders(period: PeriodKey, generation: Int) async {
-        guard loadGeneration == generation, !Task.isCancelled else { return }
+    private func loadReminders(period: PeriodKey, load: Int, external: Int) async {
+        guard isCurrent(load: load, external: external) else { return }
         guard period.level == .day else {
             reminderPeriod = nil
             clearReminders(reminderConnection)
@@ -187,7 +190,7 @@ public final class SpreadSession {
             return
         }
         let status = await reminders.provider.authStatus
-        guard loadGeneration == generation, !Task.isCancelled else { return }
+        guard isCurrent(load: load, external: external) else { return }
         switch status {
         case .notDetermined:
             clearReminders(.notConnected)
@@ -196,25 +199,36 @@ public final class SpreadSession {
         case .fullAccess:
             do {
                 let available = try await reminders.provider.lists()
-                guard loadGeneration == generation, !Task.isCancelled else { return }
+                guard isCurrent(load: load, external: external) else { return }
                 let selection = reconcileReminderListSelection(store: reminders.lists, available: available)
+                if available.isEmpty, !selection.selectedIDs.isEmpty {
+                    clearReminders(.failed)
+                    if lastErrorMessage == nil {
+                        lastErrorMessage = Self.loadErrorMessage
+                    }
+                    return
+                }
                 if selection.needsListChoice {
                     clearReminders(.needsListChoice)
                     return
                 }
                 let loaded = try await reminders.provider.reminders(listIDs: selection.selectedIDs, on: period)
-                guard loadGeneration == generation, !Task.isCancelled else { return }
+                guard isCurrent(load: load, external: external) else { return }
                 reminderConnection = .ready
                 reminderItems = loaded
                 regroupReminders()
             } catch {
-                guard loadGeneration == generation, !Task.isCancelled else { return }
+                guard isCurrent(load: load, external: external) else { return }
                 clearReminders(.failed)
                 if lastErrorMessage == nil {
                     lastErrorMessage = Self.loadErrorMessage
                 }
             }
         }
+    }
+
+    private func isCurrent(load: Int, external: Int) -> Bool {
+        loadGeneration == load && externalGeneration == external && !Task.isCancelled
     }
 
     private func clearReminders(_ state: ReminderConnectionState) {

@@ -247,6 +247,23 @@ private func item(
 }
 
 @MainActor
+@Test func emptyAvailableListsWithSavedSelectionMarkConnectionFailed() async throws {
+    let period = day("2026-04-15")
+    let store = InMemoryReminderListSelectionStore(selectedIDs: ["list-a"])
+    let provider = FakeReminderProvider(status: .fullAccess, lists: [])
+    let session = SpreadSession(
+        repository: EmptyReminderGoalRepository(),
+        calendar: StubCalendarEventProvider(status: .denied),
+        reminders: ReminderSource(provider: provider, lists: store)
+    )
+    await session.load(period: period)
+    #expect(session.reminderConnection == .failed)
+    #expect(session.reminderGroups.dueToday.isEmpty)
+    #expect(store.selectedIDs == ["list-a"])
+    #expect(store.writeCount == 0)
+}
+
+@MainActor
 @Test func reminderLoadNeverRequestsAccess() async throws {
     let period = day("2026-04-15")
     let provider = FakeReminderProvider(status: .notDetermined)
@@ -594,6 +611,52 @@ private func item(
     #expect(session.reminderGroups.dueToday.map(\.id) == ["bread"])
 }
 
+@MainActor
+@Test func reloadExternalDuringLoadStillPopulatesGoalsRolloverAndCatalog() async throws {
+    let today = day("2026-04-15")
+    let checkedAt = date(2026, 4, 15, 9, 0, calendar: utcCalendar())
+    let repo = GatedReminderGoalRepository()
+    let goal = Goal(title: "Stay", periodKey: today, status: .doing)
+    try await repo.save(goal)
+    let session = SpreadSession(
+        repository: repo,
+        calendar: StubCalendarEventProvider(status: .denied),
+        rollover: DefaultRolloverService(store: GatedReminderRolloverStore(repo: repo)),
+        now: { checkedAt }
+    )
+    await repo.armGate()
+    async let loading: Void = session.load(period: today)
+    await repo.waitUntilHeld()
+    await session.reloadExternal(period: today)
+    await repo.release()
+    await loading
+    #expect(session.goals.map(\.id) == [goal.id])
+    #expect(session.catalog.map(\.id) == [goal.id])
+    #expect(session.lastRolloverCheckedAt == checkedAt)
+}
+
+@MainActor
+@Test func applyReviewStaysConfirmedWhenReloadExternalLandsMidApply() async throws {
+    let today = day("2026-04-15")
+    let repo = GatedReminderGoalRepository()
+    var pending = Goal(title: "Pending", periodKey: today, status: .doing)
+    pending.rolloverReviewDay = today
+    try await repo.save(pending)
+    let rollover = GatedApplyReviewService(store: GatedReminderRolloverStore(repo: repo))
+    let session = SpreadSession(
+        repository: repo,
+        calendar: StubCalendarEventProvider(status: .denied),
+        rollover: rollover
+    )
+    await session.load(period: today)
+    await rollover.armGate()
+    async let applying: Bool = session.applyReview([pending.id: .keepToday], period: today)
+    await rollover.waitUntilHeld()
+    await session.reloadExternal(period: today)
+    await rollover.release()
+    #expect(await applying == true)
+}
+
 final class InMemoryReminderListSelectionStore: ReminderListSelectionStore {
     var selectedIDs: [String]
     private(set) var writeCount = 0
@@ -697,6 +760,111 @@ private actor EmptyReminderGoalRepository: GoalRepository {
     func ancestors(of id: UUID) async throws -> [Goal] { [] }
     func save(_ goal: Goal) async throws {}
     func delete(id: UUID) async throws {}
+}
+
+private actor GatedReminderGoalRepository: GoalRepository {
+    private var goals: [Goal] = []
+    private var hold = false
+    private var held: CheckedContinuation<Void, Never>?
+    private var waitingForHold: CheckedContinuation<Void, Never>?
+
+    func armGate() { hold = true }
+
+    func waitUntilHeld() async {
+        if held != nil { return }
+        await withCheckedContinuation { waitingForHold = $0 }
+    }
+
+    func release() {
+        hold = false
+        held?.resume()
+        held = nil
+    }
+
+    func goals(for periodKey: PeriodKey) async throws -> [Goal] {
+        goals.filter { $0.periodKey == periodKey }
+    }
+
+    func snapshot() -> [Goal] { goals }
+
+    func allGoals() async throws -> [Goal] {
+        if hold {
+            await withCheckedContinuation { continuation in
+                held = continuation
+                waitingForHold?.resume()
+                waitingForHold = nil
+            }
+        }
+        return goals
+    }
+
+    func goal(id: UUID) async throws -> Goal? { goals.first { $0.id == id } }
+    func descendants(of id: UUID) async throws -> [Goal] { [] }
+    func ancestors(of id: UUID) async throws -> [Goal] { [] }
+    func save(_ goal: Goal) async throws {
+        if let index = goals.firstIndex(where: { $0.id == goal.id }) {
+            goals[index] = goal
+        } else {
+            goals.append(goal)
+        }
+    }
+    func delete(id: UUID) async throws { goals.removeAll { $0.id == id } }
+}
+
+private actor GatedReminderRolloverStore: RolloverStore {
+    let repo: GatedReminderGoalRepository
+    init(repo: GatedReminderGoalRepository) { self.repo = repo }
+    func rolloverCandidates(today: PeriodKey) async throws -> [Goal] {
+        RolloverPlanner.candidates(in: await repo.snapshot(), today: today)
+    }
+    func applyPeriodMoves(_ goals: [Goal]) async throws {
+        for goal in goals { try await repo.save(goal) }
+    }
+    func goal(id: UUID) async throws -> Goal? { try await repo.goal(id: id) }
+    func allGoals() async throws -> [Goal] { await repo.snapshot() }
+}
+
+private actor GatedApplyReviewService: RolloverService {
+    private let inner: DefaultRolloverService
+    private var hold = false
+    private var held: CheckedContinuation<Void, Never>?
+    private var waitingForHold: CheckedContinuation<Void, Never>?
+
+    init(store: GatedReminderRolloverStore) {
+        inner = DefaultRolloverService(store: store)
+    }
+
+    func armGate() { hold = true }
+
+    func waitUntilHeld() async {
+        if held != nil { return }
+        await withCheckedContinuation { waitingForHold = $0 }
+    }
+
+    func release() {
+        hold = false
+        held?.resume()
+        held = nil
+    }
+
+    func runRollover(today: PeriodKey) async throws -> [Goal] {
+        try await inner.runRollover(today: today)
+    }
+
+    func apply(_ choice: RolloverChoice, to goalID: UUID, today: PeriodKey) async throws {
+        try await inner.apply(choice, to: goalID, today: today)
+    }
+
+    func applyReview(_ choices: [UUID: RolloverChoice], today: PeriodKey) async throws {
+        if hold {
+            await withCheckedContinuation { continuation in
+                held = continuation
+                waitingForHold?.resume()
+                waitingForHold = nil
+            }
+        }
+        try await inner.applyReview(choices, today: today)
+    }
 }
 
 private actor CountingReminderGoalRepository: GoalRepository {
