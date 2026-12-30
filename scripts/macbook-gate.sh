@@ -29,6 +29,9 @@ REASON=""
 ERROR=""
 START_EPOCH=0
 FINALIZED=0
+SRC_ROOT=""
+SOURCE_VERIFIED=0
+SOURCE_MODIFIED=""
 
 usage() {
   cat <<'EOF'
@@ -78,9 +81,9 @@ write_meta() {
   if [[ "$START_EPOCH" -gt 0 ]]; then
     wall=$(( $(date +%s) - START_EPOCH ))
   fi
-  python3 - "$OUT" "$MAKE_CI_RC" "$RUN1_RC" "$RUN2_RC" "$WATCHDOG" "$SIM_DELETED" "$BILL_UNTOUCHED" "$wall" "$REASON" "$ERROR" <<'PY'
+  python3 - "$OUT" "$MAKE_CI_RC" "$RUN1_RC" "$RUN2_RC" "$WATCHDOG" "$SIM_DELETED" "$BILL_UNTOUCHED" "$wall" "$REASON" "$ERROR" "$SOURCE_VERIFIED" "$SOURCE_MODIFIED" <<'PY'
 import json, sys
-out, make_rc, run1, run2, watchdog, sim_deleted, bill, wall, reason, error = sys.argv[1:]
+out, make_rc, run1, run2, watchdog, sim_deleted, bill, wall, reason, error, source_verified, source_modified = sys.argv[1:]
 meta = {
     "make_ci_rc": int(make_rc),
     "run1_rc": int(run1),
@@ -91,6 +94,8 @@ meta = {
     "wall_seconds": int(wall),
     "reason": reason,
     "error": error,
+    "source_verified": bool(int(source_verified)),
+    "source_modified": [p for p in source_modified.split("\n") if p],
 }
 with open(out + "/gate-meta.json", "w", encoding="utf-8") as fh:
     json.dump(meta, fh, indent=2)
@@ -98,9 +103,38 @@ with open(out + "/gate-meta.json", "w", encoding="utf-8") as fh:
 PY
 }
 
+verify_source_tree() {
+  if [[ -z "${SRC_ROOT}" || ! -d "${SRC_ROOT}" || ! -f "${OUT}/source-before.json" ]]; then
+    if [[ -z "${SRC_ROOT}" ]]; then
+      SOURCE_VERIFIED=1
+      SOURCE_MODIFIED=""
+    else
+      SOURCE_VERIFIED=0
+      SOURCE_MODIFIED="extracted tree missing"
+    fi
+    return 0
+  fi
+  python3 "$LIB" check-tree --root "$SRC_ROOT" --before "${OUT}/source-before.json" --out "${OUT}/source-check.json"
+  SOURCE_VERIFIED="$(python3 - "${OUT}/source-check.json" <<'PY'
+import json, sys
+data = json.load(open(sys.argv[1], encoding="utf-8"))
+print(1 if data.get("verified") else 0)
+PY
+)"
+  SOURCE_MODIFIED="$(python3 - "${OUT}/source-check.json" <<'PY'
+import json, sys
+data = json.load(open(sys.argv[1], encoding="utf-8"))
+print("\n".join(data.get("modified") or []))
+PY
+)"
+}
+
 cleanup() {
   local rc=$?
   set +e
+  if [[ -n "${OUT}" && -d "${OUT}" && "$SELF_TEST" -eq 0 ]]; then
+    verify_source_tree
+  fi
   if [[ -n "${SIM_UDID}" ]]; then
     local upper
     upper="$(printf '%s' "$SIM_UDID" | tr '[:lower:]' '[:upper:]')"
@@ -117,14 +151,14 @@ cleanup() {
     fi
     SIM_UDID=""
   fi
-  if [[ -n "${TMPDIR_GATE}" && -d "${TMPDIR_GATE}" ]]; then
-    rm -rf "${TMPDIR_GATE}"
-  fi
   if [[ -n "${OUT}" && -d "${OUT}" && "$FINALIZED" -eq 0 && "$SELF_TEST" -eq 0 ]]; then
     write_meta
-    python3 "$LIB" finalize --out "$OUT"
+    rc=0
+    python3 "$LIB" finalize --out "$OUT" || rc=$?
     FINALIZED=1
-    rc=$?
+  fi
+  if [[ -n "${TMPDIR_GATE}" && -d "${TMPDIR_GATE}" ]]; then
+    rm -rf "${TMPDIR_GATE}"
   fi
   exit "$rc"
 }
@@ -293,6 +327,7 @@ main_gate() {
   done
   [[ -n "$src_entry" ]] || die "tarball did not contain a source directory"
   SRC_ROOT="$src_entry"
+  python3 "$LIB" hash-tree --root "$SRC_ROOT" --out "${OUT}/source-before.json"
 
   echo "Resolving production churn against ${BASE}"
   python3 "$LIB" fetch-compare --base "$BASE" --sha "$SHA" --out "${OUT}/compare.json"

@@ -29,7 +29,7 @@ Default `--base` is `main`. GitHub's compare API then uses the merge-base with t
 
 ## Output
 
-`<out>` keeps `commit.txt`, `make-ci.log`, `run1.log`, `run2.log`, `run1.xcresult`, `run2.xcresult`, `churn.txt`, `failures.txt`, and `summary.md`. The summary stays under 30 lines. It reports gate status, SHA, `make ci`, both test runs, each failure verbatim, production churn against the 380 cap, wall time, and the confirmation lines `no source edits`, `throwaway sim deleted`, and `Bill's sim untouched`.
+`<out>` keeps `commit.txt`, `make-ci.log`, `run1.log`, `run2.log`, `run1.xcresult`, `run2.xcresult`, `churn.txt`, `failures.txt`, and `summary.md`. The summary stays under 30 lines. It reports gate status, SHA, `make ci`, both test runs, each failure verbatim, production churn against the 380 cap, wall time, and the confirmation lines `no source edits (verified)`, `throwaway sim deleted`, and `Bill's sim untouched`. If a tarball file changed, the summary prints `SOURCE MODIFIED: <files>` and the gate fails.
 
 Production churn is additions plus deletions from the GitHub compare. Paths that contain `Tests/`, end in `Tests.swift`, `.md`, `.pbxproj`, or `ci.yml` are excluded. Cap is 380. 418 is the 10% tolerance. Churn above 418 fails the gate.
 

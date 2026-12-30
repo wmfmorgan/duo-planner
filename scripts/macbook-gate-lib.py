@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
+import io
 import json
 import os
 import re
@@ -9,9 +11,11 @@ import select
 import signal
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.request
+from contextlib import redirect_stdout
 from pathlib import Path
 from typing import Any
 
@@ -338,7 +342,11 @@ def render_summary(state: dict[str, Any]) -> str:
         )
     )
     lines.append(f"wall: {state.get('wall') or '0s'}")
-    lines.append("no source edits")
+    modified = state.get("source_modified") or []
+    if modified:
+        lines.append("SOURCE MODIFIED: " + ", ".join(str(p) for p in modified))
+    else:
+        lines.append("no source edits (verified)")
     if state.get("sim_deleted"):
         lines.append("throwaway sim deleted")
     else:
@@ -494,6 +502,40 @@ def run_watchdog(idle: int, log_path: Path, cmd: list[str]) -> int:
         return int(proc.returncode or 0)
 
 
+def file_digest(path: Path) -> str:
+    digest = hashlib.sha256()
+    if path.is_symlink():
+        digest.update(b"symlink:")
+        digest.update(os.readlink(path).encode("utf-8", "surrogateescape"))
+        return digest.hexdigest()
+    with path.open("rb") as fh:
+        for chunk in iter(lambda: fh.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def snapshot_tree(root: Path) -> dict[str, str]:
+    files: dict[str, str] = {}
+    for path in sorted(root.rglob("*")):
+        if path.is_symlink() or path.is_file():
+            rel = path.relative_to(root).as_posix()
+            files[rel] = file_digest(path)
+    return files
+
+
+def check_tree(root: Path, before: dict[str, str]) -> dict[str, Any]:
+    modified: list[str] = []
+    for rel, digest in before.items():
+        path = root / rel
+        if not path.exists() and not path.is_symlink():
+            modified.append(rel)
+            continue
+        if file_digest(path) != digest:
+            modified.append(rel)
+    modified.sort()
+    return {"verified": not modified, "modified": modified}
+
+
 def _read_optional_json(path: Path) -> dict[str, Any] | None:
     if path.is_file():
         data = load_json(path)
@@ -557,6 +599,7 @@ def finalize(out_dir: Path) -> int:
         and not churn["over_tolerance"]
         and bool(meta.get("sim_deleted"))
         and bool(meta.get("bill_untouched"))
+        and bool(meta.get("source_verified"))
         and not meta.get("error")
     )
     if not passed and not reason:
@@ -574,6 +617,8 @@ def finalize(out_dir: Path) -> int:
             reason = "throwaway sim not deleted"
         elif not meta.get("bill_untouched"):
             reason = "Bill's sim guard failed"
+        elif not meta.get("source_verified"):
+            reason = "SOURCE MODIFIED"
     state = {
         "pass": passed,
         "sha": sha,
@@ -587,6 +632,7 @@ def finalize(out_dir: Path) -> int:
         "wall": format_wall(float(meta.get("wall_seconds") or 0)),
         "sim_deleted": bool(meta.get("sim_deleted")),
         "bill_untouched": bool(meta.get("bill_untouched")),
+        "source_modified": list(meta.get("source_modified") or []),
     }
     summary = render_summary(state)
     (out_dir / "summary.md").write_text(summary, encoding="utf-8")
@@ -638,6 +684,7 @@ def self_test(fixtures: Path) -> int:
         "wall": "12m 3s",
         "sim_deleted": True,
         "bill_untouched": True,
+        "source_modified": [],
     }
     _assert(pass_dir_state["make_ci_tests"] == 42, "make ci pass count")
     pass_summary = render_summary(pass_dir_state)
@@ -687,6 +734,7 @@ def self_test(fixtures: Path) -> int:
         "wall": "9m 1s",
         "sim_deleted": True,
         "bill_untouched": True,
+        "source_modified": [],
     }
     fail_summary = render_summary(fail_state)
     expected_fail = (fixtures / "expected-summary-fail.md").read_text(encoding="utf-8")
@@ -723,8 +771,94 @@ def self_test(fixtures: Path) -> int:
         "fall back to newest iOS runtime",
     )
 
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp) / "src"
+        root.mkdir()
+        (root / "Makefile").write_text("ci:\n", encoding="utf-8")
+        (root / "Apps").mkdir()
+        (root / "Apps" / "Foo.swift").write_text("let x = 1\n", encoding="utf-8")
+        before = snapshot_tree(root)
+        (root / "DerivedData").mkdir()
+        (root / "DerivedData" / "Build.log").write_text("built\n", encoding="utf-8")
+        clean = check_tree(root, before)
+        _assert(clean["verified"] is True, "build outputs must not fail source check")
+        (root / "Apps" / "Foo.swift").write_text("let x = 2\n", encoding="utf-8")
+        dirty = check_tree(root, before)
+        _assert(dirty["verified"] is False, "edited source must fail source check")
+        _assert(dirty["modified"] == ["Apps/Foo.swift"], "modified path listed")
+
+        pass_out = Path(tmp) / "pass-out"
+        fail_out = Path(tmp) / "fail-out"
+        _write_finalize_out(pass_out, fixtures, failed=False)
+        _write_finalize_out(fail_out, fixtures, failed=True)
+        with redirect_stdout(io.StringIO()):
+            pass_rc = finalize(pass_out)
+            fail_rc = finalize(fail_out)
+        _assert(pass_rc == 0, "finalize PASS must exit 0")
+        _assert(fail_rc != 0, "finalize FAIL must exit non-zero")
+        fail_summary_text = (fail_out / "summary.md").read_text(encoding="utf-8")
+        _assert(fail_summary_text.startswith("GATE FAIL\n"), "finalize FAIL summary")
+
     print("SELF-TEST PASS")
     return 0
+
+
+def _write_finalize_out(out_dir: Path, fixtures: Path, failed: bool) -> None:
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / "commit.txt").write_text(
+        ("b" if failed else "a") * 40 + "\n", encoding="utf-8"
+    )
+    (out_dir / "make-ci.log").write_text(
+        (fixtures / "make-ci-pass.log").read_text(encoding="utf-8"), encoding="utf-8"
+    )
+    (out_dir / "compare.json").write_text(
+        (fixtures / "compare.json").read_text(encoding="utf-8"), encoding="utf-8"
+    )
+    if failed:
+        (out_dir / "run1-summary.json").write_text(
+            (fixtures / "run1-summary-fail.json").read_text(encoding="utf-8"),
+            encoding="utf-8",
+        )
+        (out_dir / "run1-tests.json").write_text(
+            (fixtures / "run1-tests-fail-prefix.json").read_text(encoding="utf-8"),
+            encoding="utf-8",
+        )
+        (out_dir / "run2-summary.json").write_text(
+            (fixtures / "run2-summary-fail.json").read_text(encoding="utf-8"),
+            encoding="utf-8",
+        )
+        (out_dir / "run2-tests.json").write_text(
+            (fixtures / "run2-tests-fail-sourceLocation.json").read_text(encoding="utf-8"),
+            encoding="utf-8",
+        )
+        run_rc = 1
+    else:
+        for prefix in ("run1", "run2"):
+            (out_dir / f"{prefix}-summary.json").write_text(
+                (fixtures / "run-summary-pass.json").read_text(encoding="utf-8"),
+                encoding="utf-8",
+            )
+            (out_dir / f"{prefix}-tests.json").write_text(
+                (fixtures / "run-tests-pass.json").read_text(encoding="utf-8"),
+                encoding="utf-8",
+            )
+        run_rc = 0
+    meta = {
+        "make_ci_rc": 0,
+        "run1_rc": run_rc,
+        "run2_rc": run_rc,
+        "watchdog": False,
+        "sim_deleted": True,
+        "bill_untouched": True,
+        "wall_seconds": 1,
+        "reason": "",
+        "error": "",
+        "source_verified": True,
+        "source_modified": [],
+    }
+    (out_dir / "gate-meta.json").write_text(
+        json.dumps(meta, indent=2) + "\n", encoding="utf-8"
+    )
 
 
 def main(argv: list[str]) -> int:
@@ -755,6 +889,15 @@ def main(argv: list[str]) -> int:
     p_watch.add_argument("--log", required=True)
     p_watch.add_argument("command", nargs=argparse.REMAINDER)
 
+    p_hash = sub.add_parser("hash-tree")
+    p_hash.add_argument("--root", required=True)
+    p_hash.add_argument("--out", required=True)
+
+    p_check = sub.add_parser("check-tree")
+    p_check.add_argument("--root", required=True)
+    p_check.add_argument("--before", required=True)
+    p_check.add_argument("--out", required=True)
+
     args = parser.parse_args(argv)
     if args.cmd == "self-test":
         return self_test(Path(args.fixtures))
@@ -784,6 +927,17 @@ def main(argv: list[str]) -> int:
         if not cmd:
             die("ERROR: watchdog needs a command")
         return run_watchdog(args.idle, Path(args.log), cmd)
+    if args.cmd == "hash-tree":
+        snap = snapshot_tree(Path(args.root))
+        Path(args.out).write_text(json.dumps(snap, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        return 0
+    if args.cmd == "check-tree":
+        before = load_json(Path(args.before))
+        if not isinstance(before, dict):
+            die("ERROR: source-before.json must be an object")
+        result = check_tree(Path(args.root), {str(k): str(v) for k, v in before.items()})
+        Path(args.out).write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
+        return 0
     die(f"ERROR: unknown command {args.cmd}")
     return 1
 
