@@ -254,6 +254,33 @@ struct TodayCalendarTimelineTests {
         #expect(fixture.measuredFrame("today-hour-label-10") == nil)
     }
 
+    @Test(arguments: [false, true])
+    func shortEveningBlockShowsATitleLineWhenTheNextEventLeavesRoom(onePaneAX5: Bool) async throws {
+        let size = onePaneAX5 ? CGSize(width: 390, height: 844) : CGSize(width: 444, height: 669)
+        let day = try #require(PeriodKey(rawValue: "2026-04-15"))
+        let start = try #require(day.dateInterval()?.start.addingTimeInterval(18 * 3_600 + 45 * 60))
+        let events = [
+            CalendarEventItem(id: "plan", title: "Neighborhood planning meeting", start: start, end: start.addingTimeInterval(45 * 60), calendarName: "Work"),
+            CalendarEventItem(id: "review", title: "Evening review", start: start.addingTimeInterval(75 * 60), end: start.addingTimeInterval(135 * 60), calendarName: "Work")
+        ]
+        let fixture = try await makeFixture(
+            status: .authorized,
+            events: events,
+            now: start.addingTimeInterval(600),
+            size: size,
+            posture: onePaneAX5 ? .folded : unfoldedLayout(size: size, division: nil),
+            paneOnly: onePaneAX5,
+            typeSize: onePaneAX5 ? .accessibility5 : .xxxLarge
+        )
+        defer { fixture.host.close() }
+        #expect(await fixture.waitUntilIdentifier("today-event-title-plan"))
+        let block = try #require(fixture.measuredFrame("today-event-plan"))
+        let title = try #require(fixture.measuredFrame("today-event-title-plan"))
+        #expect(title.height > 8)
+        #expect(title.minY >= block.minY - 1)
+        #expect(title.maxY <= block.maxY + 1)
+    }
+
     @Test func compactTimelineKeepsPaneWidthAt390() async throws {
         let fixture = try await makeFixture(
             status: .authorized,

@@ -15,6 +15,7 @@ struct TodayCalendarTimelinePane: View {
     @ScaledMetric(relativeTo: .caption2) private var gutterLabelBand: CGFloat = 16
     @ScaledMetric(relativeTo: .caption) private var eventLine: CGFloat = 20
 
+
     var body: some View {
         Group {
             switch session.authStatus {
@@ -98,9 +99,9 @@ struct TodayCalendarTimelinePane: View {
                 ForEach(range.startHour..<range.endHour, id: \.self) { hour in
                     Text(Self.hourLabel(hour)).font(.caption2).monospacedDigit().foregroundStyle(CalendarInk.secondary)
                         .lineLimit(1)
+                        .todayMeasured(narrowTwoPane ? "today-hour-gutter-\(hour)" : "today-hour-label-\(hour)")
                         .alignmentGuide(.top) { labelsAboveLine ? $0[.bottom] : $0[.top] }
                         .frame(height: hourHeight, alignment: .top)
-                        .todayMeasured(narrowTwoPane ? "today-hour-gutter-\(hour)" : "today-hour-label-\(hour)")
                 }
             }
             .frame(width: narrowTwoPane ? 0 : nil, alignment: .trailing)
@@ -159,10 +160,11 @@ struct TodayCalendarTimelinePane: View {
                 .filter { $0.column == item.column && $0.y > item.y }
                 .map { CGFloat($0.y) }
                 .min()
-            let needed = max(CGFloat(item.height) - 2, eventBlockTwoLines)
+            let wantsTwoLines = dynamicTypeSize.isAccessibilitySize && !narrowTwoPane
+            let needed = max(CGFloat(item.height) - 2, wantsTwoLines ? eventBlockTwoLines : eventBlockMinimum)
             if let nextY {
-                let slot = max(nextY - CGFloat(item.y) - 2, 0)
-                result[item.id] = slot + 1 >= eventBlockMinimum ? min(needed, slot) : min(slot, 12 + eventLine)
+                let gap = max(nextY - CGFloat(item.y), 0)
+                result[item.id] = gap > CGFloat(item.height) || gap + 1 >= eventBlockMinimum ? min(max(needed, eventBlockMinimum), gap) : min(gap, 12 + eventLine)
             } else {
                 result[item.id] = needed
             }
@@ -195,7 +197,7 @@ struct TodayCalendarTimelinePane: View {
         inset: CGFloat
     ) -> some View {
         let columnWidth = width / CGFloat(max(item.columnCount, 1))
-        let showsTitle = maxHeight + 1 >= eventBlockMinimum
+        let showsTitle = maxHeight > 12 + eventLine + 4
         let drawnHeight = showsTitle ? maxHeight : min(maxHeight, 12 + eventLine)
         return HStack(alignment: .top, spacing: 6) {
             event.bar.frame(width: 4)

@@ -1,5 +1,4 @@
 import SwiftUI
-import UIKit
 import DuoPlannerCore
 
 private struct TodayEmbedsInParentScrollKey: EnvironmentKey {
@@ -333,12 +332,7 @@ enum TodayCopy {
     }
 
     static func userText(_ string: String) -> Text {
-        var attributed = AttributedString(string)
-        let style = NSMutableParagraphStyle()
-        style.hyphenationFactor = 1
-        style.lineBreakMode = .byWordWrapping
-        attributed.uiKit.paragraphStyle = style
-        return Text(attributed)
+        Text(string)
     }
 
     private static func unbroken(_ string: String) -> String {

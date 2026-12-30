@@ -199,9 +199,35 @@ struct TodayGoalsTasksTests {
             let layout = DisplayPosture.spreadLayout(contentBounds: CGRect(origin: .zero, size: size), division: nil)
             #expect(title.minX >= layout.second.minX - 1)
             #expect(title.maxX <= layout.second.maxX + 1)
-            assertWrapsWholeOrHyphenated("through", width: title.width, typeSize: typeSize)
-            assertWrapsWholeOrHyphenated("neighborhood", width: title.width, typeSize: typeSize)
+            assertRenderedLinesWrapWholeOrHyphenated(
+                "Plan a long weekend walk through the neighborhood parks with family and friends",
+                width: title.width
+            )
         }
+    }
+
+    @Test func narrowTwoPaneVoiceOverReadsTitleStatusDomainThenProgress() async throws {
+        let size = CGSize(width: 444, height: 669)
+        let fixture = try await makeFixture(
+            size: size,
+            posture: unfoldedLayout(size: size, division: nil),
+            typeSize: .accessibility1
+        )
+        defer { fixture.host.close() }
+        let goal = try #require(fixture.session.goals.first { $0.title == "Ship pane" })
+        #expect(await fixture.waitUntilIdentifier("today-goal-row-\(goal.id.uuidString)"))
+        let order = accessibilityIdentifiers(in: fixture.host.window).filter {
+            $0 == "today-goal-title-\(goal.id.uuidString)"
+                || $0 == "today-goal-status-\(goal.id.uuidString)"
+                || $0 == "today-goal-domain-\(goal.id.uuidString)"
+                || $0 == "today-goal-progress-\(goal.id.uuidString)"
+        }
+        #expect(order == [
+            "today-goal-title-\(goal.id.uuidString)",
+            "today-goal-status-\(goal.id.uuidString)",
+            "today-goal-domain-\(goal.id.uuidString)",
+            "today-goal-progress-\(goal.id.uuidString)"
+        ])
     }
 
     @Test func twoPaneGoalsKeepsSystemScrollIndicators() async throws {
@@ -341,6 +367,28 @@ private func makeFixture(
 }
 
 @MainActor
+private func accessibilityIdentifiers(in root: UIView) -> [String] {
+    var found: [String] = []
+    let count = root.accessibilityElementCount()
+    if root.isAccessibilityElement, let id = root.accessibilityIdentifier { found.append(id) }
+    if count > 0 && count != NSNotFound {
+        for index in 0..<count {
+            if let child = root.accessibilityElement(at: index) as? UIView {
+                found.append(contentsOf: accessibilityIdentifiers(in: child))
+            } else if let child = root.accessibilityElement(at: index) as? NSObject,
+                      let id = child.accessibilityIdentifier {
+                found.append(id)
+            }
+        }
+    } else {
+        for subview in root.subviews {
+            found.append(contentsOf: accessibilityIdentifiers(in: subview))
+        }
+    }
+    return found
+}
+
+@MainActor
 private func goalsScrollViews(in root: UIView) -> [UIScrollView] {
     var found: [UIScrollView] = []
     if let scroll = root as? UIScrollView, scroll.bounds.height >= scroll.bounds.width {
@@ -368,32 +416,34 @@ private func makeGoalRepository() throws -> (SwiftDataGoalRepository, ModelConta
     return (SwiftDataGoalRepository(context: container.mainContext), container)
 }
 
-private func assertWrapsWholeOrHyphenated(_ word: String, width: CGFloat, typeSize: DynamicTypeSize) {
-    let wordWidth = measuredWordWidth(word, style: .body, weight: .medium, typeSize: typeSize)
-    if wordWidth <= width + 0.5 { return }
-    let category = UIContentSizeCategory.extraExtraExtraLarge
-    let base = UIFont.preferredFont(forTextStyle: .body, compatibleWith: UITraitCollection(preferredContentSizeCategory: category))
+private func assertRenderedLinesWrapWholeOrHyphenated(_ title: String, width: CGFloat) {
+    let base = UIFont.preferredFont(forTextStyle: .body, compatibleWith: UITraitCollection(preferredContentSizeCategory: .extraExtraExtraLarge))
     let font = UIFont.systemFont(ofSize: base.pointSize, weight: .medium)
     let style = NSMutableParagraphStyle()
     style.hyphenationFactor = 1
     style.lineBreakMode = .byWordWrapping
-    let storage = NSTextStorage(string: word, attributes: [.font: font, .paragraphStyle: style])
-    let layout = NSLayoutManager()
-    let container = NSTextContainer(size: CGSize(width: width, height: 400))
+    let content = NSTextContentStorage()
+    content.attributedString = NSAttributedString(string: title, attributes: [.font: font, .paragraphStyle: style])
+    let layout = NSTextLayoutManager()
+    content.addTextLayoutManager(layout)
+    let container = NSTextContainer(size: CGSize(width: width, height: .greatestFiniteMagnitude))
     container.lineFragmentPadding = 0
-    layout.addTextContainer(container)
-    storage.addLayoutManager(layout)
+    layout.textContainer = container
     var lines: [String] = []
-    var glyph = 0
-    while glyph < layout.numberOfGlyphs {
-        var range = NSRange()
-        layout.lineFragmentRect(forGlyphAt: glyph, effectiveRange: &range)
-        lines.append((word as NSString).substring(with: layout.characterRange(forGlyphRange: range, actualGlyphRange: nil)))
-        glyph = NSMaxRange(range)
+    layout.enumerateTextLayoutFragments(from: content.documentRange.location, options: [.ensuresLayout]) { fragment in
+        for line in fragment.textLineFragments {
+            lines.append(line.attributedString.string.trimmingCharacters(in: .whitespacesAndNewlines))
+        }
+        return true
     }
-    #expect(lines.count >= 2)
-    #expect(lines.dropLast().allSatisfy { $0.hasSuffix("-") || $0 == word })
-    #expect(!lines.contains { $0 == "throug" || $0 == "h" })
+    let words = Set(title.split(separator: " ").map(String.init))
+    for line in lines.dropLast() where !line.isEmpty {
+        let token = line.split(separator: " ").last.map(String.init) ?? line
+        let hyphenated = token.hasSuffix("-") && words.contains { $0.hasPrefix(String(token.dropLast())) && $0 != String(token.dropLast()) }
+        #expect(words.contains(token) || hyphenated, "bare mid-word break in \(line)")
+    }
+    #expect(lines.contains { $0.contains("through") || $0.contains("throug-") || $0.contains("throu-") })
+    #expect(lines.contains { $0.contains("neigh-") || $0.contains("neighborhood") })
 }
 
 private func measuredWordWidth(

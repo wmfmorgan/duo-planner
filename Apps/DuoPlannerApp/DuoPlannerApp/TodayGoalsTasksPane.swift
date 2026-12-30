@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import DuoPlannerCore
 
 struct TodayGoalsTasksPane: View {
@@ -177,7 +178,7 @@ struct TodayGoalsTasksPane: View {
         let descendants = GoalCascade.descendants(of: goal.id, in: session.catalog)
         let cancelled = descendants.filter { $0.status == .cancelled }.count
         let domain = GoalCascade.resolvedDomain(of: goal.id, in: session.catalog)
-        let title = goalTitle(goal)
+        let title = HyphenatingTitle(text: goal.title, cancelled: goal.status == .cancelled)
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityIdentifier("today-goal-title-\(goal.id.uuidString)")
             .todayMeasured("today-goal-title-\(goal.id.uuidString)")
@@ -198,23 +199,21 @@ struct TodayGoalsTasksPane: View {
         return Group {
             if narrowTwoPane {
                 VStack(alignment: .leading, spacing: 6) {
-                    title
+                    title.accessibilitySortPriority(4)
                     ViewThatFits(in: .horizontal) {
                         HStack(alignment: .center, spacing: 8) {
-                            statusMenu(goal)
-                            domainPill(domain, goalID: goal.id)
+                            statusMenu(goal).accessibilitySortPriority(3)
+                            domainPill(domain, goalID: goal.id).accessibilitySortPriority(2)
                             if goal.status != .cancelled {
-                                progressLine(goal: goal, progress: progress, descendants: descendants, cancelled: cancelled)
+                                progressLine(goal: goal, progress: progress, descendants: descendants, cancelled: cancelled).accessibilitySortPriority(1)
                             }
                         }
                         VStack(alignment: .leading, spacing: 4) {
-                            HStack(alignment: .center, spacing: 8) {
-                                statusMenu(goal)
-                                if goal.status != .cancelled {
-                                    progressLine(goal: goal, progress: progress, descendants: descendants, cancelled: cancelled)
-                                }
+                            statusMenu(goal).accessibilitySortPriority(3)
+                            domainPill(domain, goalID: goal.id).accessibilitySortPriority(2)
+                            if goal.status != .cancelled {
+                                progressLine(goal: goal, progress: progress, descendants: descendants, cancelled: cancelled).accessibilitySortPriority(1)
                             }
-                            domainPill(domain, goalID: goal.id)
                         }
                     }
                     goalExtras(goal)
@@ -242,14 +241,6 @@ struct TodayGoalsTasksPane: View {
         .accessibilityIdentifier("today-goal-row-\(goal.id.uuidString)").todayMeasured("today-goal-row-\(goal.id.uuidString)")
     }
 
-    private func goalTitle(_ goal: Goal) -> some View {
-        TodayCopy.userText(goal.title).font(.body.weight(.medium))
-            .foregroundStyle(goal.status == .cancelled ? TodayInk.tertiary : TodayInk.primary)
-            .strikethrough(goal.status == .cancelled, color: TodayInk.tertiary)
-            .multilineTextAlignment(.leading)
-            .fixedSize(horizontal: false, vertical: true)
-    }
-
     @ViewBuilder private func goalExtras(_ goal: Goal) -> some View {
         if let path = ancestorPath(goal) {
             Text(path).font(.footnote).foregroundStyle(TodayInk.tertiary).fixedSize(horizontal: false, vertical: true)
@@ -265,25 +256,19 @@ struct TodayGoalsTasksPane: View {
         } label: {
             Image(systemName: TodayInk.symbol(goal.status)).font(.system(size: 22))
                 .foregroundStyle(TodayInk.statusTint(goal.status))
-                .frame(width: 22, height: 22)
-                .frame(width: 44, height: 44)
-                .contentShape(Rectangle())
+                .frame(width: 22, height: 22).frame(width: 44, height: 44).contentShape(Rectangle())
         } primaryAction: {
             Task { await apply(goal, goal.status == .done || goal.status == .cancelled ? .toDo : .done) }
         }
-        .frame(width: 44, height: 44)
-        .offset(y: narrowTwoPane ? 0 : -11)
-        .accessibilityIdentifier("today-goal-status-\(goal.id.uuidString)")
-        .todayMeasured("today-goal-status-\(goal.id.uuidString)")
+        .frame(width: 44, height: 44).offset(y: narrowTwoPane ? 0 : -11)
+        .accessibilityIdentifier("today-goal-status-\(goal.id.uuidString)").todayMeasured("today-goal-status-\(goal.id.uuidString)")
     }
 
     @ViewBuilder private func domainPill(_ domain: LifeDomain?, goalID: UUID) -> some View {
         if let domain {
             let colors = TodayInk.domain(domain)
             TodayCopy.text(domain.rawValue.capitalized).font(.caption.weight(.semibold)).foregroundStyle(colors.text)
-                .lineLimit(1)
-                .truncationMode(.tail)
-                .fixedSize(horizontal: true, vertical: false)
+                .lineLimit(1).truncationMode(.tail).fixedSize(horizontal: true, vertical: false)
                 .padding(.horizontal, 8).padding(.vertical, 4).background(colors.fill, in: Capsule())
                 .accessibilityIdentifier("today-goal-domain-\(goalID.uuidString)").todayMeasured("today-goal-domain-\(goalID.uuidString)")
         }
@@ -297,10 +282,8 @@ struct TodayGoalsTasksPane: View {
         let caption = active.isEmpty ? "\(percent)%" : "\(done)/\(active.count) · \(percent)%"
         let bar = progressBar(progress, goalID: goal.id)
         let label = Text(caption).font(.footnote).monospacedDigit().foregroundStyle(TodayInk.secondary)
-            .lineLimit(1)
-            .fixedSize(horizontal: true, vertical: false)
-            .accessibilityIdentifier("today-goal-percent-\(goal.id.uuidString)")
-            .todayMeasured("today-goal-percent-\(goal.id.uuidString)")
+            .lineLimit(1).fixedSize(horizontal: true, vertical: false)
+            .accessibilityIdentifier("today-goal-percent-\(goal.id.uuidString)").todayMeasured("today-goal-percent-\(goal.id.uuidString)")
         VStack(alignment: .leading, spacing: 4) {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 8) { bar; label }
@@ -398,6 +381,30 @@ struct TodayFramePreferenceKey: PreferenceKey {
 }
 #endif
 
+private struct HyphenatingTitle: UIViewRepresentable {
+    var text: String
+    var cancelled: Bool
+    func makeUIView(context: Context) -> UILabel {
+        let label = UILabel()
+        label.numberOfLines = 0
+        return label
+    }
+    func updateUIView(_ label: UILabel, context: Context) {
+        let style = NSMutableParagraphStyle()
+        style.hyphenationFactor = 1
+        let size = UIFont.preferredFont(forTextStyle: .body, compatibleWith: label.traitCollection).pointSize
+        label.attributedText = NSAttributedString(string: text, attributes: [
+            .font: UIFont.systemFont(ofSize: size, weight: .medium),
+            .paragraphStyle: style,
+            .foregroundColor: UIColor(cancelled ? TodayInk.tertiary : TodayInk.primary),
+            .strikethroughStyle: cancelled ? NSUnderlineStyle.single.rawValue : 0
+        ])
+    }
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: UILabel, context: Context) -> CGSize? {
+        let width = proposal.width ?? 0
+        return CGSize(width: width, height: uiView.sizeThatFits(CGSize(width: width, height: 1000)).height)
+    }
+}
 extension View {
     func todayCard() -> some View {
         background(Color.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
