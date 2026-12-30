@@ -1,11 +1,13 @@
 import SwiftUI
 import DuoPlannerCore
+
 struct GoalsSpreadView: View {
     @Bindable var router: PlannerRouter
     var session: SpreadSession
     var period: PeriodKey
     @Environment(\.displayPosture) private var posture
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     var body: some View {
         Group {
             if posture == .folded { tree(false) }
@@ -15,7 +17,9 @@ struct GoalsSpreadView: View {
         .environment(\.todayRequestedTypeSize, dynamicTypeSize).environment(\.todayNarrowTwoPane, posture.isNarrowTwoPane)
         .dynamicTypeSize(...(posture.isNarrowTwoPane ? TodayTypeCap.narrowCap : DynamicTypeSize.accessibility5))
     }
+
     private func tree(_ twoPanes: Bool) -> some View { GoalsTreePane(router: router, session: session, period: period, twoPanes: twoPanes) }
+
     @ViewBuilder private var inspectorStub: some View {
         // Interim 1a stub: full inspector ships in PR 1b.
         if let id = router.selectedGoalID, let goal = session.catalog.first(where: { $0.id == id }) {

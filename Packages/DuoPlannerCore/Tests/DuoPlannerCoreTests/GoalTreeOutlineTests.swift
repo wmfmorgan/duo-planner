@@ -64,6 +64,16 @@ private func goal(
     #expect(GoalTreeOutline.missingLevelAnnouncement(for: .month) == "No Month goals.")
 }
 
+@Test func outlineKeepsOrphanDescendantsUnderTheOrphanRoot() throws {
+    let day = try key("2026-01-15")
+    let missing = UUID()
+    let orphan = Goal(title: "B", periodKey: day, parentID: missing, sortOrder: 0)
+    let child = Goal(title: "A", periodKey: day, parentID: orphan.id, sortOrder: 1)
+    let rows = GoalTreeOutline.rows(in: [child, orphan])
+    #expect(rows.map(\.goal.title) == ["B", "A"])
+    #expect(rows.map(\.depth) == [0, 1])
+}
+
 @Test func outlineRendersParentCyclesAsRoots() throws {
     let day = try key("2026-01-15")
     let firstID = UUID()
@@ -91,6 +101,6 @@ private func goal(
     let cancelledSnap = GoalTreeOutline.rollup(for: cancelled, in: [cancelled])
     #expect(cancelledSnap.percent == 0)
     #expect(cancelledSnap.done == 0 && cancelledSnap.active == 0)
-    #expect(GoalTreeOutline.voiceLabel(for: leaf, in: [leaf], levelPhrase: "Day goal").contains("100% complete, 1 of 1 active steps done"))
-    #expect(GoalTreeOutline.voiceLabel(for: open, in: [open], levelPhrase: "Day goal").contains("0% complete, 0 of 1 active steps done"))
+    #expect(GoalTreeOutline.voiceLabel(for: leaf, snap: doneSnap, levelPhrase: "Day goal").contains("100% complete, 1 of 1 active steps done"))
+    #expect(GoalTreeOutline.voiceLabel(for: open, snap: openSnap, levelPhrase: "Day goal").contains("0% complete, 0 of 1 active steps done"))
 }

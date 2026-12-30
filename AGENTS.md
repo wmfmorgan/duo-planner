@@ -4,7 +4,7 @@ Native iOS planner. Swift / SwiftUI. iOS 18.0+. Isolated repo.
 
 ## Caps
 
-- Hand-written production code churn (additions + deletions) per PR: planning target ~300, hard cap 380. Up to 10% over (418) may go to review without stopping; report the count to Bill.
+- Hand-written production code churn (additions + deletions) per PR: planning target ~300, hard cap 380.
 - Excluded from the cap: tests, docs/config, generated Xcode project files (`project.pbxproj`, schemes, asset catalogs, entitlements).
 
 ## Core purity

@@ -1,12 +1,21 @@
 import Foundation
+
 public struct GoalTreeRow: Equatable, Sendable, Identifiable {
-    public var goal: Goal; public var depth: Int; public var parentIsDay: Bool
+    public var goal: Goal
+    public var depth: Int
+    public var parentIsDay: Bool
     public var id: UUID { goal.id }
     public init(goal: Goal, depth: Int, parentIsDay: Bool) { self.goal = goal; self.depth = depth; self.parentIsDay = parentIsDay }
 }
+
 public struct GoalRollup: Equatable, Sendable {
-    public var progress: Double; public var percent: Int; public var done: Int; public var active: Int; public var hasActiveDescendants: Bool
+    public var progress: Double
+    public var percent: Int
+    public var done: Int
+    public var active: Int
+    public var hasActiveDescendants: Bool
 }
+
 public enum GoalTreeOutline: Sendable {
     public static func rows(in goals: [Goal]) -> [GoalTreeRow] {
         let ids = Set(goals.map(\.id))
@@ -28,12 +37,15 @@ public enum GoalTreeOutline: Sendable {
         case .month: "Month"; case .week: "Week"; case .day: "Day"
         }
     }
+
     public static func levelLabel(for row: GoalTreeRow) -> String {
         row.goal.level == .day && row.parentIsDay ? "Day → Day" : levelName(row.goal.level)
     }
+
     public static func statusName(_ status: GoalStatus) -> String {
         switch status { case .toDo: "To Do"; case .doing: "Doing"; case .done: "Done"; case .cancelled: "Cancelled" }
     }
+
     public static func rollup(for goal: Goal, in goals: [Goal]) -> GoalRollup {
         let kids = GoalCascade.descendants(of: goal.id, in: goals).filter { $0.status != .cancelled }
         let active = kids.isEmpty ? (goal.status == .cancelled ? 0 : 1) : kids.count
@@ -41,24 +53,31 @@ public enum GoalTreeOutline: Sendable {
         let progress = GoalCascade.progress(for: goal.id, in: goals)
         return GoalRollup(progress: progress, percent: Int((progress * 100).rounded()), done: done, active: active, hasActiveDescendants: !kids.isEmpty)
     }
-    public static func voiceLabel(for goal: Goal, in goals: [Goal], levelPhrase: String, domain: String? = nil) -> String {
-        let snap = rollup(for: goal, in: goals)
-        let domainText = domain.map { "\($0) domain, " } ?? ""
-        return "\(goal.title), \(levelPhrase), \(domainText)status \(statusName(goal.status)), \(snap.percent)% complete, \(snap.done) of \(snap.active) active steps done"
+
+    public static func voiceLabel(for goal: Goal, snap: GoalRollup, levelPhrase: String) -> String {
+        "\(goal.title), \(levelPhrase), status \(statusName(goal.status)), \(snap.percent)% complete, \(snap.done) of \(snap.active) active steps done"
     }
+
     private static func isRoot(_ goal: Goal, _ goals: [Goal], _ ids: Set<UUID>) -> Bool {
-        guard var cursor = goal.parentID, ids.contains(cursor) else { return true }
+        guard let parentID = goal.parentID else { return true }
+        guard ids.contains(parentID) else { return true }
         var seen: Set<UUID> = [goal.id]
-        while seen.insert(cursor).inserted, let parent = goals.first(where: { $0.id == cursor }) {
-            guard let next = parent.parentID else { return false }
+        var cursor = parentID
+        while true {
+            guard seen.insert(cursor).inserted else { return true }
+            guard let parent = goals.first(where: { $0.id == cursor }) else { return false }
+            guard let next = parent.parentID, ids.contains(next) else { return false }
             cursor = next
         }
-        return true
     }
+
     private static func walk(_ goal: Goal, _ depth: Int, _ parentIsDay: Bool, _ goals: [Goal], _ visiting: Set<UUID>, _ rootIDs: Set<UUID>) -> [GoalTreeRow] {
         guard !visiting.contains(goal.id) else { return [] }
-        var next = visiting; next.insert(goal.id)
-        let kids = GoalCascade.children(of: goal.id, in: goals).filter { !rootIDs.contains($0.id) }.flatMap { walk($0, depth + 1, goal.level == .day, goals, next, rootIDs) }
+        var next = visiting
+        next.insert(goal.id)
+        let kids = GoalCascade.children(of: goal.id, in: goals)
+            .filter { !rootIDs.contains($0.id) }
+            .flatMap { walk($0, depth + 1, goal.level == .day, goals, next, rootIDs) }
         return [GoalTreeRow(goal: goal, depth: depth, parentIsDay: parentIsDay)] + kids
     }
 }

@@ -114,7 +114,9 @@ struct DuoPlannerApp: App {
     private static func seedGoalsTree(in context: ModelContext) throws {
         let day = PeriodKey.day(containing: Date(), timeZone: .current)
         let ancestors = day.ancestorPeriodKeys()
-        guard let yearKey = ancestors.first(where: { $0.level == .year }), let quarterKey = ancestors.first(where: { $0.level == .quarter }) else { return }
+        guard let yearKey = ancestors.first(where: { $0.level == .year }),
+              let quarterKey = ancestors.first(where: { $0.level == .quarter })
+        else { return }
         let life = Goal(title: "Seed Life", periodKey: .life, status: .doing)
         let year = Goal(title: "Seed Year", periodKey: yearKey, parentID: life.id)
         let quarter = Goal(title: "Seed Quarter", periodKey: quarterKey, parentID: year.id, status: .done)
@@ -123,7 +125,9 @@ struct DuoPlannerApp: App {
         let child = Goal(title: "Seed Day Child", periodKey: day, parentID: parent.id, status: .doing)
         var records: [UUID: DuoPlannerSchemaV3.GoalRecord] = [:]
         for goal in [life, year, quarter, skipped, parent, child] {
-            let stored = DuoPlannerSchemaV3.GoalRecord(); stored.apply(goal); context.insert(stored)
+            let stored = DuoPlannerSchemaV3.GoalRecord()
+            stored.apply(goal)
+            context.insert(stored)
             if let parentID = goal.parentID { stored.parent = records[parentID] }
             records[goal.id] = stored
         }

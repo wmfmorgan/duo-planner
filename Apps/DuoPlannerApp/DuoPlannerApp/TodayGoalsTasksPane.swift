@@ -173,15 +173,18 @@ struct TodayGoalsTasksPane: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, 8)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(goalLabel(goal, domain: meta.domain))
+        .accessibilityLabel(goalLabel(goal, progress: meta.progress, descendants: meta.descendants, domain: meta.domain))
+        .accessibilityAction(named: "Mark To Do") { Task { await apply(goal, .toDo) } }
+        .accessibilityAction(named: "Mark Doing") { Task { await apply(goal, .doing) } }
+        .accessibilityAction(named: "Mark Done") { Task { await apply(goal, .done) } }
+        .accessibilityAction(named: "Mark Cancelled") { Task { await apply(goal, .cancelled) } }
         .accessibilityIdentifier("today-goal-row-\(goal.id.uuidString)").todayMeasured("today-goal-row-\(goal.id.uuidString)")
     }
 
     private func goalMeta(_ goal: Goal) -> GoalMeta {
         let descendants = GoalCascade.descendants(of: goal.id, in: session.catalog)
-        let snap = GoalTreeOutline.rollup(for: goal, in: session.catalog)
         return GoalMeta(
-            progress: snap.progress,
+            progress: session.progressByGoal[goal.id] ?? GoalCascade.progress(for: goal.id, in: session.catalog),
             descendants: descendants,
             cancelled: descendants.filter { $0.status == .cancelled }.count,
             domain: GoalCascade.resolvedDomain(of: goal.id, in: session.catalog)
@@ -225,15 +228,37 @@ struct TodayGoalsTasksPane: View {
 
     @ViewBuilder
     private func progressLine(goal: Goal, meta: GoalMeta) -> some View {
-        let snap = GoalTreeOutline.rollup(for: goal, in: session.catalog)
-        let caption = snap.hasActiveDescendants ? "\(snap.done)/\(snap.active) · \(snap.percent)%" : "\(snap.percent)%"
-        let progress = GoalProgressView(progress: snap.progress, caption: caption, compact: false, progressID: "today-goal-progress-\(goal.id.uuidString)", percentID: "today-goal-percent-\(goal.id.uuidString)")
+        let active = meta.descendants.filter { $0.status != .cancelled }
+        let done = active.filter { $0.status == .done }.count
+        let percent = Int((meta.progress * 100).rounded())
+        let caption = active.isEmpty ? "\(percent)%" : "\(done)/\(active.count) · \(percent)%"
+        let bar = progressBar(meta.progress, goalID: goal.id)
+        let label = Text(caption).font(.footnote).monospacedDigit().foregroundStyle(TodayInk.secondary)
+            .lineLimit(1).fixedSize(horizontal: true, vertical: false)
+            .accessibilityIdentifier("today-goal-percent-\(goal.id.uuidString)").todayMeasured("today-goal-percent-\(goal.id.uuidString)")
         VStack(alignment: .leading, spacing: 4) {
-            progress
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) { bar; label }
+                VStack(alignment: .leading, spacing: 4) { bar; label }
+            }
             if meta.cancelled > 0 {
                 Text("\(meta.cancelled) cancelled excluded").font(.footnote).foregroundStyle(TodayInk.tertiary)
             }
         }
+    }
+
+    private func progressBar(_ progress: Double, goalID: UUID) -> some View {
+        let clamped = min(1, max(0, progress))
+        return GeometryReader { proxy in
+            ZStack(alignment: .leading) {
+                Capsule().fill(TodayInk.hairline)
+                Capsule().fill(clamped >= 1 ? TodayInk.complete : TodayInk.accent)
+                    .frame(width: proxy.size.width * clamped)
+            }
+        }
+        .frame(minWidth: 36, maxWidth: .infinity)
+        .frame(height: 6)
+        .accessibilityIdentifier("today-goal-progress-\(goalID.uuidString)").todayMeasured("today-goal-progress-\(goalID.uuidString)")
     }
 
     private func ancestorPath(_ goal: Goal) -> String? {
@@ -242,8 +267,12 @@ struct TodayGoalsTasksPane: View {
         return ancestors.map { "\(TodayInk.levelName($0)): \($0.title)" }.joined(separator: " › ")
     }
 
-    private func goalLabel(_ goal: Goal, domain: LifeDomain?) -> String {
-        GoalTreeOutline.voiceLabel(for: goal, in: session.catalog, levelPhrase: "\(TodayInk.levelName(goal)) goal", domain: domain?.rawValue.capitalized)
+    private func goalLabel(_ goal: Goal, progress: Double, descendants: [Goal], domain: LifeDomain?) -> String {
+        let kids = descendants.filter { $0.status != .cancelled }
+        let done = kids.isEmpty ? (goal.status == .done ? 1 : 0) : kids.filter { $0.status == .done }.count
+        let active = kids.isEmpty ? (goal.status == .cancelled ? 0 : 1) : kids.count
+        let domainText = domain.map { "\($0.rawValue.capitalized) domain, " } ?? ""
+        return "\(goal.title), \(TodayInk.levelName(goal)) goal, \(domainText)status \(TodayInk.statusName(goal.status)), \(Int((progress * 100).rounded()))% complete, \(done) of \(active) active steps done"
     }
 
     private func apply(_ goal: Goal, _ status: GoalStatus) async {

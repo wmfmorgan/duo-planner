@@ -1,5 +1,6 @@
 import SwiftUI
 import DuoPlannerCore
+
 struct GoalsTreeRow: View {
     var row: GoalTreeRow
     var catalog: [Goal]
@@ -8,59 +9,71 @@ struct GoalsTreeRow: View {
     var narrow: Bool
     var onSelect: () -> Void
     var onStatus: (GoalStatus) -> Void
+
     var body: some View {
-        rowChrome.accessibilityElement(children: .contain).accessibilityLabel(voiceLabel)
+        let snap = GoalTreeOutline.rollup(for: row.goal, in: catalog)
+        rowChrome(snap: snap).accessibilityElement(children: .contain).accessibilityLabel(voiceLabel(snap: snap))
             .accessibilityValue("level \(row.depth + 1)").accessibilityAddTraits(.isButton).accessibilityAction { onSelect() }
             .accessibilityIdentifier(rowID).id(row.goal.id.uuidString)
     }
+
     private var rowID: String { "goals-tree-row-\(row.goal.id.uuidString)" }
     private var indent: CGFloat { CGFloat(GoalTreeOutline.indent(depth: row.depth, narrow: narrow)) }
     private var showsSelection: Bool { selected && twoPanes }
-    private var snap: GoalRollup { GoalTreeOutline.rollup(for: row.goal, in: catalog) }
-    private var voiceLabel: String {
+
+    private func voiceLabel(snap: GoalRollup) -> String {
         let phrase = row.parentIsDay && row.goal.level == .day ? "Day sub-goal of a Day goal" : "\(GoalTreeOutline.levelName(row.goal.level)) goal"
-        return GoalTreeOutline.voiceLabel(for: row.goal, in: catalog, levelPhrase: phrase)
+        return GoalTreeOutline.voiceLabel(for: row.goal, snap: snap, levelPhrase: phrase)
     }
-    private var rowChrome: some View {
+
+    private func rowChrome(snap: GoalRollup) -> some View {
         HStack(alignment: .top, spacing: 0) {
             Color.clear.frame(width: indent)
-            Group { if narrow { narrowBody } else { wideBody } }.frame(maxWidth: .infinity, alignment: .leading).todayMeasured(rowID)
+            Group { if narrow { narrowBody(snap: snap) } else { wideBody(snap: snap) } }
+                .frame(maxWidth: .infinity, alignment: .leading).todayMeasured(rowID)
         }
         .padding(.vertical, 8).frame(maxWidth: .infinity, alignment: .leading)
         .background(showsSelection ? TodayInk.keepAllTint : Color.clear)
         .overlay(alignment: .leading) { if showsSelection { TodayInk.accent.frame(width: 4) } }
         .contentShape(Rectangle()).onTapGesture(perform: onSelect)
     }
-    private var wideBody: some View {
+
+    private func wideBody(snap: GoalRollup) -> some View {
         HStack(alignment: .top, spacing: 8) {
             circle
-            Button(action: onSelect) { HStack(alignment: .firstTextBaseline, spacing: 8) { levelChip; title; Spacer(minLength: 8); rollup } }.buttonStyle(.plain)
+            Button(action: onSelect) { HStack(alignment: .firstTextBaseline, spacing: 8) { levelChip; title; Spacer(minLength: 8); rollup(snap: snap) } }.buttonStyle(.plain)
         }
     }
-    private var narrowBody: some View {
+
+    private func narrowBody(snap: GoalRollup) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Button(action: onSelect) { title.frame(maxWidth: .infinity, alignment: .leading) }.buttonStyle(.plain)
             ViewThatFits(in: .horizontal) {
-                HStack(alignment: .center, spacing: 8) { circle; levelChip; rollup }
-                VStack(alignment: .leading, spacing: 4) { HStack { circle; rollup }; levelChip }
+                HStack(alignment: .center, spacing: 8) { circle; levelChip; rollup(snap: snap) }
+                VStack(alignment: .leading, spacing: 4) { HStack { circle; rollup(snap: snap) }; levelChip }
             }
-        }
+        }.frame(maxWidth: .infinity, alignment: .leading)
     }
+
     private var circle: some View {
         GoalStatusCircle(status: row.goal.status, identifier: "goals-status-\(row.goal.id.uuidString)", onPrimary: { onStatus((row.goal.status == .done || row.goal.status == .cancelled) ? .toDo : .done) }, onSelect: onStatus)
     }
+
     private var levelChip: some View {
         TodayCopy.text(GoalTreeOutline.levelLabel(for: row)).font(.caption.weight(.semibold)).foregroundStyle(TodayInk.secondary)
             .fixedSize(horizontal: true, vertical: false).padding(.horizontal, 6).padding(.vertical, 2)
             .background(TodayInk.quietFill, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
     }
+
     private var title: some View {
         Text(row.goal.title).font(.body.weight(.medium)).foregroundStyle(row.goal.status == .cancelled ? TodayInk.tertiary : TodayInk.primary)
-            .strikethrough(row.goal.status == .cancelled).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+            .strikethrough(row.goal.status == .cancelled).multilineTextAlignment(.leading)
+            .lineLimit(nil).fixedSize(horizontal: false, vertical: true)
     }
-    @ViewBuilder private var rollup: some View {
+
+    @ViewBuilder private func rollup(snap: GoalRollup) -> some View {
         Group {
-            if snap.hasActiveDescendants { GoalProgressView(progress: snap.progress, caption: "\(snap.percent)%", compact: true) }
+            if snap.hasActiveDescendants { GoalProgressView(progress: snap.progress, caption: "\(snap.percent)%") }
             else if row.goal.status == .done { Text("Done").font(.footnote).foregroundStyle(TodayInk.complete) }
             else { Text("\(snap.percent)%").font(.footnote).monospacedDigit().foregroundStyle(TodayInk.secondary).lineLimit(1) }
         }.fixedSize(horizontal: true, vertical: false)

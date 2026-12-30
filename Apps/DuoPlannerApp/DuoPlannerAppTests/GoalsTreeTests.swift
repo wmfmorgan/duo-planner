@@ -78,6 +78,22 @@ struct GoalsTreeTests {
         #expect(card.maxX <= layout.first.maxX - 20 + 1)
         #expect(card.minX >= layout.first.minX + 20 - 1)
     }
+
+    @Test func narrowTwoPaneCardKeepsTrailingInsetAtCappedTypeSize() async throws {
+        let size = CGSize(width: 444, height: 669)
+        let layout = DisplayPosture.spreadLayout(contentBounds: CGRect(origin: .zero, size: size), division: nil)
+        #expect(layout.first.width < 320)
+        let fixture = try await makeGoalsFixture(size: size, posture: .unfolded(layout), typeSize: .xxxLarge)
+        defer { fixture.host.close() }
+        #expect(await fixture.waitUntilIdentifier("goals-tree-card"))
+        let card = try #require(fixture.measuredFrame("goals-tree-card"))
+        #expect(card.maxX <= layout.first.maxX - 20 + 1)
+        #expect(card.minX >= layout.first.minX + 20 - 1)
+        let quarter = try #require(fixture.session.catalog.first { $0.title == "Seed Quarter" })
+        let row = try #require(fixture.measuredFrame("goals-tree-row-\(quarter.id.uuidString)"))
+        #expect(row.maxX <= card.maxX - 12 + 1)
+        #expect(row.minX >= card.minX + 12 - 1)
+    }
 }
 
 @MainActor
@@ -100,7 +116,7 @@ private final class GoalsFrameBox {
 }
 
 @MainActor
-private func makeGoalsFixture(size: CGSize, posture: DisplayPosture) async throws -> GoalsFixture {
+private func makeGoalsFixture(size: CGSize, posture: DisplayPosture, typeSize: DynamicTypeSize? = nil) async throws -> GoalsFixture {
     let day = PeriodKey.day(containing: Date(), timeZone: .current)
     let ancestors = day.ancestorPeriodKeys()
     let yearKey = try #require(ancestors.first { $0.level == .year })
@@ -125,7 +141,18 @@ private func makeGoalsFixture(size: CGSize, posture: DisplayPosture) async throw
         GoalsSpreadView(router: router, session: session, period: day)
             .environment(router)
             .environment(\.displayPosture, posture)
+            .goalsFixtureTypeSize(typeSize)
             .onPreferenceChange(TodayFramePreferenceKey.self) { frames.values = $0 }
     }
     return GoalsFixture(host: host, session: session, frames: frames, container: container)
+}
+
+private extension View {
+    @ViewBuilder func goalsFixtureTypeSize(_ typeSize: DynamicTypeSize?) -> some View {
+        if let typeSize {
+            environment(\.dynamicTypeSize, typeSize)
+        } else {
+            self
+        }
+    }
 }
