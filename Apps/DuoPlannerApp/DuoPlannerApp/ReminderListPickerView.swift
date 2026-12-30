@@ -103,22 +103,22 @@ struct ReminderListPickerView: View {
             ProgressView()
                 .frame(maxWidth: .infinity, minHeight: 44)
         case .connect:
-            TodayStateCard.card(
-                "See today's reminders here",
-                "Show reminders from the lists you choose, and check them off here.",
-                "Connect Reminders",
-                "reminder-lists-connect",
+            TodayStateCard(
+                title: "See today's reminders here",
+                message: "Show reminders from the lists you choose, and check them off here.",
+                buttonTitle: "Connect Reminders",
+                id: "reminder-lists-connect",
                 cardID: "reminder-lists-card",
                 posture: posture
             ) {
                 Task { await model.connect() }
             }
         case .denied:
-            TodayStateCard.card(
-                "Reminders access is off",
-                "To see today's reminders, allow access to Reminders in Settings.",
-                "Open Settings",
-                "reminder-lists-open-settings",
+            TodayStateCard(
+                title: "Reminders access is off",
+                message: "To see today's reminders, allow access to Reminders in Settings.",
+                buttonTitle: "Open Settings",
+                id: "reminder-lists-open-settings",
                 cardID: "reminder-lists-card",
                 posture: posture
             ) {
@@ -127,11 +127,11 @@ struct ReminderListPickerView: View {
                 }
             }
         case .failed:
-            TodayStateCard.card(
-                "Couldn't load your lists",
-                "Reminders didn't respond. Try again in a moment.",
-                "Try Again",
-                "reminder-lists-try-again",
+            TodayStateCard(
+                title: "Couldn't load your lists",
+                message: "Reminders didn't respond. Try again in a moment.",
+                buttonTitle: "Try Again",
+                id: "reminder-lists-try-again",
                 cardID: "reminder-lists-card",
                 posture: posture
             ) {

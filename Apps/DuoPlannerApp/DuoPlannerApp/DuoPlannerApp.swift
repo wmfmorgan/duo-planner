@@ -14,9 +14,9 @@ struct DuoPlannerApp: App {
 
     static func makeProviders() -> PlannerProviders {
         #if DEBUG
-        if ProcessInfo.processInfo.arguments.contains("-stubTodayReminders")
-            || ProcessInfo.processInfo.arguments.contains("-stubTodayChooseLists") {
-            return PlannerProviders.stubTodayReminders()
+        let chooseLists = ProcessInfo.processInfo.arguments.contains("-stubTodayChooseLists")
+        if ProcessInfo.processInfo.arguments.contains("-stubTodayReminders") || chooseLists {
+            return PlannerProviders.stubTodayReminders(chooseLists: chooseLists)
         }
         #endif
         return PlannerProviders.eventKit()

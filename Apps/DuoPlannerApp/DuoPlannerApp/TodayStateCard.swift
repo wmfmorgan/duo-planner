@@ -1,17 +1,22 @@
 import SwiftUI
 import DuoPlannerCore
 
-enum TodayStateCard {
-    static func card(
-        _ title: String, _ message: String, _ button: String?, _ id: String,
-        cardID: String, posture: DisplayPosture, action: @escaping () -> Void
-    ) -> some View {
+struct TodayStateCard: View {
+    var title: String
+    var message: String
+    var buttonTitle: String?
+    var id: String
+    var cardID: String
+    var posture: DisplayPosture
+    var action: () -> Void
+
+    var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             TodayCopy.styled(title, font: .headline, ink: TodayInk.primary)
             TodayCopy.styled(message, font: .body, ink: TodayInk.secondary)
-            if let button {
+            if let buttonTitle {
                 Button(action: action) {
-                    TodayCopy.text(button).font(.body.weight(.semibold)).foregroundStyle(.white)
+                    TodayCopy.text(buttonTitle).font(.body.weight(.semibold)).foregroundStyle(.white)
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.horizontal, posture.isNarrowTwoPane ? 4 : 12)

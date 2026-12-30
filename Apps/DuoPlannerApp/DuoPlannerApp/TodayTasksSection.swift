@@ -2,6 +2,11 @@ import SwiftUI
 import UIKit
 import DuoPlannerCore
 
+struct ReminderMeta: Equatable {
+    var text: String
+    var isTime: Bool
+}
+
 struct TodayTasksSection: View {
     var period: PeriodKey
     var session: SpreadSession
@@ -82,14 +87,13 @@ struct TodayTasksSection: View {
             TodayCopy.text("Lists").font(.body).foregroundStyle(TodayInk.accent)
         }
         .frame(minWidth: 44, minHeight: 44)
-        .accessibilityLabel("Lists")
         .accessibilityHint("Chooses which Reminders lists show here.")
         .accessibilityIdentifier("today-tasks-lists")
         .todayMeasured("today-tasks-lists")
     }
 
     private func stateCard(_ title: String, _ message: String, _ button: String?, _ id: String, action: @escaping () -> Void) -> some View {
-        TodayStateCard.card(title, message, button, id, cardID: "today-tasks-card", posture: posture, action: action)
+        TodayStateCard(title: title, message: message, buttonTitle: button, id: id, cardID: "today-tasks-card", posture: posture, action: action)
     }
 
     @ViewBuilder private func group(_ title: String, items: [ReminderItem], overdue: Bool) -> some View {
@@ -135,7 +139,7 @@ struct TodayTasksSection: View {
         }
         .padding(.vertical, 8)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(Self.rowLabel(item, overdue: overdue, metadata: meta))
+        .accessibilityLabel(Self.rowLabel(item, overdue: overdue, metadata: meta?.text))
         .accessibilityIdentifier("today-reminder-row-\(item.id)")
         .todayMeasured("today-reminder-row-\(item.id)")
     }
@@ -153,11 +157,10 @@ struct TodayTasksSection: View {
         .todayMeasured("today-reminder-check-\(item.id)")
     }
 
-    @ViewBuilder private func metaLabel(_ meta: String?) -> some View {
+    @ViewBuilder private func metaLabel(_ meta: ReminderMeta?) -> some View {
         if let meta {
-            let time = meta.contains("\u{202F}") || meta.hasSuffix("AM") || meta.hasSuffix("PM")
-            Text(meta).font(.footnote).foregroundStyle(TodayInk.secondary).monospacedDigit()
-                .fixedSize(horizontal: time, vertical: true)
+            Text(meta.text).font(.footnote).foregroundStyle(TodayInk.secondary).monospacedDigit()
+                .fixedSize(horizontal: meta.isTime, vertical: true)
         }
     }
 
@@ -198,18 +201,18 @@ struct TodayTasksSection: View {
         AccessibilityNotification.Announcement(message).post()
     }
 
-    static func metadata(_ item: ReminderItem, overdue: Bool, locale: Locale = .current, timeZone: TimeZone = .current) -> String? {
-        if item.isCompleted && !overdue { return "Completed" }
+    static func metadata(_ item: ReminderItem, overdue: Bool, locale: Locale = .current, timeZone: TimeZone = .current) -> ReminderMeta? {
+        if item.isCompleted && !overdue { return ReminderMeta(text: "Completed", isTime: false) }
         switch item.due {
         case .allDay(let day):
-            guard overdue else { return nil }
-            return formatDate(day, locale: locale, timeZone: timeZone)
+            guard overdue, let text = formatDate(day, locale: locale, timeZone: timeZone) else { return nil }
+            return ReminderMeta(text: text, isTime: false)
         case .timed(let moment):
-            if overdue { return formatDate(moment, locale: locale, timeZone: timeZone) }
+            if overdue { return ReminderMeta(text: formatDate(moment, locale: locale, timeZone: timeZone), isTime: false) }
             var format = Date.FormatStyle().hour().minute()
             format.locale = locale
             format.timeZone = timeZone
-            return moment.formatted(format)
+            return ReminderMeta(text: moment.formatted(format), isTime: true)
         }
     }
 

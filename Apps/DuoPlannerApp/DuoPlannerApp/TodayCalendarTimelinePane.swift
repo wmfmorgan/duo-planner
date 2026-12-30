@@ -275,7 +275,7 @@ struct TodayCalendarTimelinePane: View {
     }
 
     private func card(_ title: String, _ message: String, _ button: String?, _ id: String, action: @escaping () -> Void) -> some View {
-        TodayStateCard.card(title, message, button, id, cardID: button == nil ? id : "today-calendar-card", posture: posture, action: action)
+        TodayStateCard(title: title, message: message, buttonTitle: button, id: id, cardID: button == nil ? id : "today-calendar-card", posture: posture, action: action)
     }
 
     private func scrollToNow(_ proxy: ScrollViewProxy, _ range: CalendarTimelineLayout.HourRange) async {

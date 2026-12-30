@@ -27,7 +27,7 @@ struct PlannerProviders {
     }
 
     #if DEBUG
-    static func stubTodayReminders() -> PlannerProviders {
+    static func stubTodayReminders(chooseLists: Bool = false) -> PlannerProviders {
         let day = PeriodKey.day(containing: Date(), timeZone: .current)
         let due = day.dateInterval()?.start.addingTimeInterval(17 * 3_600) ?? Date()
         return PlannerProviders(
@@ -37,9 +37,7 @@ struct PlannerProviders {
                     lists: [ReminderList(id: "list-a", title: "Personal")],
                     reminders: [ReminderItem(id: "milk", title: "Milk", listID: "list-a", due: .timed(due))]
                 ),
-                lists: InMemoryUIReminderListSelectionStore(
-                    selectedIDs: ProcessInfo.processInfo.arguments.contains("-stubTodayChooseLists") ? [] : ["list-a"]
-                )
+                lists: InMemoryUIReminderListSelectionStore(selectedIDs: chooseLists ? [] : ["list-a"])
             )
         )
     }
