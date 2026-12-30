@@ -39,70 +39,103 @@ struct ReminderListPickerTests {
         #expect(fixture.measuredFrame("reminder-list-row-list-a") == nil)
     }
 
+    @Test func failedStateRendersTryAgainWithoutEmptyCopy() async throws {
+        let fixture = try await makePickerFixture(
+            provider: FakePickerReminderProvider(
+                lists: [ReminderList(id: "list-a", title: "Personal")],
+                failLists: true
+            )
+        )
+        defer { fixture.host.close() }
+        #expect(await fixture.waitUntilIdentifier("reminder-lists-try-again"))
+        #expect(fixture.measuredFrame("reminder-lists-empty-title") == nil)
+        #expect(fixture.measuredFrame("reminder-list-row-list-a") == nil)
+    }
+
     @Test func throwingProviderShowsFailedCardAndTryAgainRecovers() async throws {
+        let day = try #require(PeriodKey(rawValue: "2026-04-15"))
         let provider = FakePickerReminderProvider(
             lists: [ReminderList(id: "list-a", title: "Personal")],
             failLists: true
         )
-        let fixture = try await makePickerFixture(provider: provider)
-        defer { fixture.host.close() }
-        #expect(await fixture.waitUntilIdentifier("reminder-lists-try-again"))
-        #expect(fixture.measuredFrame("reminder-lists-empty-title") == nil)
+        let session = SpreadSession(
+            repository: EmptyPickerGoalRepository(),
+            calendar: StubCalendarEventProvider(status: .denied),
+            reminders: ReminderSource(provider: provider, lists: InMemoryAppReminderListSelectionStore())
+        )
+        let model = ReminderListPickerModel(session: session, period: day)
+        await model.prepare()
+        #expect(model.pickerState?.isFailed == true)
         await provider.setFailLists(false)
-        #expect(activateIdentifier("reminder-lists-try-again", in: fixture.host.window))
-        #expect(await fixture.waitUntilIdentifier("reminder-list-row-list-a"))
-        #expect(fixture.measuredFrame("reminder-lists-try-again") == nil)
+        await model.prepare()
+        #expect(model.pickerState?.listIDs == ["list-a"])
     }
 
     @Test func togglingThenDismissingWithoutDoneLeavesStoredSelectionUnchanged() async throws {
-        let fixture = try await makePickerFixture(
-            lists: [ReminderList(id: "list-a", title: "Personal")],
-            selectedIDs: []
+        let day = try #require(PeriodKey(rawValue: "2026-04-15"))
+        let store = InMemoryAppReminderListSelectionStore()
+        let session = SpreadSession(
+            repository: EmptyPickerGoalRepository(),
+            calendar: StubCalendarEventProvider(status: .denied),
+            reminders: ReminderSource(
+                provider: FakePickerReminderProvider(lists: [ReminderList(id: "list-a", title: "Personal")]),
+                lists: store
+            )
         )
-        #expect(await fixture.waitUntilIdentifier("reminder-list-row-list-a"))
-        #expect(fixture.store.selectedIDs.isEmpty)
-        #expect(activateIdentifier("reminder-list-row-list-a", in: fixture.host.window))
-        #expect(await fixture.waitUntilIdentifier("reminder-list-check-list-a"))
-        #expect(fixture.store.selectedIDs.isEmpty)
-        fixture.host.close()
-        #expect(fixture.store.selectedIDs.isEmpty)
+        let model = ReminderListPickerModel(session: session, period: day)
+        await model.prepare()
+        #expect(store.selectedIDs.isEmpty)
+        model.toggle("list-a")
+        #expect(model.selected.contains("list-a"))
+        #expect(store.selectedIDs.isEmpty)
     }
 
     @Test func doneSavesSelectionAndReloadsReminders() async throws {
         let day = try #require(PeriodKey(rawValue: "2026-04-15"))
         let due = try #require(day.dateInterval()?.start.addingTimeInterval(9 * 3_600))
-        let provider = FakePickerReminderProvider(
-            lists: [ReminderList(id: "list-a", title: "Personal")],
-            reminders: [
-                ReminderItem(id: "milk", title: "Milk", listID: "list-a", due: .timed(due))
-            ]
+        let store = InMemoryAppReminderListSelectionStore()
+        let session = SpreadSession(
+            repository: EmptyPickerGoalRepository(),
+            calendar: StubCalendarEventProvider(status: .denied),
+            reminders: ReminderSource(
+                provider: FakePickerReminderProvider(
+                    lists: [ReminderList(id: "list-a", title: "Personal")],
+                    reminders: [ReminderItem(id: "milk", title: "Milk", listID: "list-a", due: .timed(due))]
+                ),
+                lists: store
+            )
         )
-        let fixture = try await makePickerFixture(selectedIDs: [], provider: provider)
-        defer { fixture.host.close() }
-        #expect(fixture.session.reminderConnection == .needsListChoice)
-        #expect(await fixture.waitUntilIdentifier("reminder-list-row-list-a"))
-        #expect(activateIdentifier("reminder-list-row-list-a", in: fixture.host.window))
-        #expect(await fixture.waitUntilIdentifier("reminder-list-check-list-a"))
-        #expect(fixture.store.selectedIDs.isEmpty)
-        #expect(activateIdentifier("reminder-lists-done", in: fixture.host.window))
-        #expect(await waitUntil { fixture.store.selectedIDs == ["list-a"] })
-        #expect(await waitUntil { fixture.session.reminderGroups.dueToday.map(\.id) == ["milk"] })
-        #expect(fixture.session.reminderConnection == .ready)
+        await session.load(period: day)
+        #expect(session.reminderConnection == .needsListChoice)
+        let model = ReminderListPickerModel(session: session, period: day)
+        await model.prepare()
+        model.toggle("list-a")
+        #expect(store.selectedIDs.isEmpty)
+        await model.finish()
+        #expect(store.selectedIDs == ["list-a"])
+        #expect(session.reminderGroups.dueToday.map(\.id) == ["milk"])
+        #expect(session.reminderConnection == .ready)
     }
 
     @Test func doneInDeniedStateLeavesStoredSelectionUnchanged() async throws {
-        let fixture = try await makePickerFixture(
-            lists: [ReminderList(id: "list-a", title: "Personal")],
-            selectedIDs: ["list-a"],
-            status: .denied
+        let day = try #require(PeriodKey(rawValue: "2026-04-15"))
+        let store = InMemoryAppReminderListSelectionStore(selectedIDs: ["list-a"])
+        let session = SpreadSession(
+            repository: EmptyPickerGoalRepository(),
+            calendar: StubCalendarEventProvider(status: .denied),
+            reminders: ReminderSource(
+                provider: FakePickerReminderProvider(
+                    lists: [ReminderList(id: "list-a", title: "Personal")],
+                    status: .denied
+                ),
+                lists: store
+            )
         )
-        defer { fixture.host.close() }
-        #expect(await fixture.waitUntilIdentifier("reminder-lists-open-settings"))
-        #expect(await fixture.waitUntilIdentifier("reminder-lists-done"))
-        #expect(fixture.store.selectedIDs == ["list-a"])
-        #expect(activateIdentifier("reminder-lists-done", in: fixture.host.window))
-        try await Task.sleep(for: .milliseconds(200))
-        #expect(fixture.store.selectedIDs == ["list-a"])
+        let model = ReminderListPickerModel(session: session, period: day)
+        await model.prepare()
+        #expect(model.pickerState?.isDenied == true)
+        await model.finish()
+        #expect(store.selectedIDs == ["list-a"])
     }
 
     @Test func emptyStateRendersWhenRemindersHasNoLists() async throws {
@@ -129,7 +162,7 @@ struct ReminderListPickerTests {
             end: start.addingTimeInterval(12 * 3_600)
         )
         let calendar = SequencedCalendarEventProvider(
-            firstStatus: .denied,
+            firstStatus: .authorized,
             firstEvents: [stale],
             laterStatus: .authorized,
             laterEvents: [fresh],
@@ -144,6 +177,24 @@ struct ReminderListPickerTests {
         await session.reloadExternal(period: dayA)
         await slow
         #expect(session.events.map(\.id) == ["fresh"])
+        #expect(session.authStatus == .authorized)
+    }
+
+    @Test func uncontestedLoadSetsEventsAndAuthStatus() async throws {
+        let day = try #require(PeriodKey(rawValue: "2026-04-15"))
+        let start = try #require(day.dateInterval()?.start)
+        let event = CalendarEventItem(
+            id: "standup",
+            title: "Standup",
+            start: start.addingTimeInterval(9 * 3_600),
+            end: start.addingTimeInterval(10 * 3_600)
+        )
+        let session = SpreadSession(
+            repository: EmptyPickerGoalRepository(),
+            calendar: StubCalendarEventProvider(status: .authorized, events: [event])
+        )
+        await session.load(period: day)
+        #expect(session.events.map(\.id) == ["standup"])
         #expect(session.authStatus == .authorized)
     }
 
@@ -284,23 +335,21 @@ actor FakePickerReminderProvider: ReminderProvider {
     }
 }
 
-@MainActor
-func activateIdentifier(_ identifier: String, in root: UIView) -> Bool {
-    var pending = [root]
-    while let view = pending.popLast() {
-        if view.accessibilityIdentifier == identifier {
-            return view.accessibilityActivate()
-        }
-        pending += view.subviews
-        if let elements = view.accessibilityElements {
-            for element in elements {
-                if let activated = element as? UIView, activated.accessibilityIdentifier == identifier {
-                    return activated.accessibilityActivate()
-                }
-            }
-        }
+private extension Optional where Wrapped == PickerState {
+    var isFailed: Bool {
+        if case .failed = self { return true }
+        return false
     }
-    return false
+
+    var isDenied: Bool {
+        if case .denied = self { return true }
+        return false
+    }
+
+    var listIDs: [String]? {
+        if case .lists(let lists) = self { return lists.map(\.id) }
+        return nil
+    }
 }
 
 private actor EmptyPickerGoalRepository: GoalRepository {

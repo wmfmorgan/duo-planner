@@ -25,6 +25,7 @@
 		A10000000000000000000103 /* UserDefaultsReminderListSelectionStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000102 /* UserDefaultsReminderListSelectionStore.swift */; };
 		A10000000000000000000105 /* EventKitReminderProviderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000104 /* EventKitReminderProviderTests.swift */; };
 		A10000000000000000000107 /* ReminderListPickerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000106 /* ReminderListPickerView.swift */; };
+		A10000000000000000000113 /* ReminderListPickerModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000112 /* ReminderListPickerModel.swift */; };
 		A10000000000000000000109 /* PlannerSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000108 /* PlannerSettingsView.swift */; };
 		A10000000000000000000111 /* ReminderListPickerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000110 /* ReminderListPickerTests.swift */; };
 		A1000000000000000000001F /* DayWeekSpreadViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000002F /* DayWeekSpreadViews.swift */; };
@@ -105,6 +106,7 @@
 		A10000000000000000000102 /* UserDefaultsReminderListSelectionStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserDefaultsReminderListSelectionStore.swift; sourceTree = "<group>"; };
 		A10000000000000000000104 /* EventKitReminderProviderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EventKitReminderProviderTests.swift; sourceTree = "<group>"; };
 		A10000000000000000000106 /* ReminderListPickerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReminderListPickerView.swift; sourceTree = "<group>"; };
+		A10000000000000000000112 /* ReminderListPickerModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReminderListPickerModel.swift; sourceTree = "<group>"; };
 		A10000000000000000000108 /* PlannerSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlannerSettingsView.swift; sourceTree = "<group>"; };
 		A10000000000000000000110 /* ReminderListPickerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReminderListPickerTests.swift; sourceTree = "<group>"; };
 		A1000000000000000000002F /* DayWeekSpreadViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DayWeekSpreadViews.swift; sourceTree = "<group>"; };
@@ -207,6 +209,7 @@
 				A10000000000000000000100 /* EventKitReminderProvider.swift */,
 				A10000000000000000000102 /* UserDefaultsReminderListSelectionStore.swift */,
 				A10000000000000000000106 /* ReminderListPickerView.swift */,
+				A10000000000000000000112 /* ReminderListPickerModel.swift */,
 				A10000000000000000000108 /* PlannerSettingsView.swift */,
 				A1000000000000000000002F /* DayWeekSpreadViews.swift */,
 				A1000000000000000000003F /* HigherLevelSpreadViews.swift */,
@@ -440,6 +443,7 @@
 				A10000000000000000000101 /* EventKitReminderProvider.swift in Sources */,
 				A10000000000000000000103 /* UserDefaultsReminderListSelectionStore.swift in Sources */,
 				A10000000000000000000107 /* ReminderListPickerView.swift in Sources */,
+				A10000000000000000000113 /* ReminderListPickerModel.swift in Sources */,
 				A10000000000000000000109 /* PlannerSettingsView.swift in Sources */,
 				A1000000000000000000001F /* DayWeekSpreadViews.swift in Sources */,
 				A1000000000000000000003E /* HigherLevelSpreadViews.swift in Sources */,

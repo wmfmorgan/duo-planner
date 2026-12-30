@@ -17,9 +17,20 @@ struct ReminderListPickerView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.displayPosture) private var posture
     @Environment(\.scenePhase) private var scenePhase
-    @State private var pickerState: PickerState?
-    @State private var selected: Set<String> = []
-    @State private var seededSelection = false
+    @State private var model: ReminderListPickerModel
+
+    init(
+        session: SpreadSession,
+        period: PeriodKey,
+        presentation: ReminderListPickerPresentation,
+        router: PlannerRouter? = nil
+    ) {
+        self.session = session
+        self.period = period
+        self.presentation = presentation
+        self.router = router
+        _model = State(initialValue: ReminderListPickerModel(session: session, period: period))
+    }
 
     var body: some View {
         Group {
@@ -31,9 +42,9 @@ struct ReminderListPickerView: View {
         }
         .accessibilityIdentifier("reminder-lists-picker")
         .todayMeasured("reminder-lists-picker")
-        .task { await prepare() }
+        .task { await model.prepare() }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { Task { await prepare() } }
+            if phase == .active { Task { await model.prepare() } }
         }
     }
 
@@ -77,7 +88,7 @@ struct ReminderListPickerView: View {
 
     @ViewBuilder
     private var stateBody: some View {
-        switch pickerState {
+        switch model.pickerState {
         case nil:
             ProgressView()
                 .frame(maxWidth: .infinity, minHeight: 44)
@@ -88,10 +99,7 @@ struct ReminderListPickerView: View {
                 "Connect Reminders",
                 "reminder-lists-connect"
             ) {
-                Task {
-                    await session.connectReminders(period: period)
-                    await prepare()
-                }
+                Task { await model.connect() }
             }
         case .denied:
             stateCard(
@@ -111,7 +119,7 @@ struct ReminderListPickerView: View {
                 "Try Again",
                 "reminder-lists-try-again"
             ) {
-                Task { await prepare() }
+                Task { await model.prepare() }
             }
         case .empty:
             VStack(alignment: .leading, spacing: 8) {
@@ -180,7 +188,7 @@ struct ReminderListPickerView: View {
     private func listRows(_ lists: [ReminderList]) -> some View {
         VStack(spacing: 0) {
             ForEach(lists) { list in
-                Button { toggle(list.id) } label: {
+                Button { model.toggle(list.id) } label: {
                     HStack(alignment: .center, spacing: 12) {
                         Circle()
                             .fill(dotColor(list.color))
@@ -193,7 +201,7 @@ struct ReminderListPickerView: View {
                             .foregroundStyle(TodayInk.primary)
                             .fixedSize(horizontal: false, vertical: true)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                        if selected.contains(list.id) {
+                        if model.selected.contains(list.id) {
                             Image(systemName: "checkmark")
                                 .font(.body.weight(.semibold))
                                 .foregroundStyle(TodayInk.accent)
@@ -207,7 +215,7 @@ struct ReminderListPickerView: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityAddTraits(selected.contains(list.id) ? .isSelected : [])
+                .accessibilityAddTraits(model.selected.contains(list.id) ? .isSelected : [])
                 .accessibilityIdentifier("reminder-list-row-\(list.id)")
                 .todayMeasured("reminder-list-row-\(list.id)")
                 if list.id != lists.last?.id {
@@ -225,39 +233,10 @@ struct ReminderListPickerView: View {
         return Color(red: color.red, green: color.green, blue: color.blue)
     }
 
-    private func toggle(_ id: String) {
-        if selected.contains(id) { selected.remove(id) } else { selected.insert(id) }
-    }
-
-    private func prepare() async {
-        if !seededSelection {
-            selected = Set(session.selectedReminderListIDs)
-            seededSelection = true
-        }
-        switch await session.reminderAuthStatus() {
-        case .notDetermined: pickerState = .connect
-        case .denied: pickerState = .denied
-        case .fullAccess:
-            do {
-                let lists = try await session.availableReminderLists()
-                pickerState = lists.isEmpty ? .empty : .lists(lists)
-            } catch { pickerState = .failed }
-        }
-    }
-
     private func finish() {
-        if case .lists(let lists) = pickerState {
-            session.setSelectedReminderListIDs(lists.map(\.id).filter { selected.contains($0) })
-            Task {
-                await session.reloadExternal(period: period)
-                dismissPicker()
-            }
-        } else {
-            dismissPicker()
+        Task {
+            await model.finish()
+            if presentation == .sheet { router?.dismissSheet() } else { dismiss() }
         }
-    }
-
-    private func dismissPicker() {
-        if presentation == .sheet { router?.dismissSheet() } else { dismiss() }
     }
 }
