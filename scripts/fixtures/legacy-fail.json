@@ -1,0 +1,22 @@
+{
+  "issues": {
+    "testFailureSummaries": {
+      "_values": [
+        {
+          "testCaseName": { "_value": "GoalsTreeTests/outlinePinsIndentAndLevelLabelsForSeedShape()" },
+          "message": { "_value": "Expectation failed: \"a\" == \"b\"" },
+          "documentLocationInCreatingWorkspace": {
+            "url": {
+              "_value": "file:///tmp/GoalsTreeTests.swift#EndingLineNumber=12&StartingLineNumber=12"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "metrics": {
+    "testsCount": { "_value": "11" },
+    "testsFailedCount": { "_value": "1" },
+    "testsSkippedCount": { "_value": "1" }
+  }
+}

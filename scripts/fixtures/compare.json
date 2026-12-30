@@ -1,0 +1,52 @@
+{
+  "files": [
+    {
+      "filename": "Apps/DuoPlannerApp/DuoPlannerApp/RootShellView.swift",
+      "additions": 10,
+      "deletions": 2,
+      "status": "modified"
+    },
+    {
+      "filename": "Makefile",
+      "additions": 3,
+      "deletions": 1,
+      "status": "modified"
+    },
+    {
+      "filename": "Apps/DuoPlannerApp/DuoPlannerAppTests/GoalsTreeTests.swift",
+      "additions": 50,
+      "deletions": 0,
+      "status": "added"
+    },
+    {
+      "filename": "Packages/DuoPlannerCore/Tests/DuoPlannerCoreTests/GoalTests.swift",
+      "additions": 4,
+      "deletions": 0,
+      "status": "modified"
+    },
+    {
+      "filename": "docs/ux/duo-planner-v2.md",
+      "additions": 8,
+      "deletions": 0,
+      "status": "modified"
+    },
+    {
+      "filename": "Apps/DuoPlannerApp/DuoPlannerApp.xcodeproj/project.pbxproj",
+      "additions": 2,
+      "deletions": 0,
+      "status": "modified"
+    },
+    {
+      "filename": ".github/workflows/ci.yml",
+      "additions": 1,
+      "deletions": 0,
+      "status": "modified"
+    },
+    {
+      "filename": "scripts/README-macbook-gate.md",
+      "additions": 5,
+      "deletions": 0,
+      "status": "added"
+    }
+  ]
+}

@@ -1,0 +1,2 @@
+          SIMULATOR_NAME="iPhone Duo"
+              '.devices | to_entries[] | select(.key | endswith("iOS-27-1")) | .value[] | select(.name == $name) | .udid' \

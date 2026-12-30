@@ -1,0 +1,19 @@
+{
+  "devicetypes": [
+    {
+      "name": "iPhone 16",
+      "identifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-16",
+      "productFamily": "iPhone"
+    },
+    {
+      "name": "iPhone Duo",
+      "identifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-Duo",
+      "productFamily": "iPhone"
+    },
+    {
+      "name": "iPad Pro",
+      "identifier": "com.apple.CoreSimulator.SimDeviceType.iPad-Pro",
+      "productFamily": "iPad"
+    }
+  ]
+}

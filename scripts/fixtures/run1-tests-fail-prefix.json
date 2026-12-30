@@ -1,0 +1,31 @@
+{
+  "testNodes": [
+    {
+      "children": [
+        {
+          "children": [
+            {
+              "children": [
+                {
+                  "name": "GoalsTreeTests.swift:12: Expectation failed: \"a\" == \"b\"",
+                  "nodeType": "Failure Message",
+                  "result": "Failed"
+                }
+              ],
+              "name": "outlinePinsIndentAndLevelLabelsForSeedShape()",
+              "nodeIdentifier": "GoalsTreeTests/outlinePinsIndentAndLevelLabelsForSeedShape()",
+              "nodeType": "Test Case",
+              "result": "Failed"
+            }
+          ],
+          "name": "GoalsTreeTests",
+          "nodeType": "Test Suite",
+          "result": "Failed"
+        }
+      ],
+      "name": "DuoPlannerApp",
+      "nodeType": "Test Plan",
+      "result": "Failed"
+    }
+  ]
+}
