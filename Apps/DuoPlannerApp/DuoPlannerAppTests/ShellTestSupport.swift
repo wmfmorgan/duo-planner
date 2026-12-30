@@ -25,7 +25,11 @@ final class HostedShell {
         scene = try activeScene()
         window = UIWindow(windowScene: scene)
         window.rootViewController = UIHostingController(
-            rootView: RootShellView(router: router, postureOverride: postureOverride).modelContainer(container)
+            rootView: RootShellView(
+                router: router,
+                postureOverride: postureOverride,
+                providers: PlannerProviders.stub()
+            ).modelContainer(container)
         )
         window.frame = size.map { CGRect(origin: .zero, size: $0) } ?? scene.coordinateSpace.bounds
         if let horizontalSizeClass {

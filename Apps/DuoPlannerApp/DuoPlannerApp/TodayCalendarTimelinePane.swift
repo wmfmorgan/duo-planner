@@ -283,18 +283,23 @@ struct TodayCalendarTimelinePane: View {
     }
 
     private func card(_ title: String, _ message: String, _ button: String?, _ id: String, action: @escaping () -> Void) -> some View {
+        Self.card(title, message, button, id, cardID: button == nil ? id : "today-calendar-card", posture: posture, action: action)
+    }
+
+    static func card(
+        _ title: String, _ message: String, _ button: String?, _ id: String,
+        cardID: String, posture: DisplayPosture, action: @escaping () -> Void
+    ) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            TodayCopy.text(title).font(.headline).foregroundStyle(CalendarInk.primary)
-                .fixedSize(horizontal: false, vertical: true)
-            TodayCopy.text(message).font(.body).foregroundStyle(CalendarInk.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+            TodayCopy.styled(title, font: .headline, ink: CalendarInk.primary)
+            TodayCopy.styled(message, font: .body, ink: CalendarInk.secondary)
             if let button {
                 Button(action: action) {
                     TodayCopy.text(button).font(.body.weight(.semibold)).foregroundStyle(.white)
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
-                        .padding(.horizontal, narrowTwoPane ? 4 : 12)
-                        .frame(maxWidth: narrowTwoPane ? .infinity : nil, minHeight: 44)
+                        .padding(.horizontal, posture.isNarrowTwoPane ? 4 : 12)
+                        .frame(maxWidth: posture.isNarrowTwoPane ? .infinity : nil, minHeight: 44)
                 }
                     .frame(minWidth: 44, minHeight: 44)
                     .background(CalendarInk.accent, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -305,8 +310,8 @@ struct TodayCalendarTimelinePane: View {
         .background(Color.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(CalendarInk.hairline, lineWidth: 1))
         .accessibilityElement(children: .contain)
-        .accessibilityIdentifier(button == nil ? id : "today-calendar-card")
-        .todayMeasured(button == nil ? id : "today-calendar-card")
+        .accessibilityIdentifier(cardID)
+        .todayMeasured(cardID)
     }
 
     private func scrollToNow(_ proxy: ScrollViewProxy, _ range: CalendarTimelineLayout.HourRange) async {

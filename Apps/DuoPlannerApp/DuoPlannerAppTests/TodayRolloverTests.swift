@@ -417,7 +417,12 @@ struct TodayRolloverTests {
         let scene = try activeScene()
         let window = UIWindow(windowScene: scene)
         window.rootViewController = UIHostingController(
-            rootView: RootShellView(router: router, clock: { clock.now }, timeZone: .gmt).modelContainer(container)
+            rootView: RootShellView(
+                router: router,
+                clock: { clock.now },
+                timeZone: .gmt,
+                providers: PlannerProviders.stub()
+            ).modelContainer(container)
         )
         window.makeKeyAndVisible()
         defer {

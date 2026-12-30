@@ -335,6 +335,13 @@ enum TodayCopy {
         Text(string)
     }
 
+    @MainActor
+    @ViewBuilder
+    static func styled(_ string: String, font: Font, ink: Color, id: String? = nil) -> some View {
+        let label = text(string).font(font).foregroundStyle(ink).fixedSize(horizontal: false, vertical: true)
+        if let id { label.accessibilityIdentifier(id).todayMeasured(id) } else { label }
+    }
+
     private static func unbroken(_ string: String) -> String {
         var words = string.split(separator: " ", omittingEmptySubsequences: false).map(String.init)
         if words.count >= 2, let last = words.last, last.first == "(", last.last == ")" {
