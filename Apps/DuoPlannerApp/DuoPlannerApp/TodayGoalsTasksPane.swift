@@ -381,18 +381,21 @@ struct TodayFramePreferenceKey: PreferenceKey {
 }
 #endif
 
-private struct HyphenatingTitle: UIViewRepresentable {
+struct HyphenatingTitle: UIViewRepresentable {
     var text: String
     var cancelled: Bool
+    var textStyle: UIFont.TextStyle = .body
+    var lineLimit = 0
     func makeUIView(context: Context) -> UILabel {
         let label = UILabel()
-        label.numberOfLines = 0
+        label.numberOfLines = lineLimit
         return label
     }
     func updateUIView(_ label: UILabel, context: Context) {
+        label.numberOfLines = lineLimit
         let style = NSMutableParagraphStyle()
         style.hyphenationFactor = 1
-        let size = UIFont.preferredFont(forTextStyle: .body, compatibleWith: label.traitCollection).pointSize
+        let size = UIFont.preferredFont(forTextStyle: textStyle, compatibleWith: label.traitCollection).pointSize
         label.attributedText = NSAttributedString(string: text, attributes: [
             .font: UIFont.systemFont(ofSize: size, weight: .medium),
             .paragraphStyle: style,

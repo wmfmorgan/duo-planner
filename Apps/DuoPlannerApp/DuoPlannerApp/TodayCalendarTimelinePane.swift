@@ -196,9 +196,7 @@ struct TodayCalendarTimelinePane: View {
                 eventTime(event)
                     .todayMeasured("today-event-time-\(event.id)")
                 if showsTitle {
-                    Text(event.title).font(.caption.weight(.medium)).foregroundStyle(CalendarInk.primary)
-                        .lineLimit(fit.titleLines)
-                        .truncationMode(.tail)
+                    HyphenatingTitle(text: event.title, cancelled: false, textStyle: .caption1, lineLimit: fit.titleLines)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .todayMeasured("today-event-title-\(event.id)")
                 }

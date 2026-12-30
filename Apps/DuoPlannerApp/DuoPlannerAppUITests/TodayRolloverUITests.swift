@@ -168,21 +168,22 @@ final class TodayRolloverUITests: XCTestCase {
     private func assertVoiceOverOrder(contentSizeCategory: String?) {
         launchRollover(contentSizeCategory: contentSizeCategory)
         unfoldForTwoPanes()
-        let row = app.descendants(matching: .any).matching(
-            NSPredicate(format: "identifier BEGINSWITH %@", "today-goal-row-")
+        let titleElement = app.descendants(matching: .any).matching(
+            NSPredicate(format: "identifier BEGINSWITH %@", "today-goal-title-")
         ).firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 10), "Goal row missing")
-        let goalID = String(row.identifier.dropFirst("today-goal-row-".count))
+        XCTAssertTrue(titleElement.waitForExistence(timeout: 10), "Goal title missing")
+        let suffix = String(titleElement.identifier.dropFirst("today-goal-title-".count))
         let wanted = [
-            "today-goal-title-\(goalID)",
-            "today-goal-status-\(goalID)",
-            "today-goal-domain-\(goalID)",
-            "today-goal-progress-\(goalID)"
+            "today-goal-title-\(suffix)",
+            "today-goal-status-\(suffix)",
+            "today-goal-domain-\(suffix)",
+            "today-goal-progress-\(suffix)"
         ]
+        let card = app.otherElements["today-goals-card"]
+        let pool = card.exists ? card.descendants(matching: .any) : app.descendants(matching: .any)
         var order: [String] = []
-        let descendants = row.descendants(matching: .any)
-        for index in 0..<descendants.count {
-            let identifier = descendants.element(boundBy: index).identifier
+        for index in 0..<pool.count {
+            let identifier = pool.element(boundBy: index).identifier
             if wanted.contains(identifier) { order.append(identifier) }
         }
         XCTAssertEqual(order, wanted)
