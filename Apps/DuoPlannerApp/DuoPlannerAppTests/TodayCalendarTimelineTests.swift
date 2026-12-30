@@ -187,6 +187,38 @@ struct TodayCalendarTimelineTests {
         #expect(hour.minX >= timeline.minX - 1)
         #expect(hour.maxX <= timeline.maxX + 1)
         #expect(hour.width >= measuredCalendarWordWidth("7 AM", style: .caption2, weight: .regular, typeSize: .accessibility5))
+        #expect(time.height <= 120)
+        let content = try #require(fixture.measuredFrame("today-calendar-content"))
+        #expect(block.maxY <= content.maxY + 1)
+        #expect(TodayCalendarTimelinePane.unbrokenTime(events[0].end, calendar: gmtCalendar).contains("\u{00A0}"))
+    }
+
+    @Test func narrowTwoPaneAdjacentBlocksDoNotOverlapAndLabelsAreFullyHiddenOrClear() async throws {
+        let size = CGSize(width: 444, height: 669)
+        let day = try #require(PeriodKey(rawValue: "2026-04-15"))
+        let start = try #require(day.dateInterval()?.start.addingTimeInterval(18 * 3_600 + 45 * 60))
+        let events = [
+            CalendarEventItem(id: "first", title: "Neighborhood planning meeting", start: start, end: start.addingTimeInterval(45 * 60), calendarName: "Work"),
+            CalendarEventItem(id: "second", title: "Evening review", start: start.addingTimeInterval(75 * 60), end: start.addingTimeInterval(135 * 60), calendarName: "Work")
+        ]
+        let fixture = try await makeFixture(
+            status: .authorized,
+            events: events,
+            now: start.addingTimeInterval(600),
+            size: size,
+            posture: unfoldedLayout(size: size, division: nil),
+            typeSize: .xxxLarge
+        )
+        defer { fixture.host.close() }
+        #expect(await fixture.waitUntilIdentifier("today-event-first"))
+        #expect(await fixture.waitUntilIdentifier("today-event-second"))
+        let first = try #require(fixture.measuredFrame("today-event-first"))
+        let second = try #require(fixture.measuredFrame("today-event-second"))
+        #expect(!first.intersects(second))
+        for hour in 7..<20 {
+            guard let label = fixture.measuredFrame("today-hour-label-\(hour)") else { continue }
+            #expect(!label.intersects(first) && !label.intersects(second))
+        }
     }
 
     @Test func compactTimelineKeepsPaneWidthAt390() async throws {

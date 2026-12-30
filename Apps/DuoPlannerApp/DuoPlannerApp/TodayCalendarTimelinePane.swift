@@ -11,6 +11,7 @@ struct TodayCalendarTimelinePane: View {
     @Environment(\.displayPosture) private var posture
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.todayNarrowTwoPane) private var narrowTwoPane
+    @ScaledMetric(relativeTo: .caption) private var hourLabelBand: CGFloat = 16
 
     var body: some View {
         Group {
@@ -45,6 +46,7 @@ struct TodayCalendarTimelinePane: View {
             hourGrid(range: range, placed: placed)
         }
         .padding(narrowTwoPane ? 8 : 16)
+        .todayMeasured("today-calendar-content")
         return Group {
             if embedsInParentScroll {
                 content
@@ -82,7 +84,11 @@ struct TodayCalendarTimelinePane: View {
 
     private func hourGrid(range: CalendarTimelineLayout.HourRange, placed: [CalendarTimelineLayout.TimedPlacement]) -> some View {
         let hourHeight = CGFloat(CalendarTimelineLayout.hourHeight)
-        let height = CGFloat(range.hourCount) * hourHeight
+        let inset = narrowTwoPane ? hourLabelBand : 0
+        let gridHeight = CGFloat(range.hourCount) * hourHeight
+        let grown = grownHeights(placed, gridHeight: gridHeight)
+        let lastBottom = placed.map { CGFloat($0.y) + (grown[$0.id] ?? CGFloat($0.height)) }.max() ?? 0
+        let height = max(gridHeight, lastBottom) + inset
         return HStack(alignment: .top, spacing: narrowTwoPane ? 0 : 8) {
             VStack(alignment: .trailing, spacing: 0) {
                 ForEach(range.startHour..<range.endHour, id: \.self) { hour in
@@ -100,19 +106,21 @@ struct TodayCalendarTimelinePane: View {
                 ZStack(alignment: .topLeading) {
                     VStack(spacing: 0) {
                         ForEach(range.startHour..<range.endHour, id: \.self) { _ in
-                            CalendarInk.hairline.frame(height: 1).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                            CalendarInk.hairline.frame(height: 1).frame(maxWidth: .infinity, alignment: .top)
+                                .frame(height: hourHeight, alignment: .top)
                         }
                     }
+                    .padding(.top, inset)
                     if narrowTwoPane {
                         ForEach(range.startHour..<range.endHour, id: \.self) { hour in
-                            if !labelCovered(hour, range: range, placed: placed, hourHeight: hourHeight) {
+                            if !labelCovered(hour, range: range, placed: placed, grown: grown, hourHeight: hourHeight, inset: inset) {
                                 Text(Self.hourLabel(hour))
                                     .font(.caption)
                                     .monospacedDigit()
                                     .foregroundStyle(CalendarInk.tertiary)
                                     .lineLimit(1)
                                     .fixedSize(horizontal: true, vertical: false)
-                                    .offset(y: CGFloat(hour - range.startHour) * hourHeight - 16)
+                                    .padding(.top, CGFloat(hour - range.startHour) * hourHeight + inset - hourLabelBand)
                                     .todayMeasured("today-hour-label-\(hour)")
                             }
                         }
@@ -122,12 +130,12 @@ struct TodayCalendarTimelinePane: View {
                             Circle().fill(CalendarInk.accent).frame(width: 6, height: 6)
                             CalendarInk.accent.frame(height: 2)
                         }
-                        .offset(y: y - 2).id("today-now-line")
+                        .padding(.top, y - 2 + inset).id("today-now-line")
                         .accessibilityIdentifier("today-now-line").todayMeasured("today-now-line")
                     }
                     ForEach(placed, id: \.id) { item in
                         if let event = session.events.first(where: { $0.id == item.id }) {
-                            eventBlock(event, item, width: proxy.size.width)
+                            eventBlock(event, item, width: proxy.size.width, maxHeight: grown[item.id] ?? CGFloat(item.height), inset: inset)
                         }
                     }
                 }
@@ -135,41 +143,69 @@ struct TodayCalendarTimelinePane: View {
         }.frame(height: height)
     }
 
+    private func grownHeights(_ placed: [CalendarTimelineLayout.TimedPlacement], gridHeight: CGFloat) -> [String: CGFloat] {
+        var result: [String: CGFloat] = [:]
+        for item in placed {
+            let nextY = placed
+                .filter { $0.column == item.column && $0.y > item.y }
+                .map { CGFloat($0.y) }
+                .min() ?? gridHeight
+            let slot = max(nextY - CGFloat(item.y) - 2, 18)
+            let needed = max(CGFloat(item.height) - 2, hourLabelBand + 28)
+            result[item.id] = min(needed, slot)
+        }
+        return result
+    }
+
     private func labelCovered(
         _ hour: Int,
         range: CalendarTimelineLayout.HourRange,
         placed: [CalendarTimelineLayout.TimedPlacement],
-        hourHeight: CGFloat
+        grown: [String: CGFloat],
+        hourHeight: CGFloat,
+        inset: CGFloat
     ) -> Bool {
-        let lineY = CGFloat(hour - range.startHour) * hourHeight
-        let band = CGRect(x: 0, y: lineY - 16, width: 1, height: 16)
+        let lineY = CGFloat(hour - range.startHour) * hourHeight + inset
+        let band = CGRect(x: 0, y: lineY - hourLabelBand, width: 1, height: hourLabelBand)
         return placed.contains { item in
-            CGRect(x: 0, y: CGFloat(item.y), width: 1, height: CGFloat(item.height)).intersects(band)
+            let height = grown[item.id] ?? CGFloat(item.height)
+            return CGRect(x: 0, y: CGFloat(item.y) + inset, width: 1, height: height).intersects(band)
         }
     }
 
-    private func eventBlock(_ event: CalendarEventItem, _ item: CalendarTimelineLayout.TimedPlacement, width: CGFloat) -> some View {
+    private func eventBlock(
+        _ event: CalendarEventItem,
+        _ item: CalendarTimelineLayout.TimedPlacement,
+        width: CGFloat,
+        maxHeight: CGFloat,
+        inset: CGFloat
+    ) -> some View {
         let columnWidth = width / CGFloat(max(item.columnCount, 1))
+        let showsTitle = maxHeight + 1 >= hourLabelBand + 28
         return HStack(alignment: .top, spacing: 6) {
             event.bar.frame(width: 4)
             VStack(alignment: .leading, spacing: 2) {
                 eventTime(event)
                     .todayMeasured("today-event-time-\(event.id)")
-                Text(event.title).font(.caption.weight(.medium)).foregroundStyle(CalendarInk.primary)
-                    .lineLimit(2)
-                    .truncationMode(.tail)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .todayMeasured("today-event-title-\(event.id)")
+                if showsTitle {
+                    Text(event.title).font(.caption.weight(.medium)).foregroundStyle(CalendarInk.primary)
+                        .lineLimit(2)
+                        .truncationMode(.tail)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .todayMeasured("today-event-title-\(event.id)")
+                }
             }
             Spacer(minLength: 0)
         }
         .padding(6)
         .frame(width: max(columnWidth - 4, 0), alignment: .topLeading)
-        .frame(minHeight: max(CGFloat(item.height) - 2, narrowTwoPane ? 52 : 18), alignment: .topLeading)
-        .fixedSize(horizontal: false, vertical: true)
+        .frame(minHeight: min(max(CGFloat(item.height) - 2, showsTitle ? hourLabelBand + 28 : 28), maxHeight), alignment: .topLeading)
+        .frame(maxHeight: maxHeight, alignment: .topLeading)
+        .clipped()
         .background(event.fill, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).stroke(CalendarInk.hairline, lineWidth: 1))
-        .offset(x: CGFloat(item.column) * columnWidth, y: CGFloat(item.y))
+        .padding(.leading, CGFloat(item.column) * columnWidth)
+        .padding(.top, CGFloat(item.y) + inset)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Self.accessibilityLabel(event, calendar: calendar))
         .accessibilityIdentifier("today-event-\(event.id)").todayMeasured("today-event-\(event.id)")
@@ -191,8 +227,9 @@ struct TodayCalendarTimelinePane: View {
                 ViewThatFits(in: .horizontal) {
                     range.lineLimit(1).fixedSize(horizontal: true, vertical: false)
                     VStack(alignment: .leading, spacing: 0) {
-                        Text(start)
-                        Text("to \(end)")
+                        Text(start).lineLimit(1).fixedSize(horizontal: true, vertical: false)
+                        Text("to")
+                        Text(end).lineLimit(1).fixedSize(horizontal: true, vertical: false)
                     }
                 }
             }

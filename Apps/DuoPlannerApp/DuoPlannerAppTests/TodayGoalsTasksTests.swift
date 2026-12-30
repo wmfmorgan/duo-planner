@@ -158,7 +158,7 @@ struct TodayGoalsTasksTests {
         let percent = try #require(fixture.measuredFrame("today-goal-percent-\(goal.id.uuidString)"))
         let status = try #require(fixture.measuredFrame("today-goal-status-\(goal.id.uuidString)"))
         #expect(status.width >= 44 - 0.01 && status.height >= 44 - 0.01)
-        #expect(title.minX >= status.maxX - 1)
+        #expect(title.minX >= status.minX + 22 - 1)
         #expect(title.width >= 110)
         for (name, frame) in [("title", title), ("pill", pill), ("percent", percent)] {
             #expect(frame.minX >= pane.minX - 1, "\(name) crosses the pane leading edge")

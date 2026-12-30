@@ -107,6 +107,44 @@ final class TodayRolloverUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Nothing to review"].waitForExistence(timeout: 5))
     }
 
+    func testStatusTapTogglesGoalInNarrowTwoPaneAndOnePane() {
+        assertStatusTapChangesGoal(twoPane: true)
+        assertStatusTapChangesGoal(twoPane: false)
+    }
+
+    func testNarrowTwoPaneStatusTapEighteenPointsLeftOfCenterRegisters() {
+        launchRollover()
+        unfoldForTwoPanes()
+        let status = firstGoalStatus()
+        let goal = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "UI Rolled 0")).firstMatch
+        XCTAssertTrue(goal.waitForExistence(timeout: 10))
+        let before = goal.label
+        let origin = status.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        origin.withOffset(CGVector(dx: -18, dy: 0)).tap()
+        XCTAssertTrue(goal.waitForExistence(timeout: 5))
+        XCTAssertNotEqual(goal.label, before)
+    }
+
+    private func assertStatusTapChangesGoal(twoPane: Bool) {
+        launchRollover()
+        if twoPane { unfoldForTwoPanes() }
+        let status = firstGoalStatus()
+        let goal = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "UI Rolled 0")).firstMatch
+        XCTAssertTrue(goal.waitForExistence(timeout: 10))
+        let before = goal.label
+        status.tap()
+        XCTAssertTrue(goal.waitForExistence(timeout: 5))
+        XCTAssertNotEqual(goal.label, before)
+    }
+
+    private func firstGoalStatus() -> XCUIElement {
+        let status = app.descendants(matching: .any).matching(
+            NSPredicate(format: "identifier BEGINSWITH %@", "today-goal-status-")
+        ).firstMatch
+        XCTAssertTrue(status.waitForExistence(timeout: 10), "Goal status control missing")
+        return status
+    }
+
     func testNarrowTwoPaneSliceATextStaysInsidePaneBounds() {
         assertSliceATextInsidePanes(contentSizeCategory: nil)
         assertSliceATextInsidePanes(contentSizeCategory: "UICTContentSizeCategoryAccessibilityXL")
