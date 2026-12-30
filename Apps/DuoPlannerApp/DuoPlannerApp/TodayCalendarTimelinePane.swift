@@ -94,20 +94,19 @@ struct TodayCalendarTimelinePane: View {
         let lastBottom = placed.map { CGFloat($0.y) + (grown[$0.id]?.height ?? CGFloat($0.height)) }.max() ?? 0
         let height = max(gridHeight, lastBottom) + inset
         return HStack(alignment: .top, spacing: narrowTwoPane ? 0 : 8) {
-            VStack(alignment: .trailing, spacing: 0) {
-                ForEach(range.startHour..<range.endHour, id: \.self) { hour in
-                    Text(Self.hourLabel(hour)).font(.caption2).monospacedDigit().foregroundStyle(CalendarInk.secondary)
-                        .lineLimit(1)
-                        .todayMeasured(narrowTwoPane ? "today-hour-gutter-\(hour)" : "today-hour-label-\(hour)")
-                        .alignmentGuide(.top) { labelsAboveLine ? $0[.bottom] : $0[.top] }
-                        .frame(height: hourHeight, alignment: .top)
+            if !narrowTwoPane {
+                VStack(alignment: .trailing, spacing: 0) {
+                    ForEach(range.startHour..<range.endHour, id: \.self) { hour in
+                        Text(Self.hourLabel(hour)).font(.caption2).monospacedDigit().foregroundStyle(CalendarInk.secondary)
+                            .lineLimit(1)
+                            .todayMeasured("today-hour-label-\(hour)")
+                            .alignmentGuide(.top) { labelsAboveLine ? $0[.bottom] : $0[.top] }
+                            .frame(height: hourHeight, alignment: .top)
+                    }
                 }
+                .frame(minWidth: 44, alignment: .trailing)
+                .padding(.top, inset)
             }
-            .frame(width: narrowTwoPane ? 0 : nil, alignment: .trailing)
-            .frame(minWidth: narrowTwoPane ? 0 : 44, alignment: .trailing)
-            .padding(.top, narrowTwoPane ? 0 : inset)
-            .opacity(narrowTwoPane ? 0 : 1)
-            .accessibilityHidden(narrowTwoPane)
             GeometryReader { proxy in
                 ZStack(alignment: .topLeading) {
                     VStack(spacing: 0) {
@@ -144,7 +143,7 @@ struct TodayCalendarTimelinePane: View {
                     }
                     ForEach(placed, id: \.id) { item in
                         if let event = session.events.first(where: { $0.id == item.id }) {
-                            eventBlock(event, item, width: proxy.size.width, fit: grown[item.id] ?? BlockFit(height: CGFloat(item.height), titleLines: 2, verticalPadding: 6), inset: inset)
+                            eventBlock(event, item, width: proxy.size.width, fit: grown[item.id] ?? BlockFit(height: CGFloat(item.height), titleLines: 2, verticalPadding: Self.blockVerticalPadding), inset: inset)
                         }
                     }
                 }
@@ -172,10 +171,11 @@ struct TodayCalendarTimelinePane: View {
     ) -> Bool {
         let lineY = CGFloat(hour - range.startHour) * hourHeight + inset
         let bandHeight = narrowTwoPane ? hourLabelBand : gutterLabelBand
-        let band = CGRect(x: 0, y: lineY - bandHeight, width: 10_000, height: bandHeight)
+        let bandTop = lineY - bandHeight
         return placed.contains { item in
-            let height = grown[item.id]?.height ?? CGFloat(item.height)
-            return CGRect(x: 0, y: CGFloat(item.y) + inset, width: 10_000, height: height).intersects(band)
+            let top = CGFloat(item.y) + inset
+            let bottom = top + (grown[item.id]?.height ?? CGFloat(item.height))
+            return top < lineY && bottom > bandTop
         }
     }
 
@@ -188,11 +188,9 @@ struct TodayCalendarTimelinePane: View {
     ) -> some View {
         let columnWidth = width / CGFloat(max(item.columnCount, 1))
         let showsTitle = fit.titleLines > 0
-        let drawnHeight = fit.height
-        let maxHeight = fit.height
         return HStack(alignment: .top, spacing: 6) {
             event.bar.frame(width: 4)
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: Self.blockTitleSpacing) {
                 eventTime(event)
                     .todayMeasured("today-event-time-\(event.id)")
                 if showsTitle {
@@ -206,7 +204,7 @@ struct TodayCalendarTimelinePane: View {
         .padding(.horizontal, 6)
         .padding(.vertical, fit.verticalPadding)
         .frame(width: max(columnWidth - 4, 0), alignment: .topLeading)
-        .frame(minHeight: drawnHeight, maxHeight: maxHeight, alignment: .topLeading)
+        .frame(height: fit.height, alignment: .topLeading)
         .background(event.fill, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).stroke(CalendarInk.hairline, lineWidth: 1))
         .accessibilityElement(children: .ignore)
@@ -216,42 +214,35 @@ struct TodayCalendarTimelinePane: View {
         .padding(.top, CGFloat(item.y) + inset)
     }
 
+    static let blockVerticalPadding: CGFloat = 6
+    static let blockTitleSpacing: CGFloat = 2
+    static let blockPaddingTrim: CGFloat = 4
+
     static func titleLineHeight(for typeSize: DynamicTypeSize) -> CGFloat {
         UIFont.preferredFont(forTextStyle: .caption1, compatibleWith: traits(typeSize)).lineHeight
     }
 
-    static func blockNeed(lines: Int, typeSize: DynamicTypeSize, narrowTwoPane: Bool, padding: CGFloat = 12) -> CGFloat {
+    static func blockNeed(lines: Int, typeSize: DynamicTypeSize, narrowTwoPane: Bool, padding: CGFloat = blockVerticalPadding * 2) -> CGFloat {
         let timeStyle: UIFont.TextStyle = narrowTwoPane ? .caption1 : .caption2
         let time = UIFont.preferredFont(forTextStyle: timeStyle, compatibleWith: traits(typeSize)).lineHeight
-        return padding + time + CGFloat(lines) * titleLineHeight(for: typeSize)
+        let spacing = lines > 0 ? blockTitleSpacing : 0
+        return padding + time + spacing + CGFloat(lines) * titleLineHeight(for: typeSize)
     }
 
     static func blockFit(available: CGFloat, duration: CGFloat, typeSize: DynamicTypeSize, narrowTwoPane: Bool) -> BlockFit {
         let two = blockNeed(lines: 2, typeSize: typeSize, narrowTwoPane: narrowTwoPane)
         let one = blockNeed(lines: 1, typeSize: typeSize, narrowTwoPane: narrowTwoPane)
-        if two <= available { return BlockFit(height: two, titleLines: 2, verticalPadding: 6) }
-        if one <= available { return BlockFit(height: one, titleLines: 1, verticalPadding: 6) }
-        if one <= available + 4 { return BlockFit(height: available, titleLines: 1, verticalPadding: 4) }
+        if two <= available { return BlockFit(height: two, titleLines: 2, verticalPadding: blockVerticalPadding) }
+        if one <= available { return BlockFit(height: one, titleLines: 1, verticalPadding: blockVerticalPadding) }
+        if one <= available + blockPaddingTrim {
+            return BlockFit(height: available, titleLines: 1, verticalPadding: blockVerticalPadding - blockPaddingTrim / 2)
+        }
         let timeOnly = blockNeed(lines: 0, typeSize: typeSize, narrowTwoPane: narrowTwoPane)
-        return BlockFit(height: min(available, max(duration, timeOnly)), titleLines: 0, verticalPadding: 6)
+        return BlockFit(height: min(available, max(duration, timeOnly)), titleLines: 0, verticalPadding: blockVerticalPadding)
     }
 
-    private static func traits(_ typeSize: DynamicTypeSize) -> UITraitCollection {
-        let category: UIContentSizeCategory = switch typeSize {
-        case .xSmall: .extraSmall
-        case .small: .small
-        case .medium: .medium
-        case .large: .large
-        case .xLarge: .extraLarge
-        case .xxLarge: .extraExtraLarge
-        case .xxxLarge: .extraExtraExtraLarge
-        case .accessibility1: .accessibilityMedium
-        case .accessibility2: .accessibilityLarge
-        case .accessibility3: .accessibilityExtraLarge
-        case .accessibility4: .accessibilityExtraExtraLarge
-        default: .accessibilityExtraExtraExtraLarge
-        }
-        return UITraitCollection(preferredContentSizeCategory: category)
+    static func traits(_ typeSize: DynamicTypeSize) -> UITraitCollection {
+        UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(typeSize))
     }
 
     @ViewBuilder
@@ -332,10 +323,6 @@ struct TodayCalendarTimelinePane: View {
         style.locale = calendar.locale ?? .current
         style.timeZone = calendar.timeZone
         return "\(event.start.formatted(style)) to \(event.end.formatted(style))"
-    }
-
-    static func compactTimeText(_ event: CalendarEventItem, calendar: Calendar) -> String {
-        unbrokenTime(event.start, calendar: calendar)
     }
 
     static func unbrokenTime(_ date: Date, calendar: Calendar) -> String {

@@ -44,8 +44,6 @@ struct TodaySpreadView<Left: View, Right: View>: View {
     @Environment(\.displayPosture) private var posture
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    private var narrowTwoPane: Bool { posture.isNarrowTwoPane }
-
     var body: some View {
         Group {
             if posture == .folded {
@@ -60,7 +58,7 @@ struct TodaySpreadView<Left: View, Right: View>: View {
                 } right: {
                     accessibilityRightPane
                 }
-            } else if narrowTwoPane {
+            } else if posture.isNarrowTwoPane {
                 TwoPageSpreadShell {
                     regularNarrowFirstPane
                 } right: {
@@ -81,8 +79,8 @@ struct TodaySpreadView<Left: View, Right: View>: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(TabPlaceholderView.canvas.ignoresSafeArea())
         .environment(\.todayRequestedTypeSize, dynamicTypeSize)
-        .environment(\.todayNarrowTwoPane, narrowTwoPane)
-        .dynamicTypeSize(...(narrowTwoPane ? TodayTypeCap.narrowCap : .accessibility5))
+        .environment(\.todayNarrowTwoPane, posture.isNarrowTwoPane)
+        .dynamicTypeSize(...(posture.isNarrowTwoPane ? TodayTypeCap.narrowCap : .accessibility5))
     }
 
     private var pendingReviewCount: Int { session?.pendingReviewCount ?? 0 }
@@ -110,10 +108,10 @@ struct TodaySpreadView<Left: View, Right: View>: View {
     }
 
     @ViewBuilder private var accessibilityRightPane: some View {
-        if stacked || !showsRolloverChrome || narrowTwoPane {
+        if stacked || !showsRolloverChrome || posture.isNarrowTwoPane {
             right()
                 .modifier(TodayPaneMargins(pane: .second))
-                .narrowTrailingSystemPadding(narrowTwoPane)
+                .narrowTrailingSystemPadding(posture.isNarrowTwoPane)
         } else {
             ScrollView {
                 VStack(alignment: .trailing, spacing: 12) {
@@ -201,7 +199,6 @@ struct TodayHeaderView: View {
     var rolloverBelowDate: Bool = false
     var showsRollover: Bool = true
     @Environment(\.displayPosture) private var posture
-    @Environment(\.todayNarrowTwoPane) private var narrowTwoPane
     @Environment(\.layoutDirection) private var layoutDirection
 
     var body: some View {
@@ -269,7 +266,7 @@ struct TodayHeaderView: View {
             titles
         }
         return Group {
-            if narrowTwoPane {
+            if posture.isNarrowTwoPane {
                 ViewThatFits(in: .horizontal) {
                     inline
                     stacked
@@ -283,7 +280,7 @@ struct TodayHeaderView: View {
     private var headerGlyph: some View {
         Image(systemName: "calendar.day.timeline.left")
             .foregroundStyle(Self.accent)
-            .frame(minWidth: narrowTwoPane ? 44 : nil, minHeight: narrowTwoPane ? 44 : nil, alignment: .leading)
+            .frame(minWidth: posture.isNarrowTwoPane ? 44 : nil, minHeight: posture.isNarrowTwoPane ? 44 : nil, alignment: .leading)
             .accessibilityHidden(true)
     }
 
@@ -342,8 +339,9 @@ enum TodayCopy {
         if let id { label.accessibilityIdentifier(id).todayMeasured(id) } else { label }
     }
 
-    private static func unbroken(_ string: String) -> String {
+    static func unbroken(_ string: String) -> String {
         var words = string.split(separator: " ", omittingEmptySubsequences: false).map(String.init)
+        // Keep a trailing "(N)" on the previous word so the count does not wrap alone.
         if words.count >= 2, let last = words.last, last.first == "(", last.last == ")" {
             let count = words.removeLast()
             let stem = words.removeLast()

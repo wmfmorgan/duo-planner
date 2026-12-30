@@ -84,7 +84,6 @@ struct TodayGoalsTasksPane: View {
                         .accessibilityHidden(true)
                 }
                 TextField("", text: Bindable(session).draftTitle)
-                    .lineLimit(narrowTwoPane && requestedAX ? 2 : 1)
                     .frame(minHeight: 44)
                     .contentShape(Rectangle())
                     .onSubmit { Task { await session.addGoal(period: period) } }
@@ -183,38 +182,16 @@ struct TodayGoalsTasksPane: View {
             .accessibilityIdentifier("today-goal-title-\(goal.id.uuidString)")
             .todayMeasured("today-goal-title-\(goal.id.uuidString)")
         let meta = ViewThatFits(in: .horizontal) {
-            HStack(alignment: .center, spacing: 8) {
-                domainPill(domain, goalID: goal.id)
-                if goal.status != .cancelled {
-                    progressLine(goal: goal, progress: progress, descendants: descendants, cancelled: cancelled)
-                }
-            }
-            VStack(alignment: .leading, spacing: 4) {
-                domainPill(domain, goalID: goal.id)
-                if goal.status != .cancelled {
-                    progressLine(goal: goal, progress: progress, descendants: descendants, cancelled: cancelled)
-                }
-            }
+            HStack(alignment: .center, spacing: 8) { metaItems(goal, includeStatus: false) }
+            VStack(alignment: .leading, spacing: 4) { metaItems(goal, includeStatus: false) }
         }
         return Group {
             if narrowTwoPane {
                 VStack(alignment: .leading, spacing: 6) {
                     title.accessibilitySortPriority(4)
                     ViewThatFits(in: .horizontal) {
-                        HStack(alignment: .center, spacing: 8) {
-                            statusMenu(goal).accessibilitySortPriority(3)
-                            domainPill(domain, goalID: goal.id).accessibilitySortPriority(2)
-                            if goal.status != .cancelled {
-                                progressLine(goal: goal, progress: progress, descendants: descendants, cancelled: cancelled).accessibilitySortPriority(1)
-                            }
-                        }
-                        VStack(alignment: .leading, spacing: 4) {
-                            statusMenu(goal).accessibilitySortPriority(3)
-                            domainPill(domain, goalID: goal.id).accessibilitySortPriority(2)
-                            if goal.status != .cancelled {
-                                progressLine(goal: goal, progress: progress, descendants: descendants, cancelled: cancelled).accessibilitySortPriority(1)
-                            }
-                        }
+                        HStack(alignment: .center, spacing: 8) { metaItems(goal, includeStatus: true) }
+                        VStack(alignment: .leading, spacing: 4) { metaItems(goal, includeStatus: true) }
                     }
                     goalExtras(goal)
                 }
@@ -241,6 +218,19 @@ struct TodayGoalsTasksPane: View {
         .accessibilityIdentifier("today-goal-row-\(goal.id.uuidString)").todayMeasured("today-goal-row-\(goal.id.uuidString)")
     }
 
+    @ViewBuilder private func metaItems(_ goal: Goal, includeStatus: Bool) -> some View {
+        let progress = session.progressByGoal[goal.id] ?? GoalCascade.progress(for: goal.id, in: session.catalog)
+        let descendants = GoalCascade.descendants(of: goal.id, in: session.catalog)
+        let cancelled = descendants.filter { $0.status == .cancelled }.count
+        let domain = GoalCascade.resolvedDomain(of: goal.id, in: session.catalog)
+        if includeStatus { statusMenu(goal).accessibilitySortPriority(3) }
+        domainPill(domain, goalID: goal.id).accessibilitySortPriority(includeStatus ? 2 : 0)
+        if goal.status != .cancelled {
+            progressLine(goal: goal, progress: progress, descendants: descendants, cancelled: cancelled)
+                .accessibilitySortPriority(includeStatus ? 1 : 0)
+        }
+    }
+
     @ViewBuilder private func goalExtras(_ goal: Goal) -> some View {
         if let path = ancestorPath(goal) {
             Text(path).font(.footnote).foregroundStyle(TodayInk.tertiary).fixedSize(horizontal: false, vertical: true)
@@ -256,11 +246,10 @@ struct TodayGoalsTasksPane: View {
         } label: {
             Image(systemName: TodayInk.symbol(goal.status)).font(.system(size: 22))
                 .foregroundStyle(TodayInk.statusTint(goal.status))
-                .frame(width: 22, height: 22).frame(width: 44, height: 44).contentShape(Rectangle())
         } primaryAction: {
             Task { await apply(goal, goal.status == .done || goal.status == .cancelled ? .toDo : .done) }
         }
-        .frame(width: 44, height: 44).offset(y: narrowTwoPane ? 0 : -11)
+        .frame(width: 44, height: 44).contentShape(Rectangle()).offset(y: narrowTwoPane ? 0 : -11)
         .accessibilityIdentifier("today-goal-status-\(goal.id.uuidString)").todayMeasured("today-goal-status-\(goal.id.uuidString)")
     }
 
@@ -395,7 +384,8 @@ struct HyphenatingTitle: UIViewRepresentable {
         label.numberOfLines = lineLimit
         let style = NSMutableParagraphStyle()
         style.hyphenationFactor = 1
-        let size = UIFont.preferredFont(forTextStyle: textStyle, compatibleWith: label.traitCollection).pointSize
+        let traits = TodayCalendarTimelinePane.traits(context.environment.dynamicTypeSize)
+        let size = UIFont.preferredFont(forTextStyle: textStyle, compatibleWith: traits).pointSize
         label.attributedText = NSAttributedString(string: text, attributes: [
             .font: UIFont.systemFont(ofSize: size, weight: .medium),
             .paragraphStyle: style,
@@ -405,9 +395,10 @@ struct HyphenatingTitle: UIViewRepresentable {
         label.lineBreakMode = .byTruncatingTail
     }
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: UILabel, context: Context) -> CGSize? {
-        let width = proposal.width ?? 0
-        let line = UIFont.preferredFont(forTextStyle: textStyle, compatibleWith: uiView.traitCollection).lineHeight
-        let height = lineLimit > 0 ? CGFloat(lineLimit) * line : uiView.sizeThatFits(CGSize(width: width, height: 1000)).height
+        guard let width = proposal.width else { return uiView.intrinsicContentSize }
+        let traits = TodayCalendarTimelinePane.traits(context.environment.dynamicTypeSize)
+        let line = UIFont.preferredFont(forTextStyle: textStyle, compatibleWith: traits).lineHeight
+        let height = lineLimit > 0 ? CGFloat(lineLimit) * line : uiView.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height
         return CGSize(width: width, height: height)
     }
 }

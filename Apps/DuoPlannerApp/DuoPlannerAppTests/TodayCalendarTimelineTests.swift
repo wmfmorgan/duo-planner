@@ -133,7 +133,7 @@ struct TodayCalendarTimelineTests {
         }
         #expect(block.height + 1 >= titleFrame.maxY - time.minY)
         let event = try #require(events.first)
-        let timeString = TodayCalendarTimelinePane.compactTimeText(event, calendar: gmtCalendar)
+        let timeString = TodayCalendarTimelinePane.unbrokenTime(event.start, calendar: gmtCalendar)
         let timeWord = measuredCalendarWordWidth(timeString, style: .caption1, weight: .semibold, typeSize: typeSize)
         let titleWord = measuredCalendarWordWidth("Neighborhood", style: .caption1, weight: .medium, typeSize: typeSize)
         print("narrow event title width \(titleFrame.width) Neighborhood \(titleWord) time \(time.width) \(timeString) \(timeWord) type \(typeSize)")

@@ -5,21 +5,10 @@ struct TodayRolloverCountLabel: View {
     var count: Int
     var style: Style = .capsule
 
-    enum Style {
-        case capsule, plain, quiet
-        var minWidth: CGFloat? { self == .capsule ? 44 : nil }
-        var alignment: Alignment {
-            switch self {
-            case .quiet: .leading
-            case .plain: .trailing
-            case .capsule: .center
-            }
-        }
-    }
+    enum Style { case capsule, plain, quiet }
     @Environment(PlannerRouter.self) private var router
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.displayPosture) private var posture
-    @Environment(\.todayNarrowTwoPane) private var narrowTwoPane
 
     var body: some View {
         Button {
@@ -33,9 +22,9 @@ struct TodayRolloverCountLabel: View {
         }
         .buttonStyle(.plain)
         .frame(
-            minWidth: resolvedStyle.minWidth,
+            minWidth: resolvedStyle == .capsule ? 44 : nil,
             minHeight: 44,
-            alignment: resolvedStyle.alignment
+            alignment: resolvedStyle == .quiet ? .leading : (resolvedStyle == .plain ? .trailing : .center)
         )
         .contentShape(Rectangle())
         .accessibilityLabel(TodayRolloverCopy.header(count))
@@ -47,7 +36,7 @@ struct TodayRolloverCountLabel: View {
     private var resolvedStyle: Style {
         if style == .quiet { return .quiet }
         guard dynamicTypeSize.isAccessibilitySize else { return style }
-        if case .unfolded(let layout) = posture, layout.axis == .sideBySide, !narrowTwoPane {
+        if case .unfolded(let layout) = posture, layout.axis == .sideBySide, !posture.isNarrowTwoPane {
             return .plain
         }
         return style
@@ -95,12 +84,12 @@ struct TodayRolloverBanner: View {
     var count: Int
     @Environment(PlannerRouter.self) private var router
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @Environment(\.todayNarrowTwoPane) private var narrowTwoPane
+    @Environment(\.displayPosture) private var posture
 
     var body: some View {
         if count > 0 {
             Group {
-                if narrowTwoPane || dynamicTypeSize.isAccessibilitySize {
+                if posture.isNarrowTwoPane || dynamicTypeSize.isAccessibilitySize {
                     bannerAccessibility
                 } else {
                     ViewThatFits(in: .horizontal) {
@@ -110,7 +99,7 @@ struct TodayRolloverBanner: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(narrowTwoPane ? 8 : 16)
+            .padding(posture.isNarrowTwoPane ? 8 : 16)
             .background(
                 TodayInk.bannerFill,
                 in: RoundedRectangle(cornerRadius: 14, style: .continuous)
@@ -165,7 +154,7 @@ struct TodayRolloverBanner: View {
             .font(.subheadline)
             .monospacedDigit()
             .foregroundStyle(TodayInk.primary)
-            .fixedSize(horizontal: !wraps && !narrowTwoPane, vertical: true)
+            .fixedSize(horizontal: !wraps && !posture.isNarrowTwoPane, vertical: true)
             .layoutPriority(1)
             .accessibilityIdentifier("today-rollover-banner-text")
             .todayMeasured("today-rollover-banner-text")
