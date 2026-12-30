@@ -4,7 +4,6 @@ import DuoPlannerCore
 struct GoalStatusCircle: View {
     var status: GoalStatus
     var identifier: String
-    var onPrimary: () -> Void
     var onSelect: (GoalStatus) -> Void
 
     var body: some View {
@@ -21,7 +20,7 @@ struct GoalStatusCircle: View {
         } label: {
             circleLabel
         } primaryAction: {
-            onPrimary()
+            onSelect(status.primaryToggle)
         }
         .frame(width: 44, height: 44)
         .accessibilityLabel("Status: \(TodayInk.statusName(status))")

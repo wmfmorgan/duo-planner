@@ -12,10 +12,10 @@ struct GoalInspectorView: View {
     var body: some View {
         let inset: CGFloat = (posture.isNarrowTwoPane || posture == .folded) ? 20 : 24
         Group {
-            if let goal = session.catalog.first(where: { $0.id == goalID }) { inspector(goal, inset: inset) }
-            else { Text("Select a goal").font(.headline).foregroundStyle(TodayInk.secondary).frame(maxWidth: .infinity, maxHeight: .infinity) }
+            if let goal = session.goal(id: goalID) { inspector(goal, inset: inset) }
+            else { GoalsSelectGoalPlaceholder() }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).background(TabPlaceholderView.canvas)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
     private func inspector(_ goal: Goal, inset: CGFloat) -> some View {
@@ -29,7 +29,9 @@ struct GoalInspectorView: View {
                     childrenCard(goal)
                 }.padding(.horizontal, inset).padding(.vertical, 16).frame(maxWidth: .infinity, alignment: .leading)
             }
-        }.accessibilityIdentifier("goals-inspector").todayMeasured("goals-inspector")
+        }
+        .background(TabPlaceholderView.canvas)
+        .accessibilityIdentifier("goals-inspector").todayMeasured("goals-inspector")
     }
 
     private func ancestorStrip(_ crumbs: [(id: UUID, label: String)]) -> some View {
@@ -63,15 +65,9 @@ struct GoalInspectorView: View {
     private func statusControl(_ goal: Goal) -> some View {
         Group {
             if dynamicTypeSize.isAccessibilitySize { VStack(spacing: 8) { statusButtons(goal) } }
-            else {
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 4) { statusButtons(goal) }
-                    VStack(spacing: 8) { statusButtons(goal) }
-                }
-            }
+            else { ViewThatFits(in: .horizontal) { HStack(spacing: 4) { statusButtons(goal) }; VStack(spacing: 8) { statusButtons(goal) } } }
         }
-        .accessibilityElement(children: .contain).accessibilityLabel("Status")
-        .accessibilityIdentifier("goals-inspector-status")
+        .accessibilityElement(children: .contain).accessibilityLabel("Status").accessibilityIdentifier("goals-inspector-status")
     }
 
     @ViewBuilder private func statusButtons(_ goal: Goal) -> some View {
@@ -81,7 +77,7 @@ struct GoalInspectorView: View {
                 .font(.subheadline.weight(.semibold)).foregroundStyle(selected ? Color.white : TodayInk.primary)
                 .frame(maxWidth: .infinity, minHeight: 44)
                 .background(selected ? TodayInk.accent : TodayInk.quietFill, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                .accessibilityLabel("Status, \(GoalTreeOutline.statusName(status))")
+                .accessibilityLabel(GoalTreeOutline.statusName(status))
                 .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
                 .accessibilityIdentifier("goals-inspector-status-\(status.rawValue)")
         }
@@ -124,7 +120,6 @@ struct GoalInspectorView: View {
         let snap = GoalTreeOutline.rollup(for: child, in: session.catalog)
         return HStack(alignment: .center, spacing: 8) {
             GoalStatusCircle(status: child.status, identifier: "goals-child-status-\(child.id.uuidString)",
-                onPrimary: { Task { await session.setStatus(child, to: (child.status == .done || child.status == .cancelled) ? .toDo : .done, period: period) } },
                 onSelect: { status in Task { await session.setStatus(child, to: status, period: period) } })
             Button { router.selectGoal(id: child.id) } label: {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -132,31 +127,26 @@ struct GoalInspectorView: View {
                         .foregroundStyle(child.status == .cancelled ? TodayInk.tertiary : TodayInk.primary)
                         .strikethrough(child.status == .cancelled).multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-                    childRollup(child, snap: snap)
+                    if snap.hasActiveDescendants { GoalProgressView(progress: snap.progress, caption: "\(snap.percent)%") }
+                    else if child.status == .done { Text("Done").font(.footnote).foregroundStyle(TodayInk.complete) }
+                    else { Text("\(snap.percent)%").font(.footnote).monospacedDigit().foregroundStyle(TodayInk.secondary) }
                 }
             }.buttonStyle(.plain)
-        }
-        .padding(.vertical, 4)
-        .accessibilityIdentifier("goals-child-row-\(child.id.uuidString)")
-        .todayMeasured("goals-child-row-\(child.id.uuidString)")
+        }.padding(.vertical, 4).accessibilityIdentifier("goals-child-row-\(child.id.uuidString)").todayMeasured("goals-child-row-\(child.id.uuidString)")
     }
+}
 
-    @ViewBuilder private func childRollup(_ child: Goal, snap: GoalRollup) -> some View {
-        if snap.hasActiveDescendants { GoalProgressView(progress: snap.progress, caption: "\(snap.percent)%") }
-        else if child.status == .done { Text("Done").font(.footnote).foregroundStyle(TodayInk.complete) }
-        else { Text("\(snap.percent)%").font(.footnote).monospacedDigit().foregroundStyle(TodayInk.secondary) }
+struct GoalsSelectGoalPlaceholder: View {
+    var body: some View {
+        Text("Select a goal").font(.headline).foregroundStyle(TodayInk.secondary).frame(maxWidth: .infinity, maxHeight: .infinity)
+            .accessibilityIdentifier("goals-select-placeholder").todayMeasured("goals-select-placeholder")
     }
 }
 
 struct GoalsSessionPlaceholder: View {
     var body: some View {
-        VStack(spacing: 8) {
-            ProgressView()
-            Text("Loading goals…").font(.headline).foregroundStyle(TodayInk.secondary)
-            Text("Couldn't load goals yet.").font(.subheadline).foregroundStyle(TodayInk.tertiary)
-        }
-        .padding(24).frame(maxWidth: .infinity, maxHeight: .infinity).background(TabPlaceholderView.canvas)
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("goals-session-loading").todayMeasured("goals-session-loading")
+        VStack(spacing: 12) { ProgressView(); Text("Loading goals…").font(.headline).foregroundStyle(TodayInk.secondary) }
+            .padding(24).frame(maxWidth: .infinity, maxHeight: .infinity).background(TabPlaceholderView.canvas)
+            .accessibilityElement(children: .combine).accessibilityIdentifier("goals-session-loading").todayMeasured("goals-session-loading")
     }
 }

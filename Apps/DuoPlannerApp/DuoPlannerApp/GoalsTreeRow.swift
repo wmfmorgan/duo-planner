@@ -29,15 +29,17 @@ struct GoalsTreeRow: View {
 
     private func rowChrome(snap: GoalRollup) -> some View {
         HStack(alignment: .top, spacing: 0) {
+            if showsSelection {
+                TodayInk.accent.frame(width: 4)
+                Color.clear.frame(width: GoalsTreeRow.selectionBarGap)
+            }
             Color.clear.frame(width: indent)
             Group { if narrow { narrowBody(snap: snap) } else { wideBody(snap: snap) } }
-                .frame(maxWidth: .infinity, alignment: .leading).todayMeasured(rowID)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(.leading, showsSelection ? GoalsTreeRow.selectionBarGap : 0)
         .padding(.vertical, 8).frame(maxWidth: .infinity, alignment: .leading)
         .background(showsSelection ? TodayInk.keepAllTint : Color.clear)
-        .overlay(alignment: .leading) { if showsSelection { TodayInk.accent.frame(width: 4) } }
-        .contentShape(Rectangle()).onTapGesture(perform: onSelect)
+        .todayMeasured(rowID)
     }
 
     private func wideBody(snap: GoalRollup) -> some View {
@@ -58,7 +60,7 @@ struct GoalsTreeRow: View {
     }
 
     private var circle: some View {
-        GoalStatusCircle(status: row.goal.status, identifier: "goals-status-\(row.goal.id.uuidString)", onPrimary: { onStatus((row.goal.status == .done || row.goal.status == .cancelled) ? .toDo : .done) }, onSelect: onStatus)
+        GoalStatusCircle(status: row.goal.status, identifier: "goals-status-\(row.goal.id.uuidString)", onSelect: onStatus)
     }
 
     private var levelChip: some View {

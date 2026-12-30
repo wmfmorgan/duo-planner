@@ -81,34 +81,33 @@ public enum GoalTreeOutline: Sendable {
         case .quarter:
             let parts = key.rawValue.split(separator: "-")
             return parts.count == 2 ? "\(parts[1]) \(parts[0])" : key.rawValue
-        case .month: return format(key, "MMM yyyy", locale, timeZone) ?? key.rawValue
+        case .month: return formatted(key, locale, timeZone, month: true) ?? key.rawValue
         case .week:
             let parts = key.rawValue.split(separator: "-")
             guard parts.count == 2, let week = Int(parts[1].dropFirst()) else { return key.rawValue }
             return "Week \(week), \(parts[0])"
-        case .day: return format(key, "EEE, MMM d", locale, timeZone) ?? key.rawValue
+        case .day: return formatted(key, locale, timeZone, month: false) ?? key.rawValue
         }
     }
 
-    private static func format(_ key: PeriodKey, _ format: String, _ locale: Locale, _ timeZone: TimeZone) -> String? {
+    private static func formatted(_ key: PeriodKey, _ locale: Locale, _ timeZone: TimeZone, month: Bool) -> String? {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
-        calendar.locale = locale
         let date: Date?
-        if key.level == .month {
+        if month {
             let parts = key.rawValue.split(separator: "-")
-            guard parts.count == 2, let year = Int(parts[0]), let month = Int(parts[1]) else { return nil }
-            date = calendar.date(from: DateComponents(year: year, month: month, day: 1))
+            guard parts.count == 2, let year = Int(parts[0]), let mo = Int(parts[1]) else { return nil }
+            date = calendar.date(from: DateComponents(year: year, month: mo, day: 1))
         } else if let parts = key.dayComponents {
             date = calendar.date(from: DateComponents(year: parts.year, month: parts.month, day: parts.day))
         } else { return nil }
         guard let date else { return nil }
-        let formatter = DateFormatter()
-        formatter.calendar = calendar
-        formatter.locale = locale
-        formatter.timeZone = timeZone
-        formatter.dateFormat = format
-        return formatter.string(from: date)
+        var style = month
+            ? Date.FormatStyle().month(.abbreviated).year()
+            : Date.FormatStyle().weekday(.abbreviated).month(.abbreviated).day()
+        style.locale = locale
+        style.timeZone = timeZone
+        return date.formatted(style)
     }
 
     private static func isRoot(_ goal: Goal, _ goals: [Goal], _ ids: Set<UUID>) -> Bool {

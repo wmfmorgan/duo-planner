@@ -12,13 +12,11 @@ struct GoalsSpreadView: View {
         Group {
             if posture == .folded { folded } else { unfolded }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity).background(TabPlaceholderView.canvas.ignoresSafeArea())
+        .frame(maxWidth: .infinity, maxHeight: .infinity).background(TabPlaceholderView.canvas)
         .environment(\.todayRequestedTypeSize, dynamicTypeSize).environment(\.todayNarrowTwoPane, posture.isNarrowTwoPane)
         .dynamicTypeSize(...(posture.isNarrowTwoPane ? TodayTypeCap.narrowCap : DynamicTypeSize.accessibility5))
         .onChange(of: posture) { old, new in
-            if new == .folded, old != .folded, let id = router.selectedGoalID {
-                router.setPath([.goalInspector(id)], for: .goals)
-            }
+            if new == .folded, old != .folded, let id = router.selectedGoalID { router.setPath([.goalInspector(id)], for: .goals) }
         }
     }
 
@@ -30,8 +28,6 @@ struct GoalsSpreadView: View {
                 .navigationDestination(for: PlannerRoute.self) { route in
                     if case .goalInspector(let id) = route {
                         GoalInspectorView(router: router, session: session, period: period, goalID: id)
-                            .navigationBarTitleDisplayMode(.inline)
-                            .navigationTitle(session.catalog.first(where: { $0.id == id })?.title ?? "Goal")
                     }
                 }
         }
@@ -42,9 +38,7 @@ struct GoalsSpreadView: View {
             if let id = router.selectedGoalID {
                 GoalInspectorView(router: router, session: session, period: period, goalID: id)
             } else {
-                Text("Select a goal").font(.headline).foregroundStyle(TodayInk.secondary)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .accessibilityIdentifier("goals-select-placeholder").todayMeasured("goals-select-placeholder")
+                GoalsSelectGoalPlaceholder()
             }
         }
     }

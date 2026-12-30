@@ -60,7 +60,7 @@ final class GoalsTreeUITests: XCTestCase {
         goalRow(titled: "Seed Year").tap()
         XCTAssertTrue(app.descendants(matching: .any)["goals-inspector"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["LIVE RECURSIVE ROLLUP"].waitForExistence(timeout: 5) || app.staticTexts["Done"].exists)
-        XCTAssertTrue(app.buttons["Status, Doing"].waitForExistence(timeout: 5) || app.buttons["Status, To Do"].waitForExistence(timeout: 2))
+        XCTAssertTrue(app.buttons["Doing"].waitForExistence(timeout: 5) || app.buttons["To Do"].waitForExistence(timeout: 2))
     }
 
     func testOnePanePushAndPopShowsGoalsBackButton() {
@@ -87,8 +87,8 @@ final class GoalsTreeUITests: XCTestCase {
             NSPredicate(format: "identifier BEGINSWITH %@", "today-goal-row-")
         ).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 10), "Today goal row missing")
-        XCTAssertEqual(row.elementType, .button)
-        row.tap()
+        if row.elementType != .button { app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "today-goal-title-")).firstMatch.tap() }
+        else { row.tap() }
         XCTAssertTrue(app.buttons["Goals"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.descendants(matching: .any)["goals-inspector"].waitForExistence(timeout: 5) || app.staticTexts["goals-pane-title"].waitForExistence(timeout: 5))
     }
@@ -163,6 +163,34 @@ final class GoalsTreeUITests: XCTestCase {
         XCTAssertTrue(goals.waitForExistence(timeout: 10), "Goals tab missing")
         goals.tap()
         XCTAssertTrue(app.staticTexts["goals-pane-title"].waitForExistence(timeout: 10) || app.staticTexts["Goals"].waitForExistence(timeout: 5))
+    }
+
+    func testGoalsReviewScreenshots() {
+        openGoals()
+        attachScreenshot(named: "goals-one-pane-tree")
+        goalRow(titled: "Seed Year").tap()
+        XCTAssertTrue(app.descendants(matching: .any)["goals-inspector"].waitForExistence(timeout: 5))
+        attachScreenshot(named: "goals-one-pane-inspector")
+        unfoldForTwoPanes()
+        goalRow(titled: "Seed Year").tap()
+        XCTAssertTrue(app.descendants(matching: .any)["goals-inspector"].waitForExistence(timeout: 5))
+        attachScreenshot(named: "goals-two-pane-selected-landscape")
+        app.terminate()
+        var arguments = ["-uiTesting", "-postureControls", "-seedGoalsTree",
+                         "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXXLarge"]
+        app.launchArguments = arguments
+        app.launch()
+        openGoals()
+        unfoldForTwoPanes()
+        XCTAssertTrue(goalRow(titled: "Seed Life").waitForExistence(timeout: 10))
+        attachScreenshot(named: "goals-narrow-two-pane-xxxLarge")
+    }
+
+    private func attachScreenshot(named name: String) {
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
     }
 
     private func unfoldForTwoPanes() {

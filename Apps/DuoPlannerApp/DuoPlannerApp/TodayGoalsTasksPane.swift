@@ -152,7 +152,8 @@ struct TodayGoalsTasksPane: View {
         return Group {
             if narrowTwoPane {
                 VStack(alignment: .leading, spacing: 6) {
-                    title.accessibilitySortPriority(4)
+                    Button { router.openGoal(goal) } label: { title.accessibilitySortPriority(4) }
+                        .buttonStyle(.plain).accessibilityHidden(true)
                     ViewThatFits(in: .horizontal) {
                         HStack(alignment: .center, spacing: 8) { metaItems(goal, meta: meta, includeStatus: true) }
                         VStack(alignment: .leading, spacing: 4) { metaItems(goal, meta: meta, includeStatus: true) }
@@ -162,17 +163,14 @@ struct TodayGoalsTasksPane: View {
             } else {
                 HStack(alignment: .top, spacing: 8) {
                     statusMenu(goal)
-                    VStack(alignment: .leading, spacing: 6) {
-                        title
-                        metaRow
-                        goalExtras(goal)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    Button { router.openGoal(goal) } label: {
+                        VStack(alignment: .leading, spacing: 6) { title; metaRow; goalExtras(goal) }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }.buttonStyle(.plain).accessibilityHidden(true)
                 }
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 8)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(goalLabel(goal, progress: meta.progress, descendants: meta.descendants, domain: meta.domain))
         .accessibilityAction(named: "Mark To Do") { Task { await apply(goal, .toDo) } }
@@ -180,9 +178,6 @@ struct TodayGoalsTasksPane: View {
         .accessibilityAction(named: "Mark Done") { Task { await apply(goal, .done) } }
         .accessibilityAction(named: "Mark Cancelled") { Task { await apply(goal, .cancelled) } }
         .accessibilityAction(named: "Inspect Goal") { router.openGoal(goal) }
-        .contentShape(Rectangle())
-        .onTapGesture { router.openGoal(goal) }
-        .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("today-goal-row-\(goal.id.uuidString)").todayMeasured("today-goal-row-\(goal.id.uuidString)")
     }
 
@@ -215,7 +210,6 @@ struct TodayGoalsTasksPane: View {
         GoalStatusCircle(
             status: goal.status,
             identifier: "today-goal-status-\(goal.id.uuidString)",
-            onPrimary: { Task { await apply(goal, goal.status == .done || goal.status == .cancelled ? .toDo : .done) } },
             onSelect: { status in Task { await apply(goal, status) } }
         )
         .offset(y: narrowTwoPane ? 0 : -11)

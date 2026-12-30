@@ -16,4 +16,8 @@ public enum GoalStatus: String, CaseIterable, Sendable, Codable {
         default: return nil
         }
     }
+
+    public var primaryToggle: GoalStatus {
+        self == .done || self == .cancelled ? .toDo : .done
+    }
 }

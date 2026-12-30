@@ -14,8 +14,10 @@ struct GoalsTreePane: View {
         let narrow = twoPanes && (posture.paneWidth(.first) ?? 320) < DisplayPosture.narrowPaneWidth
         let inset: CGFloat = (narrow || !twoPanes) ? 20 : 24
         VStack(alignment: .leading, spacing: 12) {
-            Text("Goals").font(twoPanes ? .largeTitle.bold() : .title.bold()).foregroundStyle(TodayInk.primary)
-                .accessibilityIdentifier("goals-pane-title").todayMeasured("goals-pane-title")
+            if twoPanes {
+                Text("Goals").font(.largeTitle.bold()).foregroundStyle(TodayInk.primary)
+                    .accessibilityIdentifier("goals-pane-title").todayMeasured("goals-pane-title")
+            }
             pillStrip(rows: rows)
             ScrollView {
                 Group { if rows.isEmpty { empty } else { tree(rows, narrow: narrow) } }
@@ -47,8 +49,7 @@ struct GoalsTreePane: View {
     }
 
     private func fade(_ leading: Bool, _ strong: Bool) -> some View {
-        LinearGradient(colors: [TabPlaceholderView.canvas.opacity(strong ? 1 : 0.85), .clear], startPoint: leading ? .leading : .trailing, endPoint: leading ? .trailing : .leading)
-            .frame(width: strong ? 28 : 16).allowsHitTesting(false).accessibilityHidden(true)
+        LinearGradient(colors: [TabPlaceholderView.canvas.opacity(strong ? 1 : 0.85), .clear], startPoint: leading ? .leading : .trailing, endPoint: leading ? .trailing : .leading).frame(width: strong ? 28 : 16).allowsHitTesting(false).accessibilityHidden(true)
     }
 
     private var selectedPill: String {
