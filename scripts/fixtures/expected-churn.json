@@ -1,0 +1,20 @@
+{
+  "additions": 13,
+  "deletions": 3,
+  "total": 16,
+  "cap_status": "within cap 380",
+  "files": [
+    {
+      "path": "Apps/DuoPlannerApp/DuoPlannerApp/RootShellView.swift",
+      "additions": 10,
+      "deletions": 2,
+      "churn": 12
+    },
+    {
+      "path": "Makefile",
+      "additions": 3,
+      "deletions": 1,
+      "churn": 4
+    }
+  ]
+}

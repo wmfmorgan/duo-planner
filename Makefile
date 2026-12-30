@@ -1,6 +1,9 @@
-.PHONY: ci core-test purity
+.PHONY: ci core-test purity gate
 
 ci: purity core-test
+
+gate:
+	scripts/macbook-gate.sh $(SHA) $(if $(BASE),--base $(BASE),) $(if $(OUT),--out $(OUT),)
 
 core-test:
 	swift test --package-path Packages/DuoPlannerCore

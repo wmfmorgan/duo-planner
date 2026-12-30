@@ -1,0 +1,14 @@
+{
+  "failedTests": 1,
+  "passedTests": 9,
+  "result": "Failed",
+  "skippedTests": 1,
+  "testFailures": [
+    {
+      "failureText": "Expectation failed: \"a\" == \"b\"",
+      "testIdentifierString": "GoalsTreeTests/outlinePinsIndentAndLevelLabelsForSeedShape()",
+      "testName": "outlinePinsIndentAndLevelLabelsForSeedShape()"
+    }
+  ],
+  "totalTestCount": 11
+}

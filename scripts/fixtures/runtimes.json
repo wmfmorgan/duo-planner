@@ -1,0 +1,18 @@
+{
+  "runtimes": [
+    {
+      "name": "iOS 27.1",
+      "identifier": "com.apple.CoreSimulator.SimRuntime.iOS-27-1",
+      "version": "27.1",
+      "isAvailable": true,
+      "platform": "iOS"
+    },
+    {
+      "name": "iOS 27.3",
+      "identifier": "com.apple.CoreSimulator.SimRuntime.iOS-27-3",
+      "version": "27.3",
+      "isAvailable": true,
+      "platform": "iOS"
+    }
+  ]
+}

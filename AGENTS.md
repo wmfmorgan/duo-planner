@@ -23,6 +23,7 @@ Native iOS planner. Swift / SwiftUI. iOS 18.0+. Isolated repo.
 - No direct push to `main`. Open a PR.
 - Run `make ci` before every push. Paste the exact output in the PR body or a PR comment.
 - One slice per PR.
+- MacBook app-macos merge gate: `scripts/macbook-gate.sh <commit-sha>`. See `scripts/README-macbook-gate.md`.
 
 ## Persistence
 

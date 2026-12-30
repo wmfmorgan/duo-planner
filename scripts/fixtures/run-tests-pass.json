@@ -1,0 +1,24 @@
+{
+  "testNodes": [
+    {
+      "children": [
+        {
+          "children": [
+            {
+              "name": "fooTest()",
+              "nodeIdentifier": "FooTests/fooTest()",
+              "nodeType": "Test Case",
+              "result": "Passed"
+            }
+          ],
+          "name": "FooTests",
+          "nodeType": "Test Suite",
+          "result": "Passed"
+        }
+      ],
+      "name": "DuoPlannerApp",
+      "nodeType": "Test Plan",
+      "result": "Passed"
+    }
+  ]
+}
