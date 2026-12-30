@@ -75,18 +75,15 @@ struct TodayTasksSection: View {
             .accessibilityAddTraits(.isHeader)
             .accessibilityIdentifier("today-tasks-header").todayMeasured("today-tasks-header")
         if session.reminderConnection == .ready {
-            ViewThatFits(in: .horizontal) {
-                if requestedAX {
-                    HStack(alignment: .center, spacing: 8) {
-                        label
-                        Spacer(minLength: 8)
-                        listsLabel.hidden().frame(height: 1).accessibilityHidden(true)
-                    }
+            if requestedAX {
+                label
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .overlay(alignment: .trailing) { listsButton }
-                } else {
+            } else {
+                ViewThatFits(in: .horizontal) {
                     HStack(alignment: .center, spacing: 8) { label; Spacer(minLength: 8); listsButton }
+                    VStack(alignment: .leading, spacing: 4) { label; listsButton }
                 }
-                VStack(alignment: .leading, spacing: 4) { label; listsButton }
             }
         } else {
             label
