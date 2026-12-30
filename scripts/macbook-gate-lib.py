@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import argparse
 import hashlib
-import io
 import json
 import os
 import re
@@ -11,17 +10,14 @@ import select
 import signal
 import subprocess
 import sys
-import tempfile
 import time
 import urllib.error
 import urllib.request
-from contextlib import redirect_stdout
 from pathlib import Path
 from typing import Any
 
-CAP = 380
-CAP_TOLERANCE = 418
 WATCHDOG_EXIT = 124
+HARD_CAP_RE = re.compile(r"hard cap\s+(\d+)", re.I)
 COMPARE_URL = (
     "https://api.github.com/repos/wmfmorgan/duo-planner/compare/{base}...{sha}"
 )
@@ -49,7 +45,24 @@ def load_json(path: Path) -> Any:
         return json.load(fh)
 
 
-def excluded_from_churn(path: str) -> bool:
+def parse_agents_rules(text: str) -> dict[str, Any]:
+    match = HARD_CAP_RE.search(text)
+    if not match:
+        raise ValueError("could not parse production churn cap from AGENTS.md")
+    cap = int(match.group(1))
+    if cap <= 0:
+        raise ValueError("could not parse production churn cap from AGENTS.md")
+    excluded_line = ""
+    for line in text.splitlines():
+        if "Excluded from the cap" in line:
+            excluded_line = line
+            break
+    if not excluded_line:
+        raise ValueError("could not parse churn exclusions from AGENTS.md")
+    return {"cap": cap, "excluded_line": excluded_line}
+
+
+def excluded_from_churn(path: str, rules: dict[str, Any] | None = None) -> bool:
     name = path.replace("\\", "/")
     if "Tests/" in name:
         return True
@@ -61,16 +74,37 @@ def excluded_from_churn(path: str) -> bool:
         return True
     if name.endswith("ci.yml"):
         return True
+    if name.endswith(".xcscheme"):
+        return True
+    if name.endswith(".entitlements"):
+        return True
+    if ".xcassets/" in name or name.endswith(".xcassets"):
+        return True
+    excluded_line = str((rules or {}).get("excluded_line") or "")
+    if excluded_line:
+        if "schemes" in excluded_line and name.endswith(".xcscheme"):
+            return True
+        if "asset catalogs" in excluded_line and (
+            ".xcassets/" in name or name.endswith(".xcassets")
+        ):
+            return True
+        if "entitlements" in excluded_line and name.endswith(".entitlements"):
+            return True
+        if "project.pbxproj" in excluded_line and name.endswith(".pbxproj"):
+            return True
     return False
 
 
-def churn_from_compare(compare: dict[str, Any]) -> dict[str, Any]:
+def churn_from_compare(
+    compare: dict[str, Any], rules: dict[str, Any]
+) -> dict[str, Any]:
+    cap = int(rules["cap"])
     files_out: list[dict[str, Any]] = []
     additions = 0
     deletions = 0
     for entry in compare.get("files") or []:
         filename = str(entry.get("filename") or "")
-        if not filename or excluded_from_churn(filename):
+        if not filename or excluded_from_churn(filename, rules):
             continue
         adds = int(entry.get("additions") or 0)
         dels = int(entry.get("deletions") or 0)
@@ -81,19 +115,20 @@ def churn_from_compare(compare: dict[str, Any]) -> dict[str, Any]:
         )
     files_out.sort(key=lambda row: row["path"])
     total = additions + deletions
-    if total <= CAP:
-        cap_status = f"within cap {CAP}"
-    elif total <= CAP_TOLERANCE:
-        cap_status = f"within 10% tolerance ({CAP_TOLERANCE})"
+    over = max(total - cap, 0)
+    if over:
+        cap_status = f"over cap by {over}"
     else:
-        cap_status = f"OVER CAP {CAP} (tolerance {CAP_TOLERANCE})"
+        cap_status = f"within cap {cap}"
     return {
         "additions": additions,
         "deletions": deletions,
         "total": total,
         "files": files_out,
+        "cap": cap,
         "cap_status": cap_status,
-        "over_tolerance": total > CAP_TOLERANCE,
+        "over_cap": total > cap,
+        "over_by": over,
     }
 
 
@@ -249,6 +284,7 @@ def parse_run(
     else:
         executed = passed = failed = skipped = 0
         result = "Unknown"
+    readable = summary is not None or legacy is not None
     return {
         "executed": executed,
         "passed": passed,
@@ -256,6 +292,7 @@ def parse_run(
         "skipped": skipped,
         "result": result,
         "failures": failures,
+        "readable": readable,
     }
 
 
@@ -342,11 +379,14 @@ def render_summary(state: dict[str, Any]) -> str:
         )
     )
     lines.append(f"wall: {state.get('wall') or '0s'}")
-    modified = state.get("source_modified") or []
-    if modified:
-        lines.append("SOURCE MODIFIED: " + ", ".join(str(p) for p in modified))
+    if not state.get("source_checked"):
+        lines.append("source edits: not checked")
     else:
-        lines.append("no source edits (verified)")
+        modified = state.get("source_modified") or []
+        if modified:
+            lines.append("SOURCE MODIFIED: " + ", ".join(str(p) for p in modified))
+        else:
+            lines.append("no source edits (verified)")
     if state.get("sim_deleted"):
         lines.append("throwaway sim deleted")
     else:
@@ -564,7 +604,19 @@ def finalize(out_dir: Path) -> int:
         _read_optional_json(out_dir / "run2-legacy.json"),
     )
     compare = _read_optional_json(out_dir / "compare.json") or {"files": []}
-    churn = churn_from_compare(compare)
+    agents_path = out_dir / "AGENTS.md"
+    rules: dict[str, Any] | None = None
+    parse_error = ""
+    if agents_path.is_file():
+        try:
+            rules = parse_agents_rules(agents_path.read_text(encoding="utf-8"))
+        except ValueError as exc:
+            parse_error = str(exc)
+    else:
+        parse_error = "could not parse production churn cap from AGENTS.md"
+    if rules is None:
+        rules = {"cap": 0, "excluded_line": ""}
+    churn = churn_from_compare(compare, rules)
     churn_lines = [
         f"{row['path']}\t+{row['additions']}/-{row['deletions']}\t{row['churn']}"
         for row in churn["files"]
@@ -589,6 +641,10 @@ def finalize(out_dir: Path) -> int:
     reason = str(meta.get("reason") or "")
     if watchdog and not reason:
         reason = "WATCHDOG"
+    run1_executed = int(run1.get("executed") or 0)
+    run2_executed = int(run2.get("executed") or 0)
+    results_readable = bool(run1.get("readable")) and bool(run2.get("readable"))
+    tests_ok = results_readable and run1_executed == run2_executed and run1_executed > 0
     passed = (
         not watchdog
         and make_rc == 0
@@ -596,7 +652,9 @@ def finalize(out_dir: Path) -> int:
         and run2_rc == 0
         and int(run1.get("failed") or 0) == 0
         and int(run2.get("failed") or 0) == 0
-        and not churn["over_tolerance"]
+        and tests_ok
+        and not parse_error
+        and not churn["over_cap"]
         and bool(meta.get("sim_deleted"))
         and bool(meta.get("bill_untouched"))
         and bool(meta.get("source_verified"))
@@ -605,20 +663,29 @@ def finalize(out_dir: Path) -> int:
     if not passed and not reason:
         if meta.get("error"):
             reason = str(meta["error"])
+        elif parse_error:
+            reason = parse_error
         elif make_rc != 0:
             reason = "make ci failed"
+        elif not results_readable:
+            reason = "result bundle unreadable"
+        elif not tests_ok:
+            reason = "zero tests executed"
         elif run1_rc != 0 or int(run1.get("failed") or 0):
             reason = "run1 failed"
         elif run2_rc != 0 or int(run2.get("failed") or 0):
             reason = "run2 failed"
-        elif churn["over_tolerance"]:
+        elif churn["over_cap"]:
             reason = "churn over cap"
         elif not meta.get("sim_deleted"):
             reason = "throwaway sim not deleted"
         elif not meta.get("bill_untouched"):
-            reason = "Bill's sim guard failed"
+            reason = "protected sim guard failed"
         elif not meta.get("source_verified"):
-            reason = "SOURCE MODIFIED"
+            if not meta.get("source_checked"):
+                reason = "source edits: not checked"
+            else:
+                reason = "SOURCE MODIFIED"
     state = {
         "pass": passed,
         "sha": sha,
@@ -633,6 +700,7 @@ def finalize(out_dir: Path) -> int:
         "sim_deleted": bool(meta.get("sim_deleted")),
         "bill_untouched": bool(meta.get("bill_untouched")),
         "source_modified": list(meta.get("source_modified") or []),
+        "source_checked": bool(meta.get("source_checked")),
     }
     summary = render_summary(state)
     (out_dir / "summary.md").write_text(summary, encoding="utf-8")
@@ -640,236 +708,14 @@ def finalize(out_dir: Path) -> int:
     return 0 if passed else 1
 
 
-def _assert(cond: bool, msg: str) -> None:
-    if not cond:
-        die(f"SELF-TEST FAIL: {msg}")
-
-
-def self_test(fixtures: Path) -> int:
-    compare = load_json(fixtures / "compare.json")
-    churn = churn_from_compare(compare)
-    expected_churn = (fixtures / "expected-churn.json").read_text(encoding="utf-8")
-    got_churn = json.dumps(
-        {
-            "additions": churn["additions"],
-            "deletions": churn["deletions"],
-            "total": churn["total"],
-            "cap_status": churn["cap_status"],
-            "files": churn["files"],
-        },
-        indent=2,
-    ) + "\n"
-    _assert(got_churn == expected_churn, "churn calculator mismatch\n" + got_churn)
-
-    pass_dir_state = {
-        "pass": True,
-        "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-        "reason": "",
-        "make_ci": "passed",
-        "make_ci_tests": parse_make_ci_count(
-            (fixtures / "make-ci-pass.log").read_text(encoding="utf-8")
-        ),
-        "run1": parse_run(
-            load_json(fixtures / "run-summary-pass.json"),
-            load_json(fixtures / "run-tests-pass.json"),
-            None,
-        ),
-        "run2": parse_run(
-            load_json(fixtures / "run-summary-pass.json"),
-            load_json(fixtures / "run-tests-pass.json"),
-            None,
-        ),
-        "failures": [],
-        "churn": churn,
-        "wall": "12m 3s",
-        "sim_deleted": True,
-        "bill_untouched": True,
-        "source_modified": [],
-    }
-    _assert(pass_dir_state["make_ci_tests"] == 42, "make ci pass count")
-    pass_summary = render_summary(pass_dir_state)
-    expected_pass = (fixtures / "expected-summary-pass.md").read_text(encoding="utf-8")
-    _assert(pass_summary == expected_pass, "pass summary mismatch\n" + pass_summary)
-    _assert(pass_summary.count("\n") < 30, "pass summary over 30 lines")
-
-    run1 = parse_run(
-        load_json(fixtures / "run1-summary-fail.json"),
-        load_json(fixtures / "run1-tests-fail-prefix.json"),
-        None,
-    )
-    run2 = parse_run(
-        load_json(fixtures / "run2-summary-fail.json"),
-        load_json(fixtures / "run2-tests-fail-sourceLocation.json"),
-        None,
-    )
-    _assert(run1["failed"] == 1, "run1 fail count")
-    _assert(run1["failures"][0]["file_line"] == "GoalsTreeTests.swift:12", "prefix file:line")
-    _assert(
-        run1["failures"][0]["message"] == 'Expectation failed: "a" == "b"',
-        "prefix message verbatim",
-    )
-    _assert(
-        run2["failures"][0]["file_line"] == "GoalsTreeTests.swift:12",
-        "sourceLocation file:line",
-    )
-    failures = dedupe_failures(run1, run2)
-    _assert(len(failures) == 1, "failures deduped across runs")
-    _assert(failures[0]["runs"] == ["run1", "run2"], "dedupe notes both runs")
-
-    fail_state = {
-        "pass": False,
-        "sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-        "reason": "run1 failed",
-        "make_ci": "passed",
-        "make_ci_tests": 42,
-        "run1": run1,
-        "run2": run2,
-        "failures": failures,
-        "churn": {
-            "additions": 400,
-            "deletions": 20,
-            "total": 420,
-            "cap_status": f"OVER CAP {CAP} (tolerance {CAP_TOLERANCE})",
-        },
-        "wall": "9m 1s",
-        "sim_deleted": True,
-        "bill_untouched": True,
-        "source_modified": [],
-    }
-    fail_summary = render_summary(fail_state)
-    expected_fail = (fixtures / "expected-summary-fail.md").read_text(encoding="utf-8")
-    _assert(fail_summary == expected_fail, "fail summary mismatch\n" + fail_summary)
-    _assert(fail_summary.count("\n") < 30, "fail summary over 30 lines")
-
-    fail_count = parse_make_ci_count(
-        (fixtures / "make-ci-fail.log").read_text(encoding="utf-8")
-    )
-    _assert(fail_count == 42, "make ci fail count")
-
-    legacy_run = parse_run(None, None, load_json(fixtures / "legacy-fail.json"))
-    _assert(legacy_run["failed"] == 1, "legacy failed count")
-    _assert(
-        legacy_run["failures"][0]["file_line"] == "GoalsTreeTests.swift:12",
-        "legacy file:line",
-    )
-
-    picked = pick_sim(
-        (fixtures / "ci.yml").read_text(encoding="utf-8"),
-        load_json(fixtures / "devicetypes.json"),
-        load_json(fixtures / "runtimes.json"),
-    )
-    _assert(picked["device_name"] == "iPhone Duo", "pick iPhone Duo")
-    _assert(picked["runtime_id"].endswith("iOS-27-1"), "prefer ci.yml runtime when present")
-
-    picked_fallback = pick_sim(
-        (fixtures / "ci.yml").read_text(encoding="utf-8"),
-        load_json(fixtures / "devicetypes.json"),
-        load_json(fixtures / "runtimes-fallback.json"),
-    )
-    _assert(
-        picked_fallback["runtime_id"].endswith("iOS-27-3"),
-        "fall back to newest iOS runtime",
-    )
-
-    with tempfile.TemporaryDirectory() as tmp:
-        root = Path(tmp) / "src"
-        root.mkdir()
-        (root / "Makefile").write_text("ci:\n", encoding="utf-8")
-        (root / "Apps").mkdir()
-        (root / "Apps" / "Foo.swift").write_text("let x = 1\n", encoding="utf-8")
-        before = snapshot_tree(root)
-        (root / "DerivedData").mkdir()
-        (root / "DerivedData" / "Build.log").write_text("built\n", encoding="utf-8")
-        clean = check_tree(root, before)
-        _assert(clean["verified"] is True, "build outputs must not fail source check")
-        (root / "Apps" / "Foo.swift").write_text("let x = 2\n", encoding="utf-8")
-        dirty = check_tree(root, before)
-        _assert(dirty["verified"] is False, "edited source must fail source check")
-        _assert(dirty["modified"] == ["Apps/Foo.swift"], "modified path listed")
-
-        pass_out = Path(tmp) / "pass-out"
-        fail_out = Path(tmp) / "fail-out"
-        _write_finalize_out(pass_out, fixtures, failed=False)
-        _write_finalize_out(fail_out, fixtures, failed=True)
-        with redirect_stdout(io.StringIO()):
-            pass_rc = finalize(pass_out)
-            fail_rc = finalize(fail_out)
-        _assert(pass_rc == 0, "finalize PASS must exit 0")
-        _assert(fail_rc != 0, "finalize FAIL must exit non-zero")
-        fail_summary_text = (fail_out / "summary.md").read_text(encoding="utf-8")
-        _assert(fail_summary_text.startswith("GATE FAIL\n"), "finalize FAIL summary")
-
-    print("SELF-TEST PASS")
-    return 0
-
-
-def _write_finalize_out(out_dir: Path, fixtures: Path, failed: bool) -> None:
-    out_dir.mkdir(parents=True, exist_ok=True)
-    (out_dir / "commit.txt").write_text(
-        ("b" if failed else "a") * 40 + "\n", encoding="utf-8"
-    )
-    (out_dir / "make-ci.log").write_text(
-        (fixtures / "make-ci-pass.log").read_text(encoding="utf-8"), encoding="utf-8"
-    )
-    (out_dir / "compare.json").write_text(
-        (fixtures / "compare.json").read_text(encoding="utf-8"), encoding="utf-8"
-    )
-    if failed:
-        (out_dir / "run1-summary.json").write_text(
-            (fixtures / "run1-summary-fail.json").read_text(encoding="utf-8"),
-            encoding="utf-8",
-        )
-        (out_dir / "run1-tests.json").write_text(
-            (fixtures / "run1-tests-fail-prefix.json").read_text(encoding="utf-8"),
-            encoding="utf-8",
-        )
-        (out_dir / "run2-summary.json").write_text(
-            (fixtures / "run2-summary-fail.json").read_text(encoding="utf-8"),
-            encoding="utf-8",
-        )
-        (out_dir / "run2-tests.json").write_text(
-            (fixtures / "run2-tests-fail-sourceLocation.json").read_text(encoding="utf-8"),
-            encoding="utf-8",
-        )
-        run_rc = 1
-    else:
-        for prefix in ("run1", "run2"):
-            (out_dir / f"{prefix}-summary.json").write_text(
-                (fixtures / "run-summary-pass.json").read_text(encoding="utf-8"),
-                encoding="utf-8",
-            )
-            (out_dir / f"{prefix}-tests.json").write_text(
-                (fixtures / "run-tests-pass.json").read_text(encoding="utf-8"),
-                encoding="utf-8",
-            )
-        run_rc = 0
-    meta = {
-        "make_ci_rc": 0,
-        "run1_rc": run_rc,
-        "run2_rc": run_rc,
-        "watchdog": False,
-        "sim_deleted": True,
-        "bill_untouched": True,
-        "wall_seconds": 1,
-        "reason": "",
-        "error": "",
-        "source_verified": True,
-        "source_modified": [],
-    }
-    (out_dir / "gate-meta.json").write_text(
-        json.dumps(meta, indent=2) + "\n", encoding="utf-8"
-    )
-
 
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(prog="macbook-gate-lib.py")
     sub = parser.add_subparsers(dest="cmd", required=True)
 
-    p_self = sub.add_parser("self-test")
-    p_self.add_argument("--fixtures", required=True)
-
     p_churn = sub.add_parser("churn")
     p_churn.add_argument("--compare-json", required=True)
+    p_churn.add_argument("--agents", required=True)
 
     p_final = sub.add_parser("finalize")
     p_final.add_argument("--out", required=True)
@@ -899,10 +745,9 @@ def main(argv: list[str]) -> int:
     p_check.add_argument("--out", required=True)
 
     args = parser.parse_args(argv)
-    if args.cmd == "self-test":
-        return self_test(Path(args.fixtures))
     if args.cmd == "churn":
-        churn = churn_from_compare(load_json(Path(args.compare_json)))
+        rules = parse_agents_rules(Path(args.agents).read_text(encoding="utf-8"))
+        churn = churn_from_compare(load_json(Path(args.compare_json)), rules)
         json.dump(churn, sys.stdout, indent=2)
         sys.stdout.write("\n")
         return 0
@@ -937,6 +782,9 @@ def main(argv: list[str]) -> int:
             die("ERROR: source-before.json must be an object")
         result = check_tree(Path(args.root), {str(k): str(v) for k, v in before.items()})
         Path(args.out).write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
+        print(1 if result.get("verified") else 0)
+        for path in result.get("modified") or []:
+            print(path)
         return 0
     die(f"ERROR: unknown command {args.cmd}")
     return 1

@@ -47,6 +47,24 @@
       "additions": 5,
       "deletions": 0,
       "status": "added"
+    },
+    {
+      "filename": "Apps/DuoPlannerApp/DuoPlannerApp.xcodeproj/xcshareddata/xcschemes/DuoPlannerApp.xcscheme",
+      "additions": 3,
+      "deletions": 0,
+      "status": "modified"
+    },
+    {
+      "filename": "Apps/DuoPlannerApp/DuoPlannerApp/Assets.xcassets/Contents.json",
+      "additions": 2,
+      "deletions": 0,
+      "status": "modified"
+    },
+    {
+      "filename": "Apps/DuoPlannerApp/DuoPlannerApp/DuoPlannerApp.entitlements",
+      "additions": 1,
+      "deletions": 0,
+      "status": "modified"
     }
   ]
 }

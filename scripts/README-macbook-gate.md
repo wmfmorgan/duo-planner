@@ -29,12 +29,12 @@ Default `--base` is `main`. GitHub's compare API then uses the merge-base with t
 
 ## Output
 
-`<out>` keeps `commit.txt`, `make-ci.log`, `run1.log`, `run2.log`, `run1.xcresult`, `run2.xcresult`, `churn.txt`, `failures.txt`, and `summary.md`. The summary stays under 30 lines. It reports gate status, SHA, `make ci`, both test runs, each failure verbatim, production churn against the 380 cap, wall time, and the confirmation lines `no source edits (verified)`, `throwaway sim deleted`, and `Bill's sim untouched`. If a tarball file changed, the summary prints `SOURCE MODIFIED: <files>` and the gate fails.
+`<out>` keeps `commit.txt`, `make-ci.log`, `run1.log`, `run2.log`, `run1.xcresult`, `run2.xcresult`, `churn.txt`, `failures.txt`, and `summary.md`. The summary stays under 30 lines. It reports gate status, SHA, `make ci`, both test runs, each failure verbatim, production churn against the cap in `AGENTS.md`, wall time, and the confirmation lines `no source edits (verified)`, `throwaway sim deleted`, and `Bill's sim untouched`. If a tarball file changed, the summary prints `SOURCE MODIFIED: <files>` and the gate fails. If nothing was extracted, the summary prints `source edits: not checked` and the gate fails.
 
-Production churn is additions plus deletions from the GitHub compare. Paths that contain `Tests/`, end in `Tests.swift`, `.md`, `.pbxproj`, or `ci.yml` are excluded. Cap is 380. 418 is the 10% tolerance. Churn above 418 fails the gate.
+Production churn is additions plus deletions from the GitHub compare. The hard cap and the exclusion list come from `AGENTS.md`. Today that cap is 380. Paths that contain `Tests/`, end in `Tests.swift`, `.md`, `.pbxproj`, `ci.yml`, `.xcscheme`, or `.entitlements`, or sit under `.xcassets/`, are excluded. Churn above the parsed cap fails the gate. If the cap cannot be parsed, the gate fails.
 
 Set `GH_TOKEN` if GitHub rate-limits the unauthenticated compare request.
 
 ## Guards
 
-The script aborts if any command would target UDID `0AF516C9-9BE4-46D4-A1B9-403A0E52A083`. It never calls `simctl erase all`, `delete all`, or `shutdown all`. Cleanup shuts down and deletes only the throwaway simulator, then removes the temp dir. `<out>` stays.
+Protected simulator UDIDs come from `DUO_GATE_PROTECTED_SIMS`, a comma-separated list. The default is `0AF516C9-9BE4-46D4-A1B9-403A0E52A083`. The script aborts if any command would target a listed UDID. It never calls `simctl erase all`, `delete all`, or `shutdown all`. Cleanup shuts down and deletes only the throwaway simulator, then removes the temp dir. `<out>` stays.

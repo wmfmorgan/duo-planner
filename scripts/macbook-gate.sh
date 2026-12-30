@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-BILL_SIM="0AF516C9-9BE4-46D4-A1B9-403A0E52A083"
+PROTECTED_SIMS="${DUO_GATE_PROTECTED_SIMS:-0AF516C9-9BE4-46D4-A1B9-403A0E52A083}"
 WATCHDOG_IDLE=180
 REPO_TARBALL="https://codeload.github.com/wmfmorgan/duo-planner/tar.gz"
 PROJECT="Apps/DuoPlannerApp/DuoPlannerApp.xcodeproj"
@@ -9,6 +9,7 @@ SCHEME="DuoPlannerApp"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 LIB="${SCRIPT_DIR}/macbook-gate-lib.py"
+SELFTEST="${SCRIPT_DIR}/macbook-gate-selftest.py"
 FIXTURES="${SCRIPT_DIR}/fixtures"
 
 SHA=""
@@ -31,6 +32,7 @@ START_EPOCH=0
 FINALIZED=0
 SRC_ROOT=""
 SOURCE_VERIFIED=0
+SOURCE_CHECKED=0
 SOURCE_MODIFIED=""
 
 usage() {
@@ -46,13 +48,27 @@ die() {
   exit 1
 }
 
+is_protected_udid() {
+  local udid="${1:-}"
+  local upper item
+  upper="$(printf '%s' "$udid" | tr '[:lower:]' '[:upper:]')"
+  local IFS=','
+  local -a items=()
+  read -r -a items <<<"$PROTECTED_SIMS"
+  for item in "${items[@]}"; do
+    item="$(printf '%s' "$item" | tr -d '[:space:]' | tr '[:lower:]' '[:upper:]')"
+    if [[ -n "$item" && "$upper" == "$item" ]]; then
+      return 0
+    fi
+  done
+  return 1
+}
+
 guard_udid() {
   local udid="${1:-}"
-  local upper
-  upper="$(printf '%s' "$udid" | tr '[:lower:]' '[:upper:]')"
-  if [[ "$upper" == "$BILL_SIM" ]]; then
+  if is_protected_udid "$udid"; then
     BILL_UNTOUCHED=0
-    die "refusing to target Bill's personal simulator ${BILL_SIM}"
+    die "refusing to target protected simulator ${udid}"
   fi
 }
 
@@ -81,9 +97,9 @@ write_meta() {
   if [[ "$START_EPOCH" -gt 0 ]]; then
     wall=$(( $(date +%s) - START_EPOCH ))
   fi
-  python3 - "$OUT" "$MAKE_CI_RC" "$RUN1_RC" "$RUN2_RC" "$WATCHDOG" "$SIM_DELETED" "$BILL_UNTOUCHED" "$wall" "$REASON" "$ERROR" "$SOURCE_VERIFIED" "$SOURCE_MODIFIED" <<'PY'
+  python3 - "$OUT" "$MAKE_CI_RC" "$RUN1_RC" "$RUN2_RC" "$WATCHDOG" "$SIM_DELETED" "$BILL_UNTOUCHED" "$wall" "$REASON" "$ERROR" "$SOURCE_VERIFIED" "$SOURCE_CHECKED" "$SOURCE_MODIFIED" <<'PY'
 import json, sys
-out, make_rc, run1, run2, watchdog, sim_deleted, bill, wall, reason, error, source_verified, source_modified = sys.argv[1:]
+out, make_rc, run1, run2, watchdog, sim_deleted, bill, wall, reason, error, source_verified, source_checked, source_modified = sys.argv[1:]
 meta = {
     "make_ci_rc": int(make_rc),
     "run1_rc": int(run1),
@@ -95,6 +111,7 @@ meta = {
     "reason": reason,
     "error": error,
     "source_verified": bool(int(source_verified)),
+    "source_checked": bool(int(source_checked)),
     "source_modified": [p for p in source_modified.split("\n") if p],
 }
 with open(out + "/gate-meta.json", "w", encoding="utf-8") as fh:
@@ -104,29 +121,29 @@ PY
 }
 
 verify_source_tree() {
-  if [[ -z "${SRC_ROOT}" || ! -d "${SRC_ROOT}" || ! -f "${OUT}/source-before.json" ]]; then
-    if [[ -z "${SRC_ROOT}" ]]; then
-      SOURCE_VERIFIED=1
-      SOURCE_MODIFIED=""
-    else
-      SOURCE_VERIFIED=0
-      SOURCE_MODIFIED="extracted tree missing"
-    fi
+  if [[ -z "${SRC_ROOT}" ]]; then
+    SOURCE_VERIFIED=0
+    SOURCE_CHECKED=0
+    SOURCE_MODIFIED=""
+    echo "source edits: not checked"
     return 0
   fi
-  python3 "$LIB" check-tree --root "$SRC_ROOT" --before "${OUT}/source-before.json" --out "${OUT}/source-check.json"
-  SOURCE_VERIFIED="$(python3 - "${OUT}/source-check.json" <<'PY'
-import json, sys
-data = json.load(open(sys.argv[1], encoding="utf-8"))
-print(1 if data.get("verified") else 0)
-PY
-)"
-  SOURCE_MODIFIED="$(python3 - "${OUT}/source-check.json" <<'PY'
-import json, sys
-data = json.load(open(sys.argv[1], encoding="utf-8"))
-print("\n".join(data.get("modified") or []))
-PY
-)"
+  if [[ ! -d "${SRC_ROOT}" || ! -f "${OUT}/source-before.json" ]]; then
+    SOURCE_VERIFIED=0
+    SOURCE_CHECKED=0
+    SOURCE_MODIFIED="extracted tree missing"
+    echo "source edits: not checked"
+    return 0
+  fi
+  local check_out
+  check_out="$(python3 "$LIB" check-tree --root "$SRC_ROOT" --before "${OUT}/source-before.json" --out "${OUT}/source-check.json")"
+  SOURCE_CHECKED=1
+  SOURCE_VERIFIED="${check_out%%$'\n'*}"
+  if [[ "$check_out" == *$'\n'* ]]; then
+    SOURCE_MODIFIED="${check_out#*$'\n'}"
+  else
+    SOURCE_MODIFIED=""
+  fi
 }
 
 cleanup() {
@@ -138,7 +155,7 @@ cleanup() {
   if [[ -n "${SIM_UDID}" ]]; then
     local upper
     upper="$(printf '%s' "$SIM_UDID" | tr '[:lower:]' '[:upper:]')"
-    if [[ "$upper" == "$BILL_SIM" ]]; then
+    if is_protected_udid "$SIM_UDID"; then
       BILL_UNTOUCHED=0
       SIM_DELETED=0
     else
@@ -153,9 +170,10 @@ cleanup() {
   fi
   if [[ -n "${OUT}" && -d "${OUT}" && "$FINALIZED" -eq 0 && "$SELF_TEST" -eq 0 ]]; then
     write_meta
-    rc=0
-    python3 "$LIB" finalize --out "$OUT" || rc=$?
+    local finalize_rc=0
+    python3 "$LIB" finalize --out "$OUT" || finalize_rc=$?
     FINALIZED=1
+    rc=$(( rc != 0 ? rc : finalize_rc ))
   fi
   if [[ -n "${TMPDIR_GATE}" && -d "${TMPDIR_GATE}" ]]; then
     rm -rf "${TMPDIR_GATE}"
@@ -171,6 +189,7 @@ run_watched() {
   if [[ "$rc" -eq 124 ]]; then
     WATCHDOG=1
     REASON="WATCHDOG"
+    rc=1
   fi
   return "$rc"
 }
@@ -196,8 +215,6 @@ create_throwaway_sim() {
   echo "Throwaway simulator UDID=${SIM_UDID}"
   safe_simctl boot "$SIM_UDID"
   safe_simctl bootstatus "$SIM_UDID" -b
-  guard_udid "$SIM_UDID"
-  xcrun devicectl device orientation set --device "$SIM_UDID" portrait >/dev/null 2>&1 || true
 }
 
 delete_throwaway_sim() {
@@ -295,7 +312,7 @@ parse_args() {
 }
 
 self_test() {
-  python3 "$LIB" self-test --fixtures "$FIXTURES"
+  python3 "$SELFTEST" "$FIXTURES"
 }
 
 main_gate() {
@@ -312,6 +329,7 @@ main_gate() {
   printf '%s\n' "$SHA" >"${OUT}/commit.txt"
   START_EPOCH="$(date +%s)"
   trap cleanup EXIT
+  trap 'ERROR="line $LINENO: $BASH_COMMAND"' ERR
 
   TMPDIR_GATE="$(mktemp -d /tmp/duo-planner-gate.XXXXXX)"
   echo "Fetching ${REPO_TARBALL}/${SHA}"
@@ -328,6 +346,7 @@ main_gate() {
   [[ -n "$src_entry" ]] || die "tarball did not contain a source directory"
   SRC_ROOT="$src_entry"
   python3 "$LIB" hash-tree --root "$SRC_ROOT" --out "${OUT}/source-before.json"
+  cp "${SRC_ROOT}/AGENTS.md" "${OUT}/AGENTS.md"
 
   echo "Resolving production churn against ${BASE}"
   python3 "$LIB" fetch-compare --base "$BASE" --sha "$SHA" --out "${OUT}/compare.json"
@@ -335,18 +354,14 @@ main_gate() {
   create_throwaway_sim "$shortsha"
 
   echo "Running make ci"
+  local prev_dir
+  prev_dir="$(pwd)"
+  cd "$SRC_ROOT"
   set +e
-  (
-    cd "$SRC_ROOT" || exit 1
-    python3 "$LIB" watchdog --idle "$WATCHDOG_IDLE" --log "${OUT}/make-ci.log" -- make ci
-  )
+  run_watched "${OUT}/make-ci.log" make ci
   MAKE_CI_RC=$?
   set -e
-  if [[ "$MAKE_CI_RC" -eq 124 ]]; then
-    WATCHDOG=1
-    REASON="WATCHDOG"
-    MAKE_CI_RC=1
-  fi
+  cd "$prev_dir"
 
   if [[ "$WATCHDOG" -eq 0 ]]; then
     echo "Running xcodebuild test run1"
