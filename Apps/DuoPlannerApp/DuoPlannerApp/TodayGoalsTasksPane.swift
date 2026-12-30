@@ -175,7 +175,6 @@ struct TodayGoalsTasksPane: View {
     private func goalRow(_ goal: Goal) -> some View {
         let progress = session.progressByGoal[goal.id] ?? GoalCascade.progress(for: goal.id, in: session.catalog)
         let descendants = GoalCascade.descendants(of: goal.id, in: session.catalog)
-        let cancelled = descendants.filter { $0.status == .cancelled }.count
         let domain = GoalCascade.resolvedDomain(of: goal.id, in: session.catalog)
         let title = HyphenatingTitle(text: goal.title, cancelled: goal.status == .cancelled)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -246,10 +245,11 @@ struct TodayGoalsTasksPane: View {
         } label: {
             Image(systemName: TodayInk.symbol(goal.status)).font(.system(size: 22))
                 .foregroundStyle(TodayInk.statusTint(goal.status))
+                .frame(width: 22, height: 22).frame(width: 44, height: 44).contentShape(Rectangle())
         } primaryAction: {
             Task { await apply(goal, goal.status == .done || goal.status == .cancelled ? .toDo : .done) }
         }
-        .frame(width: 44, height: 44).contentShape(Rectangle()).offset(y: narrowTwoPane ? 0 : -11)
+        .frame(width: 44, height: 44).offset(y: narrowTwoPane ? 0 : -11)
         .accessibilityIdentifier("today-goal-status-\(goal.id.uuidString)").todayMeasured("today-goal-status-\(goal.id.uuidString)")
     }
 
@@ -396,10 +396,13 @@ struct HyphenatingTitle: UIViewRepresentable {
     }
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: UILabel, context: Context) -> CGSize? {
         guard let width = proposal.width else { return uiView.intrinsicContentSize }
+        uiView.numberOfLines = lineLimit
+        let fitted = uiView.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height
+        guard lineLimit > 0 else { return CGSize(width: width, height: fitted) }
         let traits = TodayCalendarTimelinePane.traits(context.environment.dynamicTypeSize)
         let line = UIFont.preferredFont(forTextStyle: textStyle, compatibleWith: traits).lineHeight
-        let height = lineLimit > 0 ? CGFloat(lineLimit) * line : uiView.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height
-        return CGSize(width: width, height: height)
+        let lines = min(lineLimit, max(1, Int(ceil(fitted / max(line, 1) - 0.01))))
+        return CGSize(width: width, height: CGFloat(lines) * line)
     }
 }
 extension View {

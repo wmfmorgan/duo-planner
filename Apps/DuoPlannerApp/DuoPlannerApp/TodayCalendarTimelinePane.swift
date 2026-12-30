@@ -199,6 +199,7 @@ struct TodayCalendarTimelinePane: View {
                         .todayMeasured("today-event-title-\(event.id)")
                 }
             }
+            .frame(maxHeight: .infinity, alignment: .top)
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 6)
