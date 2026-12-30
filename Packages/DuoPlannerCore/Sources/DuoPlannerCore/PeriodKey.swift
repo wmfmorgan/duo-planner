@@ -32,6 +32,15 @@ public struct PeriodKey: Hashable, Sendable, Codable {
         try c.encode(rawValue, forKey: .rawValue)
     }
 
+    public var dayComponents: (year: Int, month: Int, day: Int)? {
+        guard level == .day else { return nil }
+        let parts = rawValue.split(separator: "-")
+        guard parts.count == 3,
+              let year = Int(parts[0]), let month = Int(parts[1]), let day = Int(parts[2])
+        else { return nil }
+        return (year, month, day)
+    }
+
     private enum CodingKeys: String, CodingKey { case level, rawValue }
 
     private static func level(for raw: String) -> TimeframeLevel? {
