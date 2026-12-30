@@ -5,6 +5,7 @@ import DuoPlannerCore
 @main
 struct DuoPlannerApp: App {
     @State private var router = DuoPlannerApp.makeRouter()
+    @State private var providers = PlannerProviders.eventKit()
     private let container: ModelContainer
 
     static func makeRouter(now: Date = Date(), timeZone: TimeZone = .current) -> PlannerRouter {
@@ -99,7 +100,7 @@ struct DuoPlannerApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootShellView(router: router)
+            RootShellView(router: router, providers: providers)
         }
         .modelContainer(container)
     }

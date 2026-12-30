@@ -135,7 +135,7 @@ struct TodayCalendarTimelineTests {
                 postureOverride: .unfolded,
                 now: now,
                 timeZone: TimeZone(secondsFromGMT: 0)!,
-                calendarProvider: provider
+                providers: PlannerProviders(calendar: provider, reminders: nil)
             )
             .modelContainer(container)
             .environment(\.horizontalSizeClass, .regular)

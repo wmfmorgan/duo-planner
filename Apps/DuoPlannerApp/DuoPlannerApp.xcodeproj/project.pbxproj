@@ -21,6 +21,9 @@
 		A1000000000000000000001C /* TwoPageSpreadShell.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000002C /* TwoPageSpreadShell.swift */; };
 		A1000000000000000000001D /* DisplayPostureTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000002D /* DisplayPostureTests.swift */; };
 		A1000000000000000000001E /* EventKitCalendarProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000002E /* EventKitCalendarProvider.swift */; };
+		A10000000000000000000101 /* EventKitReminderProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000100 /* EventKitReminderProvider.swift */; };
+		A10000000000000000000103 /* UserDefaultsReminderListSelectionStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000102 /* UserDefaultsReminderListSelectionStore.swift */; };
+		A10000000000000000000105 /* EventKitReminderProviderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000104 /* EventKitReminderProviderTests.swift */; };
 		A1000000000000000000001F /* DayWeekSpreadViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000002F /* DayWeekSpreadViews.swift */; };
 		A1000000000000000000003A /* EventKitCalendarProviderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000003B /* EventKitCalendarProviderTests.swift */; };
 		A1000000000000000000003C /* DayWeekSpreadTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000003D /* DayWeekSpreadTests.swift */; };
@@ -95,6 +98,9 @@
 		A1000000000000000000002C /* TwoPageSpreadShell.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TwoPageSpreadShell.swift; sourceTree = "<group>"; };
 		A1000000000000000000002D /* DisplayPostureTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DisplayPostureTests.swift; sourceTree = "<group>"; };
 		A1000000000000000000002E /* EventKitCalendarProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EventKitCalendarProvider.swift; sourceTree = "<group>"; };
+		A10000000000000000000100 /* EventKitReminderProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EventKitReminderProvider.swift; sourceTree = "<group>"; };
+		A10000000000000000000102 /* UserDefaultsReminderListSelectionStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserDefaultsReminderListSelectionStore.swift; sourceTree = "<group>"; };
+		A10000000000000000000104 /* EventKitReminderProviderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EventKitReminderProviderTests.swift; sourceTree = "<group>"; };
 		A1000000000000000000002F /* DayWeekSpreadViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DayWeekSpreadViews.swift; sourceTree = "<group>"; };
 		A1000000000000000000003B /* EventKitCalendarProviderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EventKitCalendarProviderTests.swift; sourceTree = "<group>"; };
 		A1000000000000000000003D /* DayWeekSpreadTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DayWeekSpreadTests.swift; sourceTree = "<group>"; };
@@ -192,6 +198,8 @@
 				A100000000000000000000F7 /* TodayRolloverCopy.swift */,
 				A100000000000000000000F9 /* TodayInk.swift */,
 				A1000000000000000000002E /* EventKitCalendarProvider.swift */,
+				A10000000000000000000100 /* EventKitReminderProvider.swift */,
+				A10000000000000000000102 /* UserDefaultsReminderListSelectionStore.swift */,
 				A1000000000000000000002F /* DayWeekSpreadViews.swift */,
 				A1000000000000000000003F /* HigherLevelSpreadViews.swift */,
 				A10000000000000000000065 /* Persistence */,
@@ -216,6 +224,7 @@
 				A1000000000000000000006D /* VisionRepositoryTests.swift */,
 				A1000000000000000000002D /* DisplayPostureTests.swift */,
 				A1000000000000000000003B /* EventKitCalendarProviderTests.swift */,
+				A10000000000000000000104 /* EventKitReminderProviderTests.swift */,
 				A1000000000000000000003D /* DayWeekSpreadTests.swift */,
 				A1000000000000000000004B /* HigherLevelSpreadTests.swift */,
 				A1000000000000000000006F /* AppInfoPlistTests.swift */,
@@ -419,6 +428,8 @@
 				A100000000000000000000F6 /* TodayRolloverCopy.swift in Sources */,
 				A100000000000000000000F8 /* TodayInk.swift in Sources */,
 				A1000000000000000000001E /* EventKitCalendarProvider.swift in Sources */,
+				A10000000000000000000101 /* EventKitReminderProvider.swift in Sources */,
+				A10000000000000000000103 /* UserDefaultsReminderListSelectionStore.swift in Sources */,
 				A1000000000000000000001F /* DayWeekSpreadViews.swift in Sources */,
 				A1000000000000000000003E /* HigherLevelSpreadViews.swift in Sources */,
 				A10000000000000000000013 /* GoalRecord.swift in Sources */,
@@ -449,6 +460,7 @@
 				A1000000000000000000006E /* AppInfoPlistTests.swift in Sources */,
 				A1000000000000000000001D /* DisplayPostureTests.swift in Sources */,
 				A1000000000000000000003A /* EventKitCalendarProviderTests.swift in Sources */,
+				A10000000000000000000105 /* EventKitReminderProviderTests.swift in Sources */,
 				A1000000000000000000003C /* DayWeekSpreadTests.swift in Sources */,
 				A1000000000000000000004A /* HigherLevelSpreadTests.swift in Sources */,
 				A100000000000000000000A2 /* TabShellTests.swift in Sources */,
@@ -538,6 +550,7 @@
 				INFOPLIST_FILE = DuoPlannerApp/DuoPlannerApp-InfoAdditions.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Duo Planner";
 				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Duo Planner reads your calendar events to display them beside your daily and weekly goals. It never modifies your calendars.";
+				INFOPLIST_KEY_NSRemindersFullAccessUsageDescription = "Duo Planner shows your reminders due today and lets you check them off.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
@@ -571,6 +584,7 @@
 				INFOPLIST_FILE = DuoPlannerApp/DuoPlannerApp-InfoAdditions.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Duo Planner";
 				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Duo Planner reads your calendar events to display them beside your daily and weekly goals. It never modifies your calendars.";
+				INFOPLIST_KEY_NSRemindersFullAccessUsageDescription = "Duo Planner shows your reminders due today and lets you check them off.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";

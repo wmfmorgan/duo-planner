@@ -37,6 +37,12 @@ public func reconcileReminderListSelection(
     store: any ReminderListSelectionStore,
     available: [ReminderList]
 ) -> ReminderListSelection {
+    if available.isEmpty {
+        return ReminderListSelection(
+            selectedIDs: store.selectedIDs,
+            needsListChoice: store.selectedIDs.isEmpty
+        )
+    }
     let availableIDs = Set(available.map(\.id))
     let kept = store.selectedIDs.filter { availableIDs.contains($0) }
     if kept != store.selectedIDs {

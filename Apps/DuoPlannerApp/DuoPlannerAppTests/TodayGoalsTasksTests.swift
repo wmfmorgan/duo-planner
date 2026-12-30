@@ -85,7 +85,13 @@ struct TodayGoalsTasksTests {
         let router = PlannerRouter(activeSpread: week)
         let frames = TodayFrameBox()
         let host = try HostedTodaySpread(size: CGSize(width: 669, height: 951)) {
-            RootShellView(router: router, postureOverride: .unfolded, now: now, timeZone: TimeZone(secondsFromGMT: 0)!)
+            RootShellView(
+                router: router,
+                postureOverride: .unfolded,
+                now: now,
+                timeZone: TimeZone(secondsFromGMT: 0)!,
+                providers: PlannerProviders.eventKit()
+            )
                 .modelContainer(container)
                 .environment(\.horizontalSizeClass, .regular)
                 .onPreferenceChange(TodayFramePreferenceKey.self) { frames.values = $0 }
