@@ -84,16 +84,29 @@ final class GoalsTreeUITests: XCTestCase {
         XCTAssertTrue(monthPill.waitForExistence(timeout: 5))
         XCTAssertGreaterThan(monthPill.frame.width, 44, "Month pill must size to its text")
         let dayBefore = app.staticTexts["Seed Day"].frame.minY
-        dayPill.tap()
+        tapPill("goals-pill-Day")
         XCTAssertTrue(app.staticTexts["Seed Life"].exists, "Pill jump must not hide other levels")
         XCTAssertTrue(app.staticTexts["Seed Day"].exists)
         XCTAssertTrue(app.staticTexts["Seed Day Child"].exists)
         XCTAssertLessThanOrEqual(app.staticTexts["Seed Day"].frame.minY, dayBefore + 1, "Day pill must scroll the first Day goal up")
-        app.buttons["goals-pill-Month"].tap()
+        tapPill("goals-pill-Month")
         XCTAssertTrue(app.staticTexts["Seed Life"].exists)
         XCTAssertTrue(app.staticTexts["Seed Year"].exists)
-        app.buttons["goals-pill-All"].tap()
+        tapPill("goals-pill-All")
         XCTAssertTrue(app.staticTexts["Seed Life"].waitForExistence(timeout: 5))
+    }
+
+    private func tapPill(_ identifier: String) {
+        let pill = app.buttons[identifier]
+        XCTAssertTrue(pill.waitForExistence(timeout: 5), "Missing \(identifier)")
+        let strip = app.scrollViews.containing(.button, identifier: "goals-pill-Day").element
+        var swipes = 0
+        while !pill.isHittable && swipes < 6 {
+            if pill.frame.midX < app.frame.midX { strip.swipeRight() } else { strip.swipeLeft() }
+            swipes += 1
+        }
+        XCTAssertTrue(pill.isHittable, "\(identifier) stayed off-screen")
+        pill.tap()
     }
 
     private func openGoals() {

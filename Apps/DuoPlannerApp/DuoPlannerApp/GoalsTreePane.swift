@@ -18,6 +18,7 @@ struct GoalsTreePane: View {
                 ScrollView {
                     Group { if rows.isEmpty { empty } else { tree(rows, narrow: narrow) } }.padding(.horizontal, inset).padding(.bottom, 16)
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .onAppear { if let anchor = router.goalsTreeScrollAnchor { proxy.scrollTo(anchor, anchor: .top) } }
                 .onChange(of: router.goalsTreeScrollAnchor) { _, anchor in if let anchor { proxy.scrollTo(anchor, anchor: .top) } }
             }
@@ -29,14 +30,16 @@ struct GoalsTreePane: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     ForEach(Array(items.enumerated()), id: \.offset) { _, item in pill(item.0, item.1, rows).id(item.0) }
-                }.padding(.leading, inset).padding(.trailing, 20)
+                }.padding(.trailing, 20)
             }
             .overlay(alignment: .trailing) {
                 LinearGradient(colors: [.clear, TabPlaceholderView.canvas], startPoint: .leading, endPoint: .trailing).frame(width: 24).allowsHitTesting(false)
             }
             .onChange(of: router.goalsTimeframe) { _, _ in pillProxy.scrollTo(selectedPill, anchor: .center) }
             .onAppear { pillProxy.scrollTo(selectedPill, anchor: .center) }
-        }.accessibilityElement(children: .contain).accessibilityIdentifier("goals-pills")
+        }
+        .frame(height: 44).clipped().padding(.horizontal, inset)
+        .accessibilityElement(children: .contain).accessibilityIdentifier("goals-pills")
     }
     private var selectedPill: String {
         switch router.goalsTimeframe { case nil: "All"; case .life: "Life"; case .year: "Year"; case .quarter: "Qtr"; case .month: "Month"; case .week: "Week"; case .day: "Day" }

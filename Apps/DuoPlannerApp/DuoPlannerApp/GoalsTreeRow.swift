@@ -29,6 +29,7 @@ struct GoalsTreeRow: View {
         .padding(.vertical, 8).frame(maxWidth: .infinity, alignment: .leading)
         .background(showsSelection ? TodayInk.keepAllTint : Color.clear)
         .overlay(alignment: .leading) { if showsSelection { TodayInk.accent.frame(width: 4) } }
+        .contentShape(Rectangle()).onTapGesture(perform: onSelect)
     }
     private var wideBody: some View {
         HStack(alignment: .top, spacing: 8) {
