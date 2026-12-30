@@ -101,6 +101,26 @@ struct TodayTasksTests {
         #expect(fixture.session.reminderGroups.dueToday.map(\ReminderItem.isCompleted) == [false])
     }
 
+    @Test func narrowTwoPaneReminderTitleSitsAboveTheCheckCircle() async throws {
+        let day = try #require(PeriodKey(rawValue: "2026-04-15"))
+        let calendar = utcCalendar()
+        let due = calendar.date(from: DateComponents(year: 2026, month: 4, day: 15, hour: 17))!
+        let fixture = try await makeTasksFixture(
+            day: day,
+            reminders: [ReminderItem(id: "milk", title: "Milk", listID: "list-a", due: .timed(due))],
+            calendar: calendar,
+            size: CGSize(width: 200, height: 844),
+            narrowTwoPane: true
+        )
+        defer { fixture.close() }
+        #expect(await fixture.waitUntilIdentifier("today-reminder-title-milk"))
+        #expect(await fixture.waitUntilIdentifier("today-reminder-check-milk"))
+        let title = try #require(fixture.measuredFrame("today-reminder-title-milk"))
+        let check = try #require(fixture.measuredFrame("today-reminder-check-milk"))
+        #expect(title.maxY <= check.minY + 1)
+        #expect(check.width >= 44 - 0.01 && check.height >= 44 - 0.01)
+    }
+
     @Test func metadataAndVoiceOverCopyMatchTheSpec() throws {
         let locale = Locale(identifier: "en_US")
         let zone = TimeZone(secondsFromGMT: 0)!
@@ -181,7 +201,9 @@ private func makeTasksFixture(
     status: ReminderAuthStatus = .fullAccess,
     failFetch: Bool = false,
     failSetCompleted: Bool = false,
-    calendar: Calendar = utcCalendar()
+    calendar: Calendar = utcCalendar(),
+    size: CGSize = CGSize(width: 390, height: 844),
+    narrowTwoPane: Bool = false
 ) async throws -> TasksFixture {
     let schema = Schema(versionedSchema: DuoPlannerSchemaV3.self)
     let container = try ModelContainer(
@@ -209,9 +231,10 @@ private func makeTasksFixture(
     await session.load(period: day)
     let frames = TasksFrameBox()
     let router = PlannerRouter(activeSpread: day)
-    let host = try HostedTodaySpread(size: CGSize(width: 390, height: 844)) {
+    let host = try HostedTodaySpread(size: size) {
         TodayGoalsTasksPane(period: day, session: session)
             .environment(\.displayPosture, .folded)
+            .environment(\.todayNarrowTwoPane, narrowTwoPane)
             .onPreferenceChange(TodayFramePreferenceKey.self) { frames.values = $0 }
     }
     return TasksFixture(

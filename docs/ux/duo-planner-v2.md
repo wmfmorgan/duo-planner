@@ -296,6 +296,8 @@ Today's Tasks shows Apple Reminders from the lists the user picks: unfinished ov
 
 State cards reuse the calendar access card style (§4.5): white card, `.headline` title in `ink.primary`, body in `ink.secondary`, pane margins. The state is rechecked whenever the app becomes active, so returning from Settings updates the card without a relaunch (same as §4.5). Goals are never blocked by any Reminders state.
 
+d1 interim: the Choose your lists card body is "Choose lists in Settings on the Vision tab." and the card has no button, until d2 restores the §4.10 copy and the `Choose lists` button.
+
 ### 4.10.3 Check-off, both directions
 
 - Tapping the circle on an incomplete reminder marks it complete. The tick shows immediately; `isCompleted` is written through EventKit (SAD Flow 8.4).
@@ -319,6 +321,7 @@ State cards reuse the calendar access card style (§4.5): white card, `.headline
 - Static copy (section label, `Lists`, group labels, state titles, body, buttons, toast) wraps between words, never inside a word, and never hyphenates.
 - Reminder titles and list names are user-entered: they wrap between words first. System hyphenation is allowed for user-entered text only (§3.1). Static copy never hyphenates.
 - Rows: the circle stays leading, centred on the title's first line. Title and metadata stack. At accessibility sizes in one pane, rows grow taller; nothing truncates.
+- Narrow two-pane reminder rows match goal rows: the title sits first at the full row width, then a meta row with the 44×44 check circle and the metadata. If the metadata does not fit beside the circle, it wraps onto its own line below, leading-aligned. Metadata never hyphenates, and a time such as `5:00 PM` stays one unbreakable unit. One-pane and wide layouts keep the circle beside the title.
 - State-card buttons span the card's content width; their labels wrap between words rather than truncating.
 
 ### 4.10.6 Reminder Lists picker

@@ -42,7 +42,7 @@ struct TodayTasksSection: View {
                 if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
             }
         case .needsListChoice:
-            stateCard("Choose your lists", "Pick which Reminders lists show up here.", nil, "today-choose-lists") {}
+            stateCard("Choose your lists", "Choose lists in Settings on the Vision tab.", nil, "today-choose-lists") {}
         case .failed:
             stateCard("Couldn't load today's reminders", "Reminders didn't respond. Try again in a moment.", "Try Again", "today-reminders-try-again") {
                 Task { await session.reloadExternal(period: period) }
@@ -88,31 +88,47 @@ struct TodayTasksSection: View {
 
     private func reminderRow(_ item: ReminderItem, overdue: Bool) -> some View {
         let meta = Self.metadata(item, overdue: overdue)
-        return HStack(alignment: .top, spacing: 8) {
-            Button { Task { await toggle(item) } } label: {
-                Image(systemName: item.isCompleted ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 22))
-                    .foregroundStyle(item.isCompleted ? TodayInk.complete : TodayInk.secondary)
-                    .frame(width: 22, height: 22).frame(width: 44, height: 44).contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(item.isCompleted ? "Mark \(item.title) not complete" : "Mark \(item.title) complete")
-            .accessibilityIdentifier("today-reminder-check-\(item.id)")
-            .todayMeasured("today-reminder-check-\(item.id)")
-            VStack(alignment: .leading, spacing: 4) {
-                HyphenatingTitle(text: item.title, cancelled: false).frame(maxWidth: .infinity, alignment: .leading)
-                if let meta {
-                    Text(meta).font(.footnote).foregroundStyle(TodayInk.secondary).monospacedDigit()
-                        .fixedSize(horizontal: false, vertical: true)
+        let title = HyphenatingTitle(text: item.title, cancelled: false).frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityIdentifier("today-reminder-title-\(item.id)").todayMeasured("today-reminder-title-\(item.id)")
+        return Group {
+            if narrowTwoPane {
+                VStack(alignment: .leading, spacing: 6) {
+                    title
+                    ViewThatFits(in: .horizontal) {
+                        HStack(alignment: .center, spacing: 8) { checkButton(item); metaLabel(meta) }
+                        VStack(alignment: .leading, spacing: 4) { checkButton(item); metaLabel(meta) }
+                    }
+                }
+            } else {
+                HStack(alignment: .top, spacing: 8) {
+                    checkButton(item)
+                    VStack(alignment: .leading, spacing: 4) { title; metaLabel(meta) }
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.vertical, 8)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Self.rowLabel(item, overdue: overdue, metadata: meta))
         .accessibilityIdentifier("today-reminder-row-\(item.id)")
         .todayMeasured("today-reminder-row-\(item.id)")
+    }
+
+    private func checkButton(_ item: ReminderItem) -> some View {
+        Button { Task { await toggle(item) } } label: {
+            Image(systemName: item.isCompleted ? "checkmark.circle.fill" : "circle")
+                .font(.system(size: 22))
+                .foregroundStyle(item.isCompleted ? TodayInk.complete : TodayInk.secondary)
+                .frame(width: 22, height: 22).frame(width: 44, height: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(item.isCompleted ? "Mark \(item.title) not complete" : "Mark \(item.title) complete")
+        .accessibilityIdentifier("today-reminder-check-\(item.id)")
+        .todayMeasured("today-reminder-check-\(item.id)")
+    }
+
+    @ViewBuilder private func metaLabel(_ meta: String?) -> some View {
+        if let meta { Text(meta).font(.footnote).foregroundStyle(TodayInk.secondary).monospacedDigit().lineLimit(1).fixedSize() }
     }
 
     private func toggle(_ item: ReminderItem) async {
