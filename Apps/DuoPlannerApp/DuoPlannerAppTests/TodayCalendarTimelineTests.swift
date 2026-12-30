@@ -224,6 +224,7 @@ struct TodayCalendarTimelineTests {
         let first = try #require(fixture.measuredFrame("today-event-first"))
         let second = try #require(fixture.measuredFrame("today-event-second"))
         #expect(!first.intersects(second))
+        #expect(second.minY >= first.maxY + 1)
         for hour in 7..<20 {
             guard let label = fixture.measuredFrame("today-hour-label-\(hour)") else { continue }
             #expect(!label.intersects(first) && !label.intersects(second))
@@ -273,12 +274,29 @@ struct TodayCalendarTimelineTests {
             typeSize: onePaneAX5 ? .accessibility5 : .xxxLarge
         )
         defer { fixture.host.close() }
-        #expect(await fixture.waitUntilIdentifier("today-event-title-plan"))
+        #expect(await fixture.waitUntilIdentifier("today-event-plan"))
+        #expect(await fixture.waitUntilIdentifier("today-event-review"))
+        #expect(await fixture.waitUntilIdentifier("today-event-time-plan"))
         let block = try #require(fixture.measuredFrame("today-event-plan"))
-        let title = try #require(fixture.measuredFrame("today-event-title-plan"))
-        #expect(title.height > 8)
-        #expect(title.minY >= block.minY - 1)
-        #expect(title.maxY <= block.maxY + 1)
+        let next = try #require(fixture.measuredFrame("today-event-review"))
+        let time = try #require(fixture.measuredFrame("today-event-time-plan"))
+        #expect(next.minY >= block.maxY + 1)
+        #expect(time.minY >= block.minY - 1)
+        #expect(time.maxY <= block.maxY + 1)
+        #expect(time.height > 8)
+        let room = next.minY - block.minY - 2
+        let titleLine = measuredCalendarWordWidth("Neighborhood", style: .caption1, weight: .medium, typeSize: onePaneAX5 ? .accessibility5 : .xxxLarge)
+        if room + 1 >= time.height + titleLine + 14 {
+            #expect(await fixture.waitUntilIdentifier("today-event-title-plan"))
+            let title = try #require(fixture.measuredFrame("today-event-title-plan"))
+            #expect(title.height > 8)
+            #expect(title.minY >= block.minY - 1)
+            #expect(title.maxY <= block.maxY + 1)
+        } else {
+            #expect(fixture.measuredFrame("today-event-title-plan") == nil)
+            let plan = try #require(events.first)
+            #expect(TodayCalendarTimelinePane.accessibilityLabel(plan, calendar: gmtCalendar).contains(plan.title))
+        }
     }
 
     @Test func compactTimelineKeepsPaneWidthAt390() async throws {

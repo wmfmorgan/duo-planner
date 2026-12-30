@@ -160,13 +160,18 @@ struct TodayCalendarTimelinePane: View {
                 .filter { $0.column == item.column && $0.y > item.y }
                 .map { CGFloat($0.y) }
                 .min()
-            let wantsTwoLines = dynamicTypeSize.isAccessibilitySize && !narrowTwoPane
-            let needed = max(CGFloat(item.height) - 2, wantsTwoLines ? eventBlockTwoLines : eventBlockMinimum)
-            if let nextY {
-                let gap = max(nextY - CGFloat(item.y), 0)
-                result[item.id] = gap > CGFloat(item.height) || gap + 1 >= eventBlockMinimum ? min(max(needed, eventBlockMinimum), gap) : min(gap, 12 + eventLine)
+            let slot = nextY.map { max($0 - CGFloat(item.y) - 2, 0) }
+            let duration = max(CGFloat(item.height) - 2, 0)
+            if let slot {
+                if slot + 1 >= eventBlockTwoLines {
+                    result[item.id] = min(max(duration, eventBlockTwoLines), slot)
+                } else if slot + 1 >= eventBlockMinimum {
+                    result[item.id] = min(max(duration, eventBlockMinimum), slot)
+                } else {
+                    result[item.id] = min(slot, 12 + eventLine)
+                }
             } else {
-                result[item.id] = needed
+                result[item.id] = max(duration, eventBlockTwoLines)
             }
         }
         return result

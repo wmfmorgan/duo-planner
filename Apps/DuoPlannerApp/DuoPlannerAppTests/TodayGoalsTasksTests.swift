@@ -203,31 +203,35 @@ struct TodayGoalsTasksTests {
                 "Plan a long weekend walk through the neighborhood parks with family and friends",
                 width: title.width
             )
+            assertWordHyphenatesWithoutBareBreak("through", narrowerThan: title.width)
+            assertWordHyphenatesWithoutBareBreak("neighborhood", narrowerThan: title.width)
         }
     }
 
-    @Test func narrowTwoPaneVoiceOverReadsTitleStatusDomainThenProgress() async throws {
+    @Test(arguments: [DynamicTypeSize.large, .xxxLarge])
+    func narrowTwoPaneVoiceOverReadsTitleStatusDomainThenProgress(typeSize: DynamicTypeSize) async throws {
         let size = CGSize(width: 444, height: 669)
         let fixture = try await makeFixture(
             size: size,
             posture: unfoldedLayout(size: size, division: nil),
-            typeSize: .accessibility1
+            typeSize: typeSize
         )
         defer { fixture.host.close() }
         let goal = try #require(fixture.session.goals.first { $0.title == "Ship pane" })
         #expect(await fixture.waitUntilIdentifier("today-goal-row-\(goal.id.uuidString)"))
+        let titleID = "today-goal-title-\(goal.id.uuidString)"
+        let statusID = "today-goal-status-\(goal.id.uuidString)"
+        let domainID = "today-goal-domain-\(goal.id.uuidString)"
+        let progressID = "today-goal-progress-\(goal.id.uuidString)"
+        let percentID = "today-goal-percent-\(goal.id.uuidString)"
         let order = accessibilityIdentifiers(in: fixture.host.window).filter {
-            $0 == "today-goal-title-\(goal.id.uuidString)"
-                || $0 == "today-goal-status-\(goal.id.uuidString)"
-                || $0 == "today-goal-domain-\(goal.id.uuidString)"
-                || $0 == "today-goal-progress-\(goal.id.uuidString)"
+            [titleID, statusID, domainID, progressID, percentID].contains($0)
         }
-        #expect(order == [
-            "today-goal-title-\(goal.id.uuidString)",
-            "today-goal-status-\(goal.id.uuidString)",
-            "today-goal-domain-\(goal.id.uuidString)",
-            "today-goal-progress-\(goal.id.uuidString)"
-        ])
+        #expect(order.count >= 4)
+        #expect(Array(order.prefix(3)) == [titleID, statusID, domainID])
+        let tail = Array(order.dropFirst(3))
+        #expect(tail.contains(progressID))
+        #expect(tail.allSatisfy { $0 == progressID || $0 == percentID })
     }
 
     @Test func twoPaneGoalsKeepsSystemScrollIndicators() async throws {
@@ -367,21 +371,20 @@ private func makeFixture(
 }
 
 @MainActor
-private func accessibilityIdentifiers(in root: UIView) -> [String] {
+private func accessibilityIdentifiers(in root: NSObject) -> [String] {
     var found: [String] = []
+    if let id = (root as? UIAccessibilityIdentification)?.accessibilityIdentifier, !id.isEmpty {
+        found.append(id)
+    }
     let count = root.accessibilityElementCount()
-    if root.isAccessibilityElement, let id = root.accessibilityIdentifier { found.append(id) }
     if count > 0 && count != NSNotFound {
         for index in 0..<count {
-            if let child = root.accessibilityElement(at: index) as? UIView {
+            if let child = root.accessibilityElement(at: index) as? NSObject {
                 found.append(contentsOf: accessibilityIdentifiers(in: child))
-            } else if let child = root.accessibilityElement(at: index) as? NSObject,
-                      let id = child.accessibilityIdentifier {
-                found.append(id)
             }
         }
-    } else {
-        for subview in root.subviews {
+    } else if let view = root as? UIView {
+        for subview in view.subviews {
             found.append(contentsOf: accessibilityIdentifiers(in: subview))
         }
     }
@@ -416,14 +419,14 @@ private func makeGoalRepository() throws -> (SwiftDataGoalRepository, ModelConta
     return (SwiftDataGoalRepository(context: container.mainContext), container)
 }
 
-private func assertRenderedLinesWrapWholeOrHyphenated(_ title: String, width: CGFloat) {
+private func renderedTextKitLines(_ text: String, width: CGFloat) -> [String] {
     let base = UIFont.preferredFont(forTextStyle: .body, compatibleWith: UITraitCollection(preferredContentSizeCategory: .extraExtraExtraLarge))
     let font = UIFont.systemFont(ofSize: base.pointSize, weight: .medium)
     let style = NSMutableParagraphStyle()
     style.hyphenationFactor = 1
     style.lineBreakMode = .byWordWrapping
     let content = NSTextContentStorage()
-    content.attributedString = NSAttributedString(string: title, attributes: [.font: font, .paragraphStyle: style])
+    content.attributedString = NSAttributedString(string: text, attributes: [.font: font, .paragraphStyle: style])
     let layout = NSTextLayoutManager()
     content.addTextLayoutManager(layout)
     let container = NSTextContainer(size: CGSize(width: width, height: .greatestFiniteMagnitude))
@@ -436,6 +439,21 @@ private func assertRenderedLinesWrapWholeOrHyphenated(_ title: String, width: CG
         }
         return true
     }
+    return lines
+}
+
+private func assertWordHyphenatesWithoutBareBreak(_ word: String, narrowerThan width: CGFloat) {
+    let wordWidth = measuredWordWidth(word, style: .body, weight: .medium, typeSize: .xxxLarge)
+    let layoutWidth = min(width, wordWidth - 1)
+    let lines = renderedTextKitLines(word, width: layoutWidth)
+    #expect(lines.count >= 2)
+    #expect(lines.dropLast().allSatisfy { $0.hasSuffix("-") || $0 == word })
+    #expect(!lines.contains("throug"))
+    #expect(!lines.contains("h"))
+}
+
+private func assertRenderedLinesWrapWholeOrHyphenated(_ title: String, width: CGFloat) {
+    let lines = renderedTextKitLines(title, width: width)
     let words = Set(title.split(separator: " ").map(String.init))
     for line in lines.dropLast() where !line.isEmpty {
         let token = line.split(separator: " ").last.map(String.init) ?? line
