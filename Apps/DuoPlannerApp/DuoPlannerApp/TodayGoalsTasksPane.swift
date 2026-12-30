@@ -233,13 +233,18 @@ struct TodayGoalsTasksPane: View {
                 .foregroundStyle(TodayInk.statusTint(goal.status))
                 .frame(width: 22, height: 22)
                 .frame(minWidth: narrowTwoPane ? 22 : 44, minHeight: 44)
-                .contentShape(Rectangle().inset(by: narrowTwoPane ? -11 : 0))
         } primaryAction: {
             Task { await apply(goal, goal.status == .done || goal.status == .cancelled ? .toDo : .done) }
         }
         .frame(width: narrowTwoPane ? 22 : 44, height: 44)
+        .overlay(alignment: .trailing) {
+            Color.clear
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+                .todayMeasured("today-goal-status-\(goal.id.uuidString)")
+        }
         .offset(y: -11)
-        .accessibilityIdentifier("today-goal-status-\(goal.id.uuidString)").todayMeasured("today-goal-status-\(goal.id.uuidString)")
+        .accessibilityIdentifier("today-goal-status-\(goal.id.uuidString)")
     }
 
     @ViewBuilder private func domainPill(_ domain: LifeDomain?, goalID: UUID) -> some View {

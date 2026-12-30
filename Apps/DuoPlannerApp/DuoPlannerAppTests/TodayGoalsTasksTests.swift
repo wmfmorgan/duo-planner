@@ -157,8 +157,7 @@ struct TodayGoalsTasksTests {
         let pill = try #require(fixture.measuredFrame("today-goal-domain-\(goal.id.uuidString)"))
         let percent = try #require(fixture.measuredFrame("today-goal-percent-\(goal.id.uuidString)"))
         let status = try #require(fixture.measuredFrame("today-goal-status-\(goal.id.uuidString)"))
-        #expect(status.height >= 44 - 0.01)
-        #expect(status.width >= 22 - 0.01)
+        #expect(status.width >= 44 - 0.01 && status.height >= 44 - 0.01)
         #expect(title.minX >= status.maxX - 1)
         #expect(title.width >= 110)
         for (name, frame) in [("title", title), ("pill", pill), ("percent", percent)] {

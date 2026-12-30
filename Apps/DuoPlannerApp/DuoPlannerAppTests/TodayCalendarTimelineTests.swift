@@ -127,13 +127,14 @@ struct TodayCalendarTimelineTests {
         #expect(time.maxX <= block.maxX + 1)
         #expect(time.minY >= block.minY - 1)
         #expect(time.maxY <= block.maxY + 1)
-        #expect(await fixture.waitUntilIdentifier("today-hour-label-9"))
-        let hour = try #require(fixture.measuredFrame("today-hour-label-9"))
-        #expect(!hour.intersects(block), "hour label must not sit under the event block")
+        for hour in 7..<20 {
+            guard let label = fixture.measuredFrame("today-hour-label-\(hour)") else { continue }
+            #expect(!label.intersects(block), "visible hour label \(hour) intersects the event block")
+        }
         #expect(block.height + 1 >= titleFrame.maxY - time.minY)
         let event = try #require(events.first)
         let timeString = TodayCalendarTimelinePane.compactTimeText(event, calendar: gmtCalendar)
-        let timeWord = measuredCalendarWordWidth(timeString, style: .caption2, weight: .regular, typeSize: typeSize)
+        let timeWord = measuredCalendarWordWidth(timeString, style: .caption1, weight: .semibold, typeSize: typeSize)
         let titleWord = measuredCalendarWordWidth("Neighborhood", style: .caption1, weight: .medium, typeSize: typeSize)
         print("narrow event title width \(titleFrame.width) Neighborhood \(titleWord) time \(time.width) \(timeString) \(timeWord) type \(typeSize)")
         if typeSize == .large {
@@ -181,6 +182,11 @@ struct TodayCalendarTimelineTests {
         #expect(time.maxY <= block.maxY + 1)
         #expect(time.maxX <= timeline.maxX + 1)
         #expect(time.width > 40)
+        #expect(await fixture.waitUntilIdentifier("today-hour-label-7"))
+        let hour = try #require(fixture.measuredFrame("today-hour-label-7"))
+        #expect(hour.minX >= timeline.minX - 1)
+        #expect(hour.maxX <= timeline.maxX + 1)
+        #expect(hour.width >= measuredCalendarWordWidth("7 AM", style: .caption2, weight: .regular, typeSize: .accessibility5))
     }
 
     @Test func compactTimelineKeepsPaneWidthAt390() async throws {
@@ -499,6 +505,7 @@ private func measuredCalendarWordWidth(
     let category: UIContentSizeCategory = {
         switch typeSize {
         case .xxxLarge, .accessibility1: return .extraExtraExtraLarge
+        case .accessibility5: return .accessibilityExtraExtraExtraLarge
         default: return .large
         }
     }()
