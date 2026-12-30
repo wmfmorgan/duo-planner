@@ -3,6 +3,22 @@ import SwiftUI
 import UIKit
 import DuoPlannerCore
 
+struct PlannerProviders {
+    var calendar: any CalendarEventProvider
+    var reminders: ReminderSource?
+
+    static func eventKit() -> PlannerProviders {
+        let store = EKEventStore()
+        return PlannerProviders(
+            calendar: EventKitCalendarProvider(store: store),
+            reminders: ReminderSource(
+                provider: EventKitReminderProvider(store: store),
+                lists: UserDefaultsReminderListSelectionStore()
+            )
+        )
+    }
+}
+
 enum TodayDayRefresh {
     static func period(now: Date, timeZone: TimeZone) -> PeriodKey {
         PeriodKey.day(containing: now, timeZone: timeZone)
@@ -38,23 +54,13 @@ struct RootShellView: View {
         now: Date? = nil,
         clock: (() -> Date)? = nil,
         timeZone: TimeZone = .current,
-        calendarProvider: (any CalendarEventProvider)? = nil,
-        reminders: ReminderSource? = nil
+        providers: PlannerProviders = .eventKit()
     ) {
         self.router = router
         self.clock = clock ?? { now ?? Date() }
         self.timeZone = timeZone
-        if let calendarProvider {
-            self.calendarProvider = calendarProvider
-            self.reminders = reminders
-        } else {
-            let store = EKEventStore()
-            self.calendarProvider = EventKitCalendarProvider(store: store)
-            self.reminders = reminders ?? ReminderSource(
-                provider: EventKitReminderProvider(store: store),
-                lists: UserDefaultsReminderListSelectionStore()
-            )
-        }
+        self.calendarProvider = providers.calendar
+        self.reminders = providers.reminders
         let resolvedNow = self.clock()
         _postureOverride = State(initialValue: postureOverride)
         _currentNow = State(initialValue: resolvedNow)
@@ -66,23 +72,13 @@ struct RootShellView: View {
         now: Date? = nil,
         clock: (() -> Date)? = nil,
         timeZone: TimeZone = .current,
-        calendarProvider: (any CalendarEventProvider)? = nil,
-        reminders: ReminderSource? = nil
+        providers: PlannerProviders = .eventKit()
     ) {
         self.router = router
         self.clock = clock ?? { now ?? Date() }
         self.timeZone = timeZone
-        if let calendarProvider {
-            self.calendarProvider = calendarProvider
-            self.reminders = reminders
-        } else {
-            let store = EKEventStore()
-            self.calendarProvider = EventKitCalendarProvider(store: store)
-            self.reminders = reminders ?? ReminderSource(
-                provider: EventKitReminderProvider(store: store),
-                lists: UserDefaultsReminderListSelectionStore()
-            )
-        }
+        self.calendarProvider = providers.calendar
+        self.reminders = providers.reminders
         let resolvedNow = self.clock()
         _currentNow = State(initialValue: resolvedNow)
         _todayPeriod = State(initialValue: PeriodKey.day(containing: resolvedNow, timeZone: timeZone))
@@ -146,7 +142,7 @@ struct RootShellView: View {
             eventStoreReload = Task { @MainActor in
                 try? await Task.sleep(for: .milliseconds(300))
                 guard !Task.isCancelled else { return }
-                await session?.load(period: todayPeriod)
+                await session?.reloadExternal(period: todayPeriod)
             }
         }
         .sheet(isPresented: Binding(

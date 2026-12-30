@@ -114,6 +114,27 @@ public final class SpreadSession {
         }
     }
 
+    public func reloadExternal(period: PeriodKey) async {
+        loadGeneration += 1
+        let generation = loadGeneration
+        do {
+            let status = await calendar.authStatus
+            var loadedEvents: [CalendarEventItem] = []
+            if status.allowsEventRead, let range = period.dateInterval() {
+                loadedEvents = CalendarEventItem.displaySorted(
+                    try await calendar.events(from: range.start, to: range.end)
+                )
+            }
+            guard loadGeneration == generation, !Task.isCancelled else { return }
+            authStatus = status
+            events = loadedEvents
+            await loadReminders(period: period, generation: generation)
+        } catch {
+            guard loadGeneration == generation, !Task.isCancelled else { return }
+            lastErrorMessage = Self.loadErrorMessage
+        }
+    }
+
     public func connectCalendar(period: PeriodKey) async {
         authStatus = await calendar.requestAccess()
         await load(period: period)

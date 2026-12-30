@@ -237,6 +237,15 @@ private func item(
     #expect(store.selectedIDs.isEmpty)
 }
 
+@Test func emptyAvailableListsKeepSavedSelectionWithoutWriting() {
+    let store = InMemoryReminderListSelectionStore(selectedIDs: ["keep"])
+    let kept = reconcileReminderListSelection(store: store, available: [])
+    #expect(kept.selectedIDs == ["keep"])
+    #expect(kept.needsListChoice == false)
+    #expect(store.selectedIDs == ["keep"])
+    #expect(store.writeCount == 0)
+}
+
 @MainActor
 @Test func reminderLoadNeverRequestsAccess() async throws {
     let period = day("2026-04-15")
@@ -556,14 +565,45 @@ private func item(
     #expect(session.lastErrorMessage == nil)
 }
 
+@MainActor
+@Test func reloadExternalRefreshesRemindersWithoutReloadingGoals() async throws {
+    let period = day("2026-04-15")
+    let calendar = utcCalendar()
+    let due = date(2026, 4, 15, 9, 0, calendar: calendar)
+    let repository = CountingReminderGoalRepository()
+    let provider = FakeReminderProvider(
+        status: .fullAccess,
+        lists: [ReminderList(id: "list-a", title: "Personal")],
+        reminders: [item("milk", due: .timed(due))]
+    )
+    let session = SpreadSession(
+        repository: repository,
+        calendar: StubCalendarEventProvider(status: .denied),
+        reminders: ReminderSource(
+            provider: provider,
+            lists: InMemoryReminderListSelectionStore(selectedIDs: ["list-a"])
+        ),
+        dayCalendar: calendar
+    )
+    await session.load(period: period)
+    #expect(await repository.allGoalsCount == 1)
+    #expect(session.reminderGroups.dueToday.map(\.id) == ["milk"])
+    await provider.replaceReminders([item("bread", due: .timed(due))])
+    await session.reloadExternal(period: period)
+    #expect(await repository.allGoalsCount == 1)
+    #expect(session.reminderGroups.dueToday.map(\.id) == ["bread"])
+}
+
 final class InMemoryReminderListSelectionStore: ReminderListSelectionStore {
     var selectedIDs: [String]
+    private(set) var writeCount = 0
 
     init(selectedIDs: [String] = []) {
         self.selectedIDs = selectedIDs
     }
 
     func setSelectedIDs(_ selectedIDs: [String]) {
+        writeCount += 1
         self.selectedIDs = selectedIDs
     }
 }
@@ -652,6 +692,20 @@ private struct FailingRolloverService: RolloverService {
 private actor EmptyReminderGoalRepository: GoalRepository {
     func goals(for periodKey: PeriodKey) async throws -> [Goal] { [] }
     func allGoals() async throws -> [Goal] { [] }
+    func goal(id: UUID) async throws -> Goal? { nil }
+    func descendants(of id: UUID) async throws -> [Goal] { [] }
+    func ancestors(of id: UUID) async throws -> [Goal] { [] }
+    func save(_ goal: Goal) async throws {}
+    func delete(id: UUID) async throws {}
+}
+
+private actor CountingReminderGoalRepository: GoalRepository {
+    private(set) var allGoalsCount = 0
+    func goals(for periodKey: PeriodKey) async throws -> [Goal] { [] }
+    func allGoals() async throws -> [Goal] {
+        allGoalsCount += 1
+        return []
+    }
     func goal(id: UUID) async throws -> Goal? { nil }
     func descendants(of id: UUID) async throws -> [Goal] { [] }
     func ancestors(of id: UUID) async throws -> [Goal] { [] }

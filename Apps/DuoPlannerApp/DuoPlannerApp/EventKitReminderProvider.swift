@@ -4,6 +4,7 @@ import Foundation
 
 enum EventKitReminderError: Error {
     case notFound
+    case accessDenied
 }
 
 @MainActor
@@ -21,16 +22,12 @@ final class EventKitReminderProvider: ReminderProvider {
     }
 
     func requestAccess() async -> ReminderAuthStatus {
-        do {
-            _ = try await store.requestFullAccessToReminders()
-        } catch {
-            return await authStatus
-        }
+        _ = try? await store.requestFullAccessToReminders()
         return await authStatus
     }
 
     func lists() async throws -> [ReminderList] {
-        guard await authStatus == .fullAccess else { return [] }
+        guard await authStatus == .fullAccess else { throw EventKitReminderError.accessDenied }
         return store.calendars(for: .reminder).map {
             ReminderList(id: $0.calendarIdentifier, title: $0.title)
         }
@@ -52,7 +49,9 @@ final class EventKitReminderProvider: ReminderProvider {
             ending: endOfDay,
             calendars: calendars
         )
-        let fetched = await fetch(incomplete) + (await fetch(completed))
+        async let incompleteItems = fetch(incomplete)
+        async let completedItems = fetch(completed)
+        let fetched = await incompleteItems + completedItems
         var seen: Set<String> = []
         return fetched.compactMap { reminder in
             guard let item = Self.item(from: reminder, calendar: calendar) else { return nil }
@@ -62,10 +61,9 @@ final class EventKitReminderProvider: ReminderProvider {
     }
 
     func setCompleted(id: String, _ completed: Bool) async throws {
-        let reminder = store.calendarItems(withExternalIdentifier: id)
-            .compactMap { $0 as? EKReminder }
-            .first
-        guard let reminder else { throw EventKitReminderError.notFound }
+        guard let reminder = store.calendarItem(withIdentifier: id) as? EKReminder else {
+            throw EventKitReminderError.notFound
+        }
         reminder.isCompleted = completed
         try store.save(reminder, commit: true)
     }
@@ -132,7 +130,7 @@ final class EventKitReminderProvider: ReminderProvider {
 
     private static func item(from reminder: EKReminder, calendar: Calendar) -> ReminderItem? {
         item(
-            id: reminder.calendarItemExternalIdentifier,
+            id: reminder.calendarItemIdentifier,
             title: reminder.title ?? "",
             listID: reminder.calendar?.calendarIdentifier ?? "",
             dueComponents: reminder.dueDateComponents,

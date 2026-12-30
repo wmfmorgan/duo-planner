@@ -30,7 +30,7 @@ import DuoPlannerCore
     #expect(timed == .timed(expected!))
 }
 
-@Test func reminderItemMappingUsesExternalIdentifierAndSkipsUndated() {
+@Test func reminderItemMappingUsesCalendarItemIdentifierAndSkipsUndated() {
     var calendar = Calendar(identifier: .gregorian)
     calendar.timeZone = TimeZone(secondsFromGMT: 0)!
     let mapped = EventKitReminderProvider.item(
