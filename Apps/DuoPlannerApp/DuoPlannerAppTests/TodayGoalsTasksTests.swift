@@ -70,7 +70,7 @@ struct TodayGoalsTasksTests {
         let week = try #require(PeriodKey(rawValue: "2026-W16"))
         let now = try #require(day.dateInterval()?.start.addingTimeInterval(3_600))
         let (goalRepo, container) = try makeGoalRepository()
-        defer { _ = container }
+        HostedTestStores.retain(container)
         let dayGoal = Goal(title: "Ship pane", periodKey: day, status: .doing)
         try await goalRepo.save(dayGoal)
         try await goalRepo.save(Goal(title: "Week goal", periodKey: week))

@@ -34,7 +34,7 @@ struct TodayTasksTests {
             reminders: [later, overdue, earlier],
             calendar: calendar
         )
-        defer { fixture.host.close() }
+        defer { fixture.close() }
         #expect(await fixture.waitUntilIdentifier("today-tasks-overdue"))
         #expect(await fixture.waitUntilIdentifier("today-tasks-due-today"))
         #expect(await fixture.waitUntilIdentifier("today-reminder-row-call"))
@@ -50,32 +50,32 @@ struct TodayTasksTests {
 
     @Test func connectDeniedChooseEmptyAndFailedCardsShowExactCopy() async throws {
         let connect = try await makeTasksFixture(status: .notDetermined)
-        defer { connect.host.close() }
+        defer { connect.close() }
         #expect(await connect.waitUntilIdentifier("today-tasks-card"))
         #expect(await connect.waitUntilIdentifier("today-connect-reminders"))
         #expect(await connect.provider.requestCount == 0)
 
         let denied = try await makeTasksFixture(status: .denied)
-        defer { denied.host.close() }
+        defer { denied.close() }
         #expect(await denied.waitUntilIdentifier("today-tasks-card"))
         #expect(await denied.waitUntilIdentifier("today-open-reminders-settings"))
 
         let choose = try await makeTasksFixture(selectedIDs: [])
-        defer { choose.host.close() }
+        defer { choose.close() }
         #expect(await choose.waitUntilIdentifier("today-tasks-card"))
 
         let empty = try await makeTasksFixture(reminders: [])
-        defer { empty.host.close() }
+        defer { empty.close() }
         #expect(await empty.waitUntilIdentifier("today-tasks-empty"))
 
         let failed = try await makeTasksFixture(failFetch: true)
-        defer { failed.host.close() }
+        defer { failed.close() }
         #expect(await failed.waitUntilIdentifier("today-reminders-try-again"))
     }
 
     @Test func launchDoesNotRequestRemindersAccess() async throws {
         let fixture = try await makeTasksFixture(status: .notDetermined)
-        defer { fixture.host.close() }
+        defer { fixture.close() }
         #expect(await fixture.waitUntilIdentifier("today-connect-reminders"))
         #expect(await fixture.provider.requestCount == 0)
         await fixture.session.connectReminders(period: fixture.day)
@@ -92,7 +92,7 @@ struct TodayTasksTests {
             failSetCompleted: true,
             calendar: calendar
         )
-        defer { fixture.host.close() }
+        defer { fixture.close() }
         #expect(await fixture.waitUntilIdentifier("today-reminder-check-milk"))
         #expect(await fixture.session.toggleReminder(id: "milk") == false)
         #expect(fixture.session.reminderGroups.dueToday.map(\ReminderItem.isCompleted) == [false])
@@ -161,6 +161,11 @@ private struct TasksFixture {
     }
 
     func measuredFrame(_ identifier: String) -> CGRect? { frames.values[identifier] }
+
+    func close() {
+        host.close()
+        HostedTestStores.retain(container)
+    }
 }
 
 @MainActor
@@ -184,6 +189,7 @@ private func makeTasksFixture(
         migrationPlan: DuoPlannerMigrationPlan.self,
         configurations: ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
     )
+    HostedTestStores.retain(container)
     let provider = FakeTasksReminderProvider(
         lists: [ReminderList(id: "list-a", title: "Personal")],
         reminders: reminders,
