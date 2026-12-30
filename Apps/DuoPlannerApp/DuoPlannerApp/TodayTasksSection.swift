@@ -87,12 +87,10 @@ struct TodayTasksSection: View {
         }
     }
 
-    private var listsLabel: some View {
-        TodayCopy.text("Lists").font(.body).foregroundStyle(TodayInk.accent)
-    }
-
     private var listsButton: some View {
-        Button { router.present(.reminderLists) } label: { listsLabel }
+        Button { router.present(.reminderLists) } label: {
+            TodayCopy.text("Lists").font(.body).foregroundStyle(TodayInk.accent)
+        }
         .frame(minWidth: 44, minHeight: 44)
         .accessibilityHint("Chooses which Reminders lists show here.")
         .accessibilityIdentifier("today-tasks-lists")
@@ -241,15 +239,13 @@ struct TodayTasksSection: View {
     }
 
     private static func formatDate(_ date: Date, locale: Locale, timeZone: TimeZone) -> String {
-        var format = Date.FormatStyle().weekday(.abbreviated).month(.abbreviated).day()
-        format.locale = locale
-        format.timeZone = timeZone
-        let full = date.formatted(format)
+        var weekday = Date.FormatStyle().weekday(.abbreviated)
+        weekday.locale = locale
+        weekday.timeZone = timeZone
         var monthDay = Date.FormatStyle().month(.abbreviated).day()
         monthDay.locale = locale
         monthDay.timeZone = timeZone
-        let part = date.formatted(monthDay)
-        let glued = part.replacingOccurrences(of: " ", with: "\u{00A0}")
-        return full.replacingOccurrences(of: part, with: glued)
+        let glued = date.formatted(monthDay).replacingOccurrences(of: " ", with: "\u{00A0}")
+        return "\(date.formatted(weekday)), \(glued)"
     }
 }

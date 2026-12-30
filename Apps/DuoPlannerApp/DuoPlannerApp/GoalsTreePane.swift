@@ -7,6 +7,7 @@ struct GoalsTreePane: View {
     var period: PeriodKey
     var twoPanes: Bool
     @Environment(\.displayPosture) private var posture
+    @State private var pillOffset: CGFloat = 0
 
     var body: some View {
         let rows = GoalTreeOutline.rows(in: session.catalog)
@@ -16,15 +17,12 @@ struct GoalsTreePane: View {
             Text("Goals").font(twoPanes ? .largeTitle.bold() : .title.bold()).foregroundStyle(TodayInk.primary)
                 .accessibilityIdentifier("goals-pane-title").todayMeasured("goals-pane-title")
             pillStrip(rows: rows)
-            ScrollViewReader { proxy in
-                ScrollView {
-                    Group { if rows.isEmpty { empty } else { tree(rows, narrow: narrow) } }
-                        .frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, 16)
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .onAppear { if let anchor = router.goalsTreeScrollAnchor { proxy.scrollTo(anchor, anchor: .top) } }
-                .onChange(of: router.goalsTreeScrollAnchor) { _, anchor in if let anchor { proxy.scrollTo(anchor, anchor: .top) } }
+            ScrollView {
+                Group { if rows.isEmpty { empty } else { tree(rows, narrow: narrow) } }
+                    .frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, 16)
             }
+            .scrollPosition(id: $router.goalsTreeScrollAnchor, anchor: .top)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .padding(.horizontal, inset).padding(.top, 16)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).background(TabPlaceholderView.canvas)
@@ -40,9 +38,17 @@ struct GoalsTreePane: View {
             }
             .onChange(of: router.goalsTimeframe) { _, _ in pillProxy.scrollTo(selectedPill, anchor: .center) }
             .onAppear { pillProxy.scrollTo(selectedPill, anchor: .center) }
+            .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.x } action: { _, x in pillOffset = x }
         }
+        .overlay(alignment: .leading) { if pillOffset > 1 { fade(true, false) } }
+        .overlay(alignment: .trailing) { fade(false, twoPanes && posture.isNarrowTwoPane) }
         .frame(maxWidth: .infinity).frame(height: 44).clipped()
         .accessibilityElement(children: .contain).accessibilityIdentifier("goals-pills")
+    }
+
+    private func fade(_ leading: Bool, _ strong: Bool) -> some View {
+        LinearGradient(colors: [TabPlaceholderView.canvas.opacity(strong ? 1 : 0.85), .clear], startPoint: leading ? .leading : .trailing, endPoint: leading ? .trailing : .leading)
+            .frame(width: strong ? 28 : 16).allowsHitTesting(false).accessibilityHidden(true)
     }
 
     private var selectedPill: String {
@@ -70,7 +76,7 @@ struct GoalsTreePane: View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
                 if index > 0 { TodayInk.hairline.frame(height: 1) }
-                GoalsTreeRow(row: row, catalog: session.catalog, selected: router.selectedGoalID == row.goal.id, twoPanes: twoPanes, narrow: narrow, onSelect: { router.selectedGoalID = row.goal.id }, onStatus: { status in Task { await session.setStatus(row.goal, to: status, period: period) } })
+                GoalsTreeRow(row: row, catalog: session.catalog, selected: router.selectedGoalID == row.goal.id, twoPanes: twoPanes, narrow: narrow, onSelect: { router.selectGoal(id: row.goal.id) }, onStatus: { status in Task { await session.setStatus(row.goal, to: status, period: period) } })
             }
         }
         .padding(.horizontal, narrow ? 12 : 16).padding(.vertical, 8)

@@ -10,7 +10,13 @@ struct GoalStatusCircle: View {
     var body: some View {
         Menu {
             ForEach(GoalStatus.allCases, id: \.self) { value in
-                Button(TodayInk.statusName(value)) { onSelect(value) }
+                Button {
+                    onSelect(value)
+                } label: {
+                    if value == status { Label(TodayInk.statusName(value), systemImage: "checkmark") }
+                    else { Text(TodayInk.statusName(value)) }
+                }
+                .accessibilityLabel(TodayInk.statusName(value))
             }
         } label: {
             circleLabel

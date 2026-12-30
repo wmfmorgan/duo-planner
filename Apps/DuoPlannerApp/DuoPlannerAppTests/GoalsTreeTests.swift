@@ -57,6 +57,134 @@ struct GoalsTreeTests {
         #expect(fixture.measuredFrame("goals-select-placeholder") != nil)
     }
 
+    @Test func twoPaneSelectShowsInspectorAndChildTapSelectsChild() async throws {
+        let fixture = try await makeGoalsFixture(size: CGSize(width: 1024, height: 768), posture: .unfolded(
+            DisplayPosture.spreadLayout(contentBounds: CGRect(x: 0, y: 0, width: 1024, height: 768), division: nil)
+        ))
+        defer { fixture.host.close() }
+        let year = try #require(fixture.session.catalog.first { $0.title == "Seed Year" })
+        let quarter = try #require(fixture.session.catalog.first { $0.title == "Seed Quarter" })
+        fixture.router.selectGoal(id: year.id)
+        #expect(await fixture.waitUntilIdentifier("goals-inspector"))
+        #expect(await fixture.waitUntilIdentifier("goals-inspector-title"))
+        #expect(await fixture.waitUntilIdentifier("goals-child-row-\(quarter.id.uuidString)"))
+        #expect(fixture.router.path(for: .goals) == [.goalInspector(year.id)])
+        fixture.router.selectGoal(id: quarter.id)
+        #expect(fixture.router.selectedGoalID == quarter.id)
+        #expect(await fixture.waitUntilIdentifier("goals-inspector-title"))
+    }
+
+    @Test func onePanePushKeepsInspectorPathUntilPop() async throws {
+        let fixture = try await makeGoalsFixture(size: CGSize(width: 390, height: 844), posture: .folded)
+        defer { fixture.host.close() }
+        let year = try #require(fixture.session.catalog.first { $0.title == "Seed Year" })
+        fixture.router.selectGoal(id: year.id)
+        #expect(await fixture.waitUntilIdentifier("goals-inspector"))
+        #expect(fixture.router.path(for: .goals) == [.goalInspector(year.id)])
+        fixture.router.setPath([], for: .goals)
+        #expect(fixture.router.path(for: .goals).isEmpty)
+        #expect(fixture.router.selectedGoalID == year.id)
+        #expect(await fixture.waitUntilIdentifier("goals-pane-title"))
+    }
+
+    @Test func selectedRowKeepsTwelvePointSelectionBarGap() async throws {
+        let fixture = try await makeGoalsFixture(size: CGSize(width: 1024, height: 768), posture: .unfolded(
+            DisplayPosture.spreadLayout(contentBounds: CGRect(x: 0, y: 0, width: 1024, height: 768), division: nil)
+        ))
+        defer { fixture.host.close() }
+        let life = try #require(fixture.session.catalog.first { $0.title == "Seed Life" })
+        fixture.router.selectGoal(id: life.id)
+        #expect(await fixture.waitUntilIdentifier("goals-status-\(life.id.uuidString)"))
+        let row = try #require(fixture.measuredFrame("goals-tree-row-\(life.id.uuidString)"))
+        let circle = try #require(fixture.measuredFrame("goals-status-\(life.id.uuidString)"))
+        #expect(GoalsTreeRow.selectionBarGap == 12)
+        #expect(circle.minX >= row.minX + 12 - 0.5)
+        #expect(circle.width >= 44 - 0.01 && circle.height >= 44 - 0.01)
+    }
+
+    @Test func progressBarHidesWhenNarrowerThanThirtyTwoPoints() async throws {
+        #expect(GoalProgressView.minimumBarWidth == 32)
+        let wide = GoalsFrameBox()
+        let wideHost = try HostedTodaySpread(size: CGSize(width: 120, height: 44)) {
+            GoalProgressView(progress: 0.5, caption: "50%")
+                .frame(width: 120)
+                .onPreferenceChange(TodayFramePreferenceKey.self) { wide.values = $0 }
+        }
+        defer { wideHost.close() }
+        #expect(await waitUntil { wide.values["goals-progress-bar"] != nil })
+        let bar = try #require(wide.values["goals-progress-bar"])
+        #expect(bar.width >= 32 - 0.5)
+
+        let narrow = GoalsFrameBox()
+        let narrowHost = try HostedTodaySpread(size: CGSize(width: 40, height: 44)) {
+            GoalProgressView(progress: 0.5, caption: "50%")
+                .frame(width: 40)
+                .onPreferenceChange(TodayFramePreferenceKey.self) { narrow.values = $0 }
+        }
+        defer { narrowHost.close() }
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(narrow.values["goals-progress-bar"] == nil)
+    }
+
+    @Test func nilSessionShowsGoalsLoadingState() async throws {
+        let frames = GoalsFrameBox()
+        let host = try HostedTodaySpread(size: CGSize(width: 390, height: 844)) {
+            GoalsSessionPlaceholder()
+                .onPreferenceChange(TodayFramePreferenceKey.self) { frames.values = $0 }
+        }
+        defer { host.close() }
+        #expect(await waitUntil { frames.values["goals-session-loading"] != nil })
+    }
+
+    @Test func todayRowOpenSelectsGoalAndInspectorPath() async throws {
+        let fixture = try await makeGoalsFixture(size: CGSize(width: 1024, height: 768), posture: .unfolded(
+            DisplayPosture.spreadLayout(contentBounds: CGRect(x: 0, y: 0, width: 1024, height: 768), division: nil)
+        ))
+        defer { fixture.host.close() }
+        let day = try #require(fixture.session.catalog.first { $0.title == "Seed Day Parent" })
+        fixture.router.selectedTab = .today
+        fixture.router.openGoal(id: day.id)
+        #expect(fixture.router.selectedTab == .goals)
+        #expect(fixture.router.selectedGoalID == day.id)
+        #expect(fixture.router.path(for: .goals) == [.goalInspector(day.id)])
+        #expect(await fixture.waitUntilIdentifier("goals-inspector-title"))
+    }
+
+    @Test func postureAndTabSwitchesKeepSelectionPathAndScrollAnchor() async throws {
+        let fixture = try await makeGoalsFixture(size: CGSize(width: 1024, height: 768), posture: .unfolded(
+            DisplayPosture.spreadLayout(contentBounds: CGRect(x: 0, y: 0, width: 1024, height: 768), division: nil)
+        ))
+        defer { fixture.host.close() }
+        let year = try #require(fixture.session.catalog.first { $0.title == "Seed Year" })
+        fixture.router.selectGoal(id: year.id)
+        fixture.router.goalsTreeScrollAnchor = year.id.uuidString
+        fixture.router.selectedTab = .today
+        fixture.router.selectedTab = .goals
+        #expect(fixture.router.selectedGoalID == year.id)
+        #expect(fixture.router.path(for: .goals) == [.goalInspector(year.id)])
+        #expect(fixture.router.goalsTreeScrollAnchor == year.id.uuidString)
+        fixture.router.setPath([.goalInspector(year.id)], for: .goals)
+        #expect(await fixture.waitUntilIdentifier("goals-inspector"))
+    }
+
+    @Test func landscapeTwoPaneKeepsTwentyPointCardInsetAtCappedType() async throws {
+        let size = CGSize(width: 669, height: 444)
+        let layout = DisplayPosture.spreadLayout(contentBounds: CGRect(origin: .zero, size: size), division: nil)
+        let fixture = try await makeGoalsFixture(size: size, posture: .unfolded(layout), typeSize: .xxxLarge)
+        defer { fixture.host.close() }
+        #expect(await fixture.waitUntilIdentifier("goals-tree-card"))
+        let card = try #require(fixture.measuredFrame("goals-tree-card"))
+        if layout.first.width < 320 {
+            #expect(card.maxX <= layout.first.maxX - 20 + 1)
+            #expect(card.minX >= layout.first.minX + 20 - 1)
+        }
+        let year = try #require(fixture.session.catalog.first { $0.title == "Seed Year" })
+        fixture.router.selectGoal(id: year.id)
+        #expect(await fixture.waitUntilIdentifier("goals-inspector"))
+        let title = try #require(fixture.measuredFrame("goals-inspector-title"))
+        #expect(title.maxX <= layout.second.maxX - 20 + 1)
+    }
+
     @Test func narrowTwoPaneUsesEightPointIndentCappedAtTwentyFour() async throws {
         let size = CGSize(width: 444, height: 669)
         let layout = DisplayPosture.spreadLayout(contentBounds: CGRect(origin: .zero, size: size), division: nil)
@@ -102,6 +230,7 @@ private struct GoalsFixture {
     var session: SpreadSession
     var frames: GoalsFrameBox
     var container: ModelContainer
+    var router: PlannerRouter
 
     func waitUntilIdentifier(_ identifier: String) async -> Bool {
         await waitUntil { self.frames.values[identifier] != nil }
@@ -144,7 +273,7 @@ private func makeGoalsFixture(size: CGSize, posture: DisplayPosture, typeSize: D
             .goalsFixtureTypeSize(typeSize)
             .onPreferenceChange(TodayFramePreferenceKey.self) { frames.values = $0 }
     }
-    return GoalsFixture(host: host, session: session, frames: frames, container: container)
+    return GoalsFixture(host: host, session: session, frames: frames, container: container, router: router)
 }
 
 private extension View {

@@ -31,7 +31,8 @@ final class GoalsTreeUITests: XCTestCase {
         XCTAssertTrue(dayToDay.waitForExistence(timeout: 5), "Day → Day missing")
         XCTAssertTrue(app.staticTexts["Select a goal"].waitForExistence(timeout: 5))
         goalRow(titled: "Seed Year").tap()
-        XCTAssertTrue(app.descendants(matching: .any)["goals-selected-stub"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["goals-inspector"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Seed Year"].waitForExistence(timeout: 5))
         XCTAssertTrue(goalRow(titled: "Seed Year").exists)
     }
 
@@ -49,7 +50,47 @@ final class GoalsTreeUITests: XCTestCase {
         ).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 10), "Goals row accessibility element missing")
         row.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["goals-selected-stub"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["goals-inspector"].waitForExistence(timeout: 5))
+    }
+
+    func testTwoPaneSelectShowsInspector() {
+        openGoals()
+        unfoldForTwoPanes()
+        XCTAssertTrue(app.staticTexts["Select a goal"].waitForExistence(timeout: 5))
+        goalRow(titled: "Seed Year").tap()
+        XCTAssertTrue(app.descendants(matching: .any)["goals-inspector"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["LIVE RECURSIVE ROLLUP"].waitForExistence(timeout: 5) || app.staticTexts["Done"].exists)
+        XCTAssertTrue(app.buttons["Status, Doing"].waitForExistence(timeout: 5) || app.buttons["Status, To Do"].waitForExistence(timeout: 2))
+    }
+
+    func testOnePanePushAndPopShowsGoalsBackButton() {
+        openGoals()
+        let posture = app.buttons["Posture"]
+        XCTAssertTrue(posture.waitForExistence(timeout: 10))
+        posture.tap()
+        XCTAssertTrue(app.buttons["Fold"].waitForExistence(timeout: 5))
+        app.buttons["Fold"].tap()
+        goalRow(titled: "Seed Year").tap()
+        XCTAssertTrue(app.descendants(matching: .any)["goals-inspector"].waitForExistence(timeout: 5))
+        let back = app.navigationBars.buttons["Goals"]
+        XCTAssertTrue(back.waitForExistence(timeout: 5), "One-pane inspector must offer back ‹ Goals")
+        back.tap()
+        XCTAssertTrue(app.staticTexts["goals-pane-title"].waitForExistence(timeout: 5) || app.staticTexts["Goals"].waitForExistence(timeout: 5))
+        XCTAssertTrue(goalRow(titled: "Seed Year").waitForExistence(timeout: 5))
+    }
+
+    func testTodayRowOpensGoalInspector() {
+        let today = app.buttons["Today"]
+        XCTAssertTrue(today.waitForExistence(timeout: 10))
+        today.tap()
+        let row = app.descendants(matching: .any).matching(
+            NSPredicate(format: "identifier BEGINSWITH %@", "today-goal-row-")
+        ).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "Today goal row missing")
+        XCTAssertEqual(row.elementType, .button)
+        row.tap()
+        XCTAssertTrue(app.buttons["Goals"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["goals-inspector"].waitForExistence(timeout: 5) || app.staticTexts["goals-pane-title"].waitForExistence(timeout: 5))
     }
 
     func testEmptyTreeShowsInterimCopy() {

@@ -17,6 +17,7 @@ struct GoalsTreeRow: View {
             .accessibilityIdentifier(rowID).id(row.goal.id.uuidString)
     }
 
+    static let selectionBarGap: CGFloat = 12
     private var rowID: String { "goals-tree-row-\(row.goal.id.uuidString)" }
     private var indent: CGFloat { CGFloat(GoalTreeOutline.indent(depth: row.depth, narrow: narrow)) }
     private var showsSelection: Bool { selected && twoPanes }
@@ -32,6 +33,7 @@ struct GoalsTreeRow: View {
             Group { if narrow { narrowBody(snap: snap) } else { wideBody(snap: snap) } }
                 .frame(maxWidth: .infinity, alignment: .leading).todayMeasured(rowID)
         }
+        .padding(.leading, showsSelection ? GoalsTreeRow.selectionBarGap : 0)
         .padding(.vertical, 8).frame(maxWidth: .infinity, alignment: .leading)
         .background(showsSelection ? TodayInk.keepAllTint : Color.clear)
         .overlay(alignment: .leading) { if showsSelection { TodayInk.accent.frame(width: 4) } }

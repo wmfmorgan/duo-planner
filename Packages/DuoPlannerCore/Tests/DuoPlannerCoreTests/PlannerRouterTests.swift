@@ -150,7 +150,7 @@ import Testing
     #expect(router.navStack[0].selectedGoalID == priorID)
     #expect(router.navStack[0].scrollAnchor == "spread-anchor")
     #expect(router.path(for: .tasks).count == 1)
-    #expect(router.path(for: .goals).isEmpty)
+    #expect(router.path(for: .goals) == [.goalInspector(openedID)])
 
     router.back()
     #expect(router.selectedTab == .tasks)
@@ -197,6 +197,39 @@ import Testing
     router.back()
     #expect(router.selectedTab == .goals)
     #expect(router.activeSpread == quarter)
+}
+
+@MainActor
+@Test func selectGoalSetsSelectionAndSingleDepthInspectorPath() {
+    let router = PlannerRouter(selectedTab: .goals)
+    let first = UUID()
+    let second = UUID()
+    router.selectGoal(id: first)
+    #expect(router.selectedGoalID == first)
+    #expect(router.path(for: .goals) == [.goalInspector(first)])
+    router.selectGoal(id: second)
+    #expect(router.selectedGoalID == second)
+    #expect(router.path(for: .goals) == [.goalInspector(second)])
+    router.setPath([], for: .goals)
+    #expect(router.path(for: .goals).isEmpty)
+    #expect(router.selectedGoalID == second)
+    router.selectedTab = .today
+    router.selectedTab = .goals
+    #expect(router.selectedGoalID == second)
+    #expect(router.path(for: .goals).isEmpty)
+}
+
+@MainActor
+@Test func openGoalPushesInspectorPathAndKeepsItAcrossTabSwitches() {
+    let router = PlannerRouter()
+    let goalID = UUID()
+    router.openGoal(id: goalID)
+    #expect(router.selectedTab == .goals)
+    #expect(router.selectedGoalID == goalID)
+    #expect(router.path(for: .goals) == [.goalInspector(goalID)])
+    router.selectedTab = .today
+    #expect(router.selectedGoalID == goalID)
+    #expect(router.path(for: .goals) == [.goalInspector(goalID)])
 }
 
 @MainActor

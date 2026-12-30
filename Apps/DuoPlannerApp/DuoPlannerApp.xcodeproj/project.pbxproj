@@ -78,6 +78,7 @@
 		A10000000000000000000133 /* GoalsTreeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000132 /* GoalsTreeTests.swift */; };
 		A10000000000000000000135 /* GoalsTreeUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000134 /* GoalsTreeUITests.swift */; };
 		A10000000000000000000137 /* GoalProgressView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000136 /* GoalProgressView.swift */; };
+		A10000000000000000000139 /* GoalInspectorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000138 /* GoalInspectorView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -171,6 +172,7 @@
 		A10000000000000000000132 /* GoalsTreeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoalsTreeTests.swift; sourceTree = "<group>"; };
 		A10000000000000000000134 /* GoalsTreeUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoalsTreeUITests.swift; sourceTree = "<group>"; };
 		A10000000000000000000136 /* GoalProgressView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoalProgressView.swift; sourceTree = "<group>"; };
+		A10000000000000000000138 /* GoalInspectorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoalInspectorView.swift; sourceTree = "<group>"; };
 		A10000000000000000000070 /* DuoPlannerApp-InfoAdditions.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "DuoPlannerApp-InfoAdditions.plist"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -231,6 +233,7 @@
 				A100000000000000000000F9 /* TodayInk.swift */,
 				A10000000000000000000124 /* GoalStatusCircle.swift */,
 				A10000000000000000000136 /* GoalProgressView.swift */,
+				A10000000000000000000138 /* GoalInspectorView.swift */,
 				A10000000000000000000130 /* GoalsSpreadView.swift */,
 				A10000000000000000000128 /* GoalsTreePane.swift */,
 				A10000000000000000000126 /* GoalsTreeRow.swift */,
@@ -476,6 +479,7 @@
 				A100000000000000000000F8 /* TodayInk.swift in Sources */,
 				A10000000000000000000125 /* GoalStatusCircle.swift in Sources */,
 				A10000000000000000000137 /* GoalProgressView.swift in Sources */,
+				A10000000000000000000139 /* GoalInspectorView.swift in Sources */,
 				A10000000000000000000131 /* GoalsSpreadView.swift in Sources */,
 				A10000000000000000000129 /* GoalsTreePane.swift in Sources */,
 				A10000000000000000000127 /* GoalsTreeRow.swift in Sources */,
