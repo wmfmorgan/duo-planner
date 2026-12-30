@@ -27,7 +27,7 @@ struct GoalsTreePane: View {
             }
         }
         .padding(.horizontal, inset).padding(.top, 16)
-        .background(TabPlaceholderView.canvas)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).background(TabPlaceholderView.canvas)
     }
 
     private func pillStrip(rows: [GoalTreeRow]) -> some View {
@@ -41,7 +41,7 @@ struct GoalsTreePane: View {
             .onChange(of: router.goalsTimeframe) { _, _ in pillProxy.scrollTo(selectedPill, anchor: .center) }
             .onAppear { pillProxy.scrollTo(selectedPill, anchor: .center) }
         }
-        .frame(height: 44).clipped()
+        .frame(maxWidth: .infinity).frame(height: 44).clipped()
         .accessibilityElement(children: .contain).accessibilityIdentifier("goals-pills")
     }
 

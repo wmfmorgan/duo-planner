@@ -10,8 +10,8 @@ struct GoalProgressView: View {
         HStack(spacing: 6) {
             bar
             Text(caption).font(.footnote).monospacedDigit().foregroundStyle(TodayInk.secondary)
-                .lineLimit(1).fixedSize(horizontal: true, vertical: false)
-        }.fixedSize(horizontal: true, vertical: false)
+                .lineLimit(1)
+        }
     }
 
     private var bar: some View {

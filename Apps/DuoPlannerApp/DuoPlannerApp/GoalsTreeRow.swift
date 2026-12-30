@@ -61,14 +61,14 @@ struct GoalsTreeRow: View {
 
     private var levelChip: some View {
         TodayCopy.text(GoalTreeOutline.levelLabel(for: row)).font(.caption.weight(.semibold)).foregroundStyle(TodayInk.secondary)
-            .fixedSize(horizontal: true, vertical: false).padding(.horizontal, 6).padding(.vertical, 2)
+            .padding(.horizontal, 6).padding(.vertical, 2)
             .background(TodayInk.quietFill, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
     }
 
     private var title: some View {
         Text(row.goal.title).font(.body.weight(.medium)).foregroundStyle(row.goal.status == .cancelled ? TodayInk.tertiary : TodayInk.primary)
             .strikethrough(row.goal.status == .cancelled).multilineTextAlignment(.leading)
-            .lineLimit(nil).fixedSize(horizontal: false, vertical: true)
+            .lineLimit(nil).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
     }
 
     @ViewBuilder private func rollup(snap: GoalRollup) -> some View {
@@ -76,6 +76,6 @@ struct GoalsTreeRow: View {
             if snap.hasActiveDescendants { GoalProgressView(progress: snap.progress, caption: "\(snap.percent)%") }
             else if row.goal.status == .done { Text("Done").font(.footnote).foregroundStyle(TodayInk.complete) }
             else { Text("\(snap.percent)%").font(.footnote).monospacedDigit().foregroundStyle(TodayInk.secondary).lineLimit(1) }
-        }.fixedSize(horizontal: true, vertical: false)
+        }
     }
 }
