@@ -39,7 +39,8 @@ struct GoalsSpreadView: View {
             .accessibilityIdentifier("goals-selected-stub")
         } else {
             Text("Select a goal").font(.headline).foregroundStyle(TodayInk.secondary)
-                .frame(maxWidth: .infinity, maxHeight: .infinity).accessibilityIdentifier("goals-select-placeholder")
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .accessibilityIdentifier("goals-select-placeholder").todayMeasured("goals-select-placeholder")
         }
     }
 }

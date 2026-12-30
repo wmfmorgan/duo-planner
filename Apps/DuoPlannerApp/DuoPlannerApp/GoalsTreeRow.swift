@@ -11,31 +11,30 @@ struct GoalsTreeRow: View {
     var onStatus: (GoalStatus) -> Void
 
     var body: some View {
-        Button(action: onSelect) { rowChrome }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .contain).accessibilityLabel(voiceLabel)
-        .accessibilityValue("level \(row.depth + 1)")
-        .accessibilityAction(named: "Mark To Do") { onStatus(.toDo) }
-        .accessibilityAction(named: "Mark Doing") { onStatus(.doing) }
-        .accessibilityAction(named: "Mark Done") { onStatus(.done) }
-        .accessibilityAction(named: "Mark Cancelled") { onStatus(.cancelled) }
-        .accessibilityIdentifier("goals-tree-row-\(row.goal.id.uuidString)")
-        .todayMeasured("goals-tree-row-\(row.goal.id.uuidString)").id(row.goal.id.uuidString)
+        rowChrome
+            .accessibilityElement(children: .contain).accessibilityLabel(voiceLabel)
+            .accessibilityValue("level \(row.depth + 1)")
+            .accessibilityAction(named: "Mark To Do") { onStatus(.toDo) }
+            .accessibilityAction(named: "Mark Doing") { onStatus(.doing) }
+            .accessibilityAction(named: "Mark Done") { onStatus(.done) }
+            .accessibilityAction(named: "Mark Cancelled") { onStatus(.cancelled) }
     }
 
+    private var rowID: String { "goals-tree-row-\(row.goal.id.uuidString)" }
     private var indent: CGFloat { CGFloat(GoalTreeOutline.indent(depth: row.depth, narrow: narrow)) }
     private var showsSelection: Bool { selected && twoPanes }
     private var selectionFill: Color { showsSelection ? TodayInk.keepAllTint : Color.clear }
 
     private var rowChrome: some View {
-        rowContent.padding(.leading, indent).padding(.vertical, 8)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(selectionFill)
-            .overlay(alignment: .leading) { selectionBar }
-    }
-
-    private var rowContent: some View {
-        Group { if narrow { narrowBody } else { wideBody } }
+        HStack(alignment: .top, spacing: 0) {
+            Color.clear.frame(width: indent)
+            Group { if narrow { narrowBody } else { wideBody } }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityIdentifier(rowID).todayMeasured(rowID).id(rowID)
+        }
+        .padding(.vertical, 8).frame(maxWidth: .infinity, alignment: .leading)
+        .background(selectionFill)
+        .overlay(alignment: .leading) { selectionBar }
     }
 
     private var selectionBar: some View {
@@ -46,12 +45,13 @@ struct GoalsTreeRow: View {
         HStack(alignment: .top, spacing: 8) {
             circle
             HStack(alignment: .firstTextBaseline, spacing: 8) { levelChip; title; Spacer(minLength: 8); rollup }
+                .contentShape(Rectangle()).onTapGesture(perform: onSelect)
         }
     }
 
     private var narrowBody: some View {
         VStack(alignment: .leading, spacing: 6) {
-            title
+            title.contentShape(Rectangle()).onTapGesture(perform: onSelect)
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .center, spacing: 8) { circle; levelChip; rollup }
                 VStack(alignment: .leading, spacing: 4) { HStack { circle; rollup }; levelChip }
@@ -76,8 +76,7 @@ struct GoalsTreeRow: View {
     }
 
     private var title: some View {
-        Text(row.goal.title).font(.body.weight(.medium))
-            .foregroundStyle(titleInk)
+        Text(row.goal.title).font(.body.weight(.medium)).foregroundStyle(titleInk)
             .strikethrough(row.goal.status == .cancelled).fixedSize(horizontal: false, vertical: true)
     }
 
