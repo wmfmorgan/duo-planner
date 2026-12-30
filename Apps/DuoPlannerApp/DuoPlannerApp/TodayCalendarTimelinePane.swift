@@ -44,7 +44,7 @@ struct TodayCalendarTimelinePane: View {
             } else if !allDay.isEmpty { allDayStrip(allDay) }
             hourGrid(range: range, placed: placed)
         }
-        .padding(16)
+        .padding(narrowTwoPane ? 8 : 16)
         return Group {
             if embedsInParentScroll {
                 content
@@ -57,6 +57,7 @@ struct TodayCalendarTimelinePane: View {
             }
         }
         .todayCard()
+        .clipped()
         .accessibilityIdentifier("today-calendar-timeline").todayMeasured("today-calendar-timeline")
     }
 
@@ -82,18 +83,28 @@ struct TodayCalendarTimelinePane: View {
     private func hourGrid(range: CalendarTimelineLayout.HourRange, placed: [CalendarTimelineLayout.TimedPlacement]) -> some View {
         let hourHeight = CGFloat(CalendarTimelineLayout.hourHeight)
         let height = CGFloat(range.hourCount) * hourHeight
-        return HStack(alignment: .top, spacing: 8) {
+        let gutter: CGFloat = narrowTwoPane ? 0 : 44
+        return HStack(alignment: .top, spacing: narrowTwoPane ? 0 : 8) {
             VStack(alignment: .trailing, spacing: 0) {
                 ForEach(range.startHour..<range.endHour, id: \.self) { hour in
                     Text(Self.hourLabel(hour)).font(.caption2).monospacedDigit().foregroundStyle(CalendarInk.secondary)
                         .frame(height: hourHeight, alignment: .top)
                 }
-            }.frame(width: 44)
+            }
+            .frame(width: gutter)
+            .opacity(narrowTwoPane ? 0 : 1)
+            .accessibilityHidden(narrowTwoPane)
             GeometryReader { proxy in
                 ZStack(alignment: .topLeading) {
                     VStack(spacing: 0) {
-                        ForEach(range.startHour..<range.endHour, id: \.self) { _ in
-                            CalendarInk.hairline.frame(height: 1).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                        ForEach(range.startHour..<range.endHour, id: \.self) { hour in
+                            ZStack(alignment: .topLeading) {
+                                CalendarInk.hairline.frame(height: 1).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                                Text(Self.hourLabel(hour)).font(.caption2).monospacedDigit().foregroundStyle(CalendarInk.secondary)
+                                    .opacity(narrowTwoPane ? 1 : 0)
+                                    .accessibilityHidden(!narrowTwoPane)
+                            }
+                            .frame(height: hourHeight, alignment: .top)
                         }
                     }
                     if let y = CalendarTimelineLayout.nowOffset(now: now, range: range) {
@@ -119,9 +130,10 @@ struct TodayCalendarTimelinePane: View {
         return HStack(alignment: .top, spacing: 6) {
             event.bar.frame(width: 4)
             VStack(alignment: .leading, spacing: 2) {
-                Text(Self.timeText(event, calendar: calendar)).font(.caption2).monospacedDigit().foregroundStyle(CalendarInk.secondary)
-                    .lineLimit(2)
-                    .fixedSize(horizontal: false, vertical: true)
+                Text(narrowTwoPane ? Self.compactTimeText(event, calendar: calendar) : Self.timeText(event, calendar: calendar))
+                    .font(.caption2).monospacedDigit().foregroundStyle(CalendarInk.secondary)
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
                     .todayMeasured("today-event-time-\(event.id)")
                 Text(event.title).font(.caption.weight(.medium)).foregroundStyle(CalendarInk.primary)
                     .lineLimit(2)
@@ -187,6 +199,13 @@ struct TodayCalendarTimelinePane: View {
         style.locale = calendar.locale ?? .current
         style.timeZone = calendar.timeZone
         return "\(event.start.formatted(style)) to \(event.end.formatted(style))"
+    }
+
+    static func compactTimeText(_ event: CalendarEventItem, calendar: Calendar) -> String {
+        var style = Date.FormatStyle(date: .omitted, time: .shortened)
+        style.locale = calendar.locale ?? .current
+        style.timeZone = calendar.timeZone
+        return event.start.formatted(style)
     }
 
     static func hourLabel(_ hour: Int) -> String {

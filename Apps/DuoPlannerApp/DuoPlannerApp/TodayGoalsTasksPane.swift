@@ -137,7 +137,7 @@ struct TodayGoalsTasksPane: View {
                     goalRow(goal)
                 }
             }
-            .padding(16).todayCard().accessibilityIdentifier("today-goals-card").todayMeasured("today-goals-card")
+            .padding(.horizontal, narrowTwoPane ? 4 : 16).padding(.vertical, 16).todayCard().accessibilityIdentifier("today-goals-card").todayMeasured("today-goals-card")
         }
     }
 
@@ -200,7 +200,9 @@ struct TodayGoalsTasksPane: View {
                 }
                 if goal.status == .cancelled { Text("Excluded from rollup").font(.footnote).foregroundStyle(TodayInk.tertiary) }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, 8)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(goalLabel(goal, progress: progress, descendants: descendants, domain: domain))
@@ -227,7 +229,9 @@ struct TodayGoalsTasksPane: View {
         } label: {
             Image(systemName: TodayInk.symbol(goal.status)).font(.system(size: 22))
                 .foregroundStyle(TodayInk.statusTint(goal.status))
-                .frame(width: 22, height: 22).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+                .frame(width: 22, height: 22)
+                .frame(minWidth: narrowTwoPane ? 22 : 44, minHeight: 44)
+                .contentShape(Rectangle().inset(by: narrowTwoPane ? -11 : 0))
         } primaryAction: {
             Task { await apply(goal, goal.status == .done || goal.status == .cancelled ? .toDo : .done) }
         }
@@ -241,6 +245,7 @@ struct TodayGoalsTasksPane: View {
             TodayCopy.text(domain.rawValue.capitalized).font(.caption.weight(.semibold)).foregroundStyle(colors.text)
                 .lineLimit(1)
                 .truncationMode(.tail)
+                .fixedSize(horizontal: true, vertical: false)
                 .padding(.horizontal, 8).padding(.vertical, 4).background(colors.fill, in: Capsule())
                 .accessibilityIdentifier("today-goal-domain-\(goalID.uuidString)").todayMeasured("today-goal-domain-\(goalID.uuidString)")
         }

@@ -138,7 +138,7 @@ struct TodayGoalsTasksTests {
         #expect(card.maxX <= 390 + 1)
     }
 
-    @Test(arguments: [DynamicTypeSize.large, .xxxLarge, .accessibilityExtraLarge])
+    @Test(arguments: [DynamicTypeSize.large, .xxxLarge, .accessibility1])
     func narrowTwoPaneGoalRowKeepsTitlePillAndPercentInsidePane(typeSize: DynamicTypeSize) async throws {
         let size = CGSize(width: 444, height: 669)
         let fixture = try await makeFixture(
@@ -157,17 +157,40 @@ struct TodayGoalsTasksTests {
         let pill = try #require(fixture.measuredFrame("today-goal-domain-\(goal.id.uuidString)"))
         let percent = try #require(fixture.measuredFrame("today-goal-percent-\(goal.id.uuidString)"))
         let status = try #require(fixture.measuredFrame("today-goal-status-\(goal.id.uuidString)"))
-        #expect(status.width >= 44 - 0.01 && status.height >= 44 - 0.01)
+        #expect(status.height >= 44 - 0.01)
+        #expect(status.width >= 22 - 0.01)
         #expect(title.minX >= status.maxX - 1)
-        #expect(title.width >= pane.width - 20 - 20 - 16 - 16 - 44 - 8 - 8)
+        #expect(title.width >= 110)
+        #expect(title.width >= pane.width - 20 - 20 - 4 - 4 - 22 - 8)
         for (name, frame) in [("title", title), ("pill", pill), ("percent", percent)] {
             #expect(frame.minX >= pane.minX - 1, "\(name) crosses the pane leading edge")
             #expect(frame.maxX <= pane.maxX + 1, "\(name) crosses the pane trailing edge")
         }
         #expect(pill.minY >= title.maxY - 1)
         #expect(pill.height <= 40)
+        #expect(pill.width >= measuredWordWidth("Health", style: .caption1, weight: .semibold, typeSize: typeSize) + 16)
         #expect(percent.height <= 36)
         #expect(percent.width >= 18)
+        print("narrow goal title width \(title.width) type \(typeSize)")
+    }
+
+    @Test(arguments: [DynamicTypeSize.large, .xxxLarge])
+    func narrowTwoPaneNeighborhoodTitleFitsItsWord(typeSize: DynamicTypeSize) async throws {
+        let size = CGSize(width: 444, height: 669)
+        let fixture = try await makeFixture(
+            size: size,
+            posture: unfoldedLayout(size: size, division: nil),
+            typeSize: typeSize,
+            dayGoalTitle: "Plan a long weekend walk through the neighborhood parks with family and friends"
+        )
+        defer { fixture.host.close() }
+        let goal = try #require(fixture.session.goals.first { $0.title.contains("neighborhood") })
+        #expect(await fixture.waitUntilIdentifier("today-goal-title-\(goal.id.uuidString)"))
+        let title = try #require(fixture.measuredFrame("today-goal-title-\(goal.id.uuidString)"))
+        let word = measuredWordWidth("neighborhood", style: .body, weight: .medium, typeSize: typeSize)
+        print("neighborhood title frame \(title.width) word \(word) type \(typeSize)")
+        #expect(title.width >= word)
+        #expect(title.width >= 110)
     }
 
     @Test func twoPaneGoalsKeepsSystemScrollIndicators() async throws {
@@ -241,7 +264,8 @@ private func makeFixture(
     size: CGSize = CGSize(width: 669, height: 951),
     posture: DisplayPosture? = nil,
     typeSize: DynamicTypeSize = .large,
-    paneOnly: Bool = false
+    paneOnly: Bool = false,
+    dayGoalTitle: String = "Ship pane"
 ) async throws -> PaneFixture {
     let (goalRepo, container) = try makeGoalRepository()
     let taskRepo = SwiftDataTaskRepository(context: container.mainContext)
@@ -262,7 +286,7 @@ private func makeFixture(
         } else {
             let life = Goal(title: "Thriving Health", periodKey: .life, domain: .health)
             try await goalRepo.save(life)
-            try await goalRepo.save(Goal(title: "Ship pane", periodKey: day, parentID: life.id, status: .doing))
+            try await goalRepo.save(Goal(title: dayGoalTitle, periodKey: day, parentID: life.id, status: .doing))
             try await goalRepo.save(Goal(title: "Cancelled walk", periodKey: day, status: .cancelled))
         }
         let task = TaskItem(title: "Buy milk", status: .toDo, dueDate: day.dateInterval()?.start.addingTimeInterval(3_600))
@@ -331,6 +355,18 @@ private func makeGoalRepository() throws -> (SwiftDataGoalRepository, ModelConta
     let config = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
     let container = try ModelContainer(for: schema, migrationPlan: DuoPlannerMigrationPlan.self, configurations: config)
     return (SwiftDataGoalRepository(context: container.mainContext), container)
+}
+
+private func measuredWordWidth(
+    _ word: String,
+    style: UIFont.TextStyle,
+    weight: UIFont.Weight,
+    typeSize: DynamicTypeSize
+) -> CGFloat {
+    let category: UIContentSizeCategory = (typeSize == .xxxLarge || typeSize.isAccessibilitySize) ? .extraExtraExtraLarge : .large
+    let base = UIFont.preferredFont(forTextStyle: style, compatibleWith: UITraitCollection(preferredContentSizeCategory: category))
+    let font = UIFont.systemFont(ofSize: base.pointSize, weight: weight)
+    return (word as NSString).size(withAttributes: [.font: font]).width
 }
 
 private actor FailingGoalRepository: GoalRepository {

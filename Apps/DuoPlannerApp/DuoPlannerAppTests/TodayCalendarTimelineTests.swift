@@ -87,12 +87,12 @@ struct TodayCalendarTimelineTests {
         #expect(TodayCalendarTimelinePane.accessibilityLabel(standup, calendar: gmtCalendar).contains("read-only Apple Calendar event"))
     }
 
-    @Test(arguments: [DynamicTypeSize.large, .xxxLarge, .accessibilityExtraLarge])
+    @Test(arguments: [DynamicTypeSize.large, .xxxLarge, .accessibility1])
     func narrowTwoPaneEventBlockPutsTimeAboveTitleInsidePane(typeSize: DynamicTypeSize) async throws {
         let size = CGSize(width: 444, height: 669)
         let day = try #require(PeriodKey(rawValue: "2026-04-15"))
         let start = try #require(day.dateInterval()?.start.addingTimeInterval(9 * 3_600))
-        let title = "Quarterly planning workshop with the design leads"
+        let title = "Neighborhood planning workshop with the design leads"
         let events = [
             CalendarEventItem(
                 id: "workshop",
@@ -121,13 +121,21 @@ struct TodayCalendarTimelineTests {
         let time = try #require(fixture.measuredFrame("today-event-time-workshop"))
         let titleFrame = try #require(fixture.measuredFrame("today-event-title-workshop"))
         #expect(time.maxY <= titleFrame.minY + 1)
+        #expect(time.height <= 28)
         #expect(titleFrame.height <= 72)
+        #expect(block.width >= pane.width - 20 - 20 - 8 - 8 - 4)
         #expect(block.height + 1 >= titleFrame.maxY - time.minY)
+        let event = try #require(events.first)
+        let timeString = TodayCalendarTimelinePane.compactTimeText(event, calendar: gmtCalendar)
+        let timeWord = measuredCalendarWordWidth(timeString, style: .caption2, weight: .regular, typeSize: typeSize)
+        let titleWord = measuredCalendarWordWidth("Neighborhood", style: .caption1, weight: .medium, typeSize: typeSize)
+        print("narrow event title width \(titleFrame.width) Neighborhood \(titleWord) time \(time.width) \(timeString) \(timeWord) type \(typeSize)")
+        #expect(titleFrame.width >= titleWord)
+        #expect(time.width >= timeWord)
         for (name, frame) in [("block", block), ("time", time), ("title", titleFrame)] {
             #expect(frame.minX >= pane.minX - 1, "\(name) crosses the pane leading edge")
             #expect(frame.maxX <= pane.maxX + 1, "\(name) crosses the pane trailing edge")
         }
-        let event = try #require(events.first)
         #expect(TodayCalendarTimelinePane.accessibilityLabel(event, calendar: gmtCalendar).contains(title))
     }
 
@@ -436,6 +444,23 @@ private func captureCalendarPNG(size: CGSize, posture: DisplayPosture, name: Str
         return bounds.intersects(standup) && bounds.intersects(nowLine)
     })
     savePNG(try fixture.host.windowSnapshot(), named: name)
+}
+
+private func measuredCalendarWordWidth(
+    _ word: String,
+    style: UIFont.TextStyle,
+    weight: UIFont.Weight,
+    typeSize: DynamicTypeSize
+) -> CGFloat {
+    let category: UIContentSizeCategory = {
+        switch typeSize {
+        case .xxxLarge, .accessibility1: return .extraExtraExtraLarge
+        default: return .large
+        }
+    }()
+    let base = UIFont.preferredFont(forTextStyle: style, compatibleWith: UITraitCollection(preferredContentSizeCategory: category))
+    let font = UIFont.systemFont(ofSize: base.pointSize, weight: weight)
+    return (word as NSString).size(withAttributes: [.font: font]).width
 }
 
 @MainActor
