@@ -139,7 +139,7 @@ struct TodayGoalsTasksPane: View {
                     goalRow(goal)
                 }
             }
-            .padding(.horizontal, narrowTwoPane ? 0 : 16).padding(.vertical, 16).todayCard().accessibilityIdentifier("today-goals-card").todayMeasured("today-goals-card")
+            .padding(.horizontal, narrowTwoPane ? 12 : 16).padding(.vertical, 16).todayCard().accessibilityIdentifier("today-goals-card").todayMeasured("today-goals-card")
         }
     }
 
@@ -177,33 +177,59 @@ struct TodayGoalsTasksPane: View {
         let descendants = GoalCascade.descendants(of: goal.id, in: session.catalog)
         let cancelled = descendants.filter { $0.status == .cancelled }.count
         let domain = GoalCascade.resolvedDomain(of: goal.id, in: session.catalog)
-        return HStack(alignment: .top, spacing: narrowTwoPane ? 0 : 8) {
-            statusMenu(goal)
-            VStack(alignment: .leading, spacing: 6) {
-                goalTitle(goal)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .accessibilityIdentifier("today-goal-title-\(goal.id.uuidString)")
-                    .todayMeasured("today-goal-title-\(goal.id.uuidString)")
-                ViewThatFits(in: .horizontal) {
-                    HStack(alignment: .center, spacing: 8) {
-                        domainPill(domain, goalID: goal.id)
-                        if goal.status != .cancelled {
-                            progressLine(goal: goal, progress: progress, descendants: descendants, cancelled: cancelled)
-                        }
-                    }
-                    VStack(alignment: .leading, spacing: 4) {
-                        domainPill(domain, goalID: goal.id)
-                        if goal.status != .cancelled {
-                            progressLine(goal: goal, progress: progress, descendants: descendants, cancelled: cancelled)
-                        }
-                    }
-                }
-                if let path = ancestorPath(goal) {
-                    Text(path).font(.footnote).foregroundStyle(TodayInk.tertiary).fixedSize(horizontal: false, vertical: true)
-                }
-                if goal.status == .cancelled { Text("Excluded from rollup").font(.footnote).foregroundStyle(TodayInk.tertiary) }
-            }
+        let title = goalTitle(goal)
             .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityIdentifier("today-goal-title-\(goal.id.uuidString)")
+            .todayMeasured("today-goal-title-\(goal.id.uuidString)")
+        let meta = ViewThatFits(in: .horizontal) {
+            HStack(alignment: .center, spacing: 8) {
+                domainPill(domain, goalID: goal.id)
+                if goal.status != .cancelled {
+                    progressLine(goal: goal, progress: progress, descendants: descendants, cancelled: cancelled)
+                }
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                domainPill(domain, goalID: goal.id)
+                if goal.status != .cancelled {
+                    progressLine(goal: goal, progress: progress, descendants: descendants, cancelled: cancelled)
+                }
+            }
+        }
+        return Group {
+            if narrowTwoPane {
+                VStack(alignment: .leading, spacing: 6) {
+                    title
+                    ViewThatFits(in: .horizontal) {
+                        HStack(alignment: .center, spacing: 8) {
+                            statusMenu(goal)
+                            domainPill(domain, goalID: goal.id)
+                            if goal.status != .cancelled {
+                                progressLine(goal: goal, progress: progress, descendants: descendants, cancelled: cancelled)
+                            }
+                        }
+                        VStack(alignment: .leading, spacing: 4) {
+                            HStack(alignment: .center, spacing: 8) {
+                                statusMenu(goal)
+                                if goal.status != .cancelled {
+                                    progressLine(goal: goal, progress: progress, descendants: descendants, cancelled: cancelled)
+                                }
+                            }
+                            domainPill(domain, goalID: goal.id)
+                        }
+                    }
+                    goalExtras(goal)
+                }
+            } else {
+                HStack(alignment: .top, spacing: 8) {
+                    statusMenu(goal)
+                    VStack(alignment: .leading, spacing: 6) {
+                        title
+                        meta
+                        goalExtras(goal)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, 8)
@@ -224,6 +250,13 @@ struct TodayGoalsTasksPane: View {
             .fixedSize(horizontal: false, vertical: true)
     }
 
+    @ViewBuilder private func goalExtras(_ goal: Goal) -> some View {
+        if let path = ancestorPath(goal) {
+            Text(path).font(.footnote).foregroundStyle(TodayInk.tertiary).fixedSize(horizontal: false, vertical: true)
+        }
+        if goal.status == .cancelled { Text("Excluded from rollup").font(.footnote).foregroundStyle(TodayInk.tertiary) }
+    }
+
     private func statusMenu(_ goal: Goal) -> some View {
         Menu {
             ForEach(GoalStatus.allCases, id: \.self) { status in
@@ -239,7 +272,7 @@ struct TodayGoalsTasksPane: View {
             Task { await apply(goal, goal.status == .done || goal.status == .cancelled ? .toDo : .done) }
         }
         .frame(width: 44, height: 44)
-        .offset(y: -11)
+        .offset(y: narrowTwoPane ? 0 : -11)
         .accessibilityIdentifier("today-goal-status-\(goal.id.uuidString)")
         .todayMeasured("today-goal-status-\(goal.id.uuidString)")
     }

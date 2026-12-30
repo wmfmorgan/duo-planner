@@ -12,6 +12,7 @@ struct TodayCalendarTimelinePane: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.todayNarrowTwoPane) private var narrowTwoPane
     @ScaledMetric(relativeTo: .caption) private var hourLabelBand: CGFloat = 16
+    @ScaledMetric(relativeTo: .caption2) private var gutterLabelBand: CGFloat = 16
     @ScaledMetric(relativeTo: .caption) private var eventLine: CGFloat = 20
 
     var body: some View {
@@ -85,7 +86,9 @@ struct TodayCalendarTimelinePane: View {
 
     private func hourGrid(range: CalendarTimelineLayout.HourRange, placed: [CalendarTimelineLayout.TimedPlacement]) -> some View {
         let hourHeight = CGFloat(CalendarTimelineLayout.hourHeight)
-        let inset = narrowTwoPane ? hourLabelBand : 0
+        let labelsAboveLine = narrowTwoPane || dynamicTypeSize.isAccessibilitySize
+        let labelBand = narrowTwoPane ? hourLabelBand : gutterLabelBand
+        let inset = labelsAboveLine ? labelBand : 0
         let gridHeight = CGFloat(range.hourCount) * hourHeight
         let grown = grownHeights(placed)
         let lastBottom = placed.map { CGFloat($0.y) + (grown[$0.id] ?? CGFloat($0.height)) }.max() ?? 0
@@ -95,19 +98,22 @@ struct TodayCalendarTimelinePane: View {
                 ForEach(range.startHour..<range.endHour, id: \.self) { hour in
                     Text(Self.hourLabel(hour)).font(.caption2).monospacedDigit().foregroundStyle(CalendarInk.secondary)
                         .lineLimit(1)
+                        .alignmentGuide(.top) { labelsAboveLine ? $0[.bottom] : $0[.top] }
                         .frame(height: hourHeight, alignment: .top)
-                        .todayMeasured("today-hour-label-\(hour)")
+                        .todayMeasured(narrowTwoPane ? "today-hour-gutter-\(hour)" : "today-hour-label-\(hour)")
                 }
             }
             .frame(width: narrowTwoPane ? 0 : nil, alignment: .trailing)
             .frame(minWidth: narrowTwoPane ? 0 : 44, alignment: .trailing)
+            .padding(.top, narrowTwoPane ? 0 : inset)
             .opacity(narrowTwoPane ? 0 : 1)
             .accessibilityHidden(narrowTwoPane)
             GeometryReader { proxy in
                 ZStack(alignment: .topLeading) {
                     VStack(spacing: 0) {
-                        ForEach(range.startHour..<range.endHour, id: \.self) { _ in
+                        ForEach(range.startHour..<range.endHour, id: \.self) { hour in
                             CalendarInk.hairline.frame(height: 1).frame(maxWidth: .infinity, alignment: .top)
+                                .todayMeasured("today-hour-gridline-\(hour)")
                                 .frame(height: hourHeight, alignment: .top)
                         }
                     }
@@ -134,6 +140,7 @@ struct TodayCalendarTimelinePane: View {
                         .id("today-now-line")
                         .accessibilityIdentifier("today-now-line").todayMeasured("today-now-line")
                         .padding(.top, y - 2 + inset)
+                        .zIndex(1)
                     }
                     ForEach(placed, id: \.id) { item in
                         if let event = session.events.first(where: { $0.id == item.id }) {
@@ -152,9 +159,10 @@ struct TodayCalendarTimelinePane: View {
                 .filter { $0.column == item.column && $0.y > item.y }
                 .map { CGFloat($0.y) }
                 .min()
-            let needed = max(CGFloat(item.height) - 2, eventBlockMinimum)
+            let needed = max(CGFloat(item.height) - 2, eventBlockTwoLines)
             if let nextY {
-                result[item.id] = min(needed, max(nextY - CGFloat(item.y) - 2, eventLine))
+                let slot = max(nextY - CGFloat(item.y) - 2, 0)
+                result[item.id] = slot + 1 >= eventBlockMinimum ? min(needed, slot) : min(slot, 12 + eventLine)
             } else {
                 result[item.id] = needed
             }
@@ -171,10 +179,11 @@ struct TodayCalendarTimelinePane: View {
         inset: CGFloat
     ) -> Bool {
         let lineY = CGFloat(hour - range.startHour) * hourHeight + inset
-        let band = CGRect(x: 0, y: lineY - hourLabelBand, width: 1, height: hourLabelBand)
+        let bandHeight = narrowTwoPane ? hourLabelBand : gutterLabelBand
+        let band = CGRect(x: 0, y: lineY - bandHeight, width: 10_000, height: bandHeight)
         return placed.contains { item in
             let height = grown[item.id] ?? CGFloat(item.height)
-            return CGRect(x: 0, y: CGFloat(item.y) + inset, width: 1, height: height).intersects(band)
+            return CGRect(x: 0, y: CGFloat(item.y) + inset, width: 10_000, height: height).intersects(band)
         }
     }
 
@@ -216,6 +225,7 @@ struct TodayCalendarTimelinePane: View {
     }
 
     private var eventBlockMinimum: CGFloat { 12 + eventLine * 2 + 2 }
+    private var eventBlockTwoLines: CGFloat { eventBlockMinimum + eventLine }
 
     @ViewBuilder
     private func eventTime(_ event: CalendarEventItem) -> some View {
@@ -225,8 +235,8 @@ struct TodayCalendarTimelinePane: View {
         Group {
             if narrowTwoPane || dynamicTypeSize.isAccessibilitySize {
                 Text(start)
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(CalendarInk.primary)
+                    .font(narrowTwoPane ? .caption.weight(.semibold) : .caption2)
+                    .foregroundStyle(narrowTwoPane ? CalendarInk.primary : CalendarInk.secondary)
                     .lineLimit(1)
                     .fixedSize(horizontal: true, vertical: false)
             } else {

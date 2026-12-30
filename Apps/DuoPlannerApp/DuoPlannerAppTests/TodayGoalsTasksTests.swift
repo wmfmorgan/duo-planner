@@ -158,8 +158,12 @@ struct TodayGoalsTasksTests {
         let percent = try #require(fixture.measuredFrame("today-goal-percent-\(goal.id.uuidString)"))
         let status = try #require(fixture.measuredFrame("today-goal-status-\(goal.id.uuidString)"))
         #expect(status.width >= 44 - 0.01 && status.height >= 44 - 0.01)
-        #expect(title.minX >= status.maxX - 1)
-        #expect(title.width >= 110)
+        let row = try #require(fixture.measuredFrame("today-goal-row-\(goal.id.uuidString)"))
+        let card = try #require(fixture.measuredFrame("today-goals-card"))
+        #expect(title.minX <= row.minX + 1)
+        #expect(title.width >= row.width - 1)
+        #expect(title.width >= card.width - 24 - 1)
+        #expect(status.minY >= title.maxY - 1)
         for (name, frame) in [("title", title), ("pill", pill), ("percent", percent)] {
             #expect(frame.minX >= pane.minX - 1, "\(name) crosses the pane leading edge")
             #expect(frame.maxX <= pane.maxX + 1, "\(name) crosses the pane trailing edge")
@@ -187,15 +191,16 @@ struct TodayGoalsTasksTests {
         let title = try #require(fixture.measuredFrame("today-goal-title-\(goal.id.uuidString)"))
         let word = measuredWordWidth("neighborhood", style: .body, weight: .medium, typeSize: typeSize)
         print("neighborhood title frame \(title.width) word \(word) type \(typeSize)")
-        #expect(title.width >= 110)
+        let row = try #require(fixture.measuredFrame("today-goal-row-\(goal.id.uuidString)"))
+        #expect(title.width >= row.width - 1)
         if typeSize == .large {
             #expect(title.width >= word)
         } else {
-            // UX §3.1: user-entered words wider than the line may break at characters.
             let layout = DisplayPosture.spreadLayout(contentBounds: CGRect(origin: .zero, size: size), division: nil)
             #expect(title.minX >= layout.second.minX - 1)
             #expect(title.maxX <= layout.second.maxX + 1)
-            #expect(word > title.width)
+            assertWrapsWholeOrHyphenated("through", width: title.width, typeSize: typeSize)
+            assertWrapsWholeOrHyphenated("neighborhood", width: title.width, typeSize: typeSize)
         }
     }
 
@@ -361,6 +366,34 @@ private func makeGoalRepository() throws -> (SwiftDataGoalRepository, ModelConta
     let config = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
     let container = try ModelContainer(for: schema, migrationPlan: DuoPlannerMigrationPlan.self, configurations: config)
     return (SwiftDataGoalRepository(context: container.mainContext), container)
+}
+
+private func assertWrapsWholeOrHyphenated(_ word: String, width: CGFloat, typeSize: DynamicTypeSize) {
+    let wordWidth = measuredWordWidth(word, style: .body, weight: .medium, typeSize: typeSize)
+    if wordWidth <= width + 0.5 { return }
+    let category = UIContentSizeCategory.extraExtraExtraLarge
+    let base = UIFont.preferredFont(forTextStyle: .body, compatibleWith: UITraitCollection(preferredContentSizeCategory: category))
+    let font = UIFont.systemFont(ofSize: base.pointSize, weight: .medium)
+    let style = NSMutableParagraphStyle()
+    style.hyphenationFactor = 1
+    style.lineBreakMode = .byWordWrapping
+    let storage = NSTextStorage(string: word, attributes: [.font: font, .paragraphStyle: style])
+    let layout = NSLayoutManager()
+    let container = NSTextContainer(size: CGSize(width: width, height: 400))
+    container.lineFragmentPadding = 0
+    layout.addTextContainer(container)
+    storage.addLayoutManager(layout)
+    var lines: [String] = []
+    var glyph = 0
+    while glyph < layout.numberOfGlyphs {
+        var range = NSRange()
+        layout.lineFragmentRect(forGlyphAt: glyph, effectiveRange: &range)
+        lines.append((word as NSString).substring(with: layout.characterRange(forGlyphRange: range, actualGlyphRange: nil)))
+        glyph = NSMaxRange(range)
+    }
+    #expect(lines.count >= 2)
+    #expect(lines.dropLast().allSatisfy { $0.hasSuffix("-") || $0 == word })
+    #expect(!lines.contains { $0 == "throug" || $0 == "h" })
 }
 
 private func measuredWordWidth(

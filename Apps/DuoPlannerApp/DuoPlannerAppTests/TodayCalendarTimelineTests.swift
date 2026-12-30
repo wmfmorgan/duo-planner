@@ -187,6 +187,13 @@ struct TodayCalendarTimelineTests {
         #expect(hour.minX >= timeline.minX - 1)
         #expect(hour.maxX <= timeline.maxX + 1)
         #expect(hour.width >= measuredCalendarWordWidth("7 AM", style: .caption2, weight: .regular, typeSize: .accessibility5))
+        for hourIndex in 7..<20 {
+            guard let label = fixture.measuredFrame("today-hour-label-\(hourIndex)"),
+                  let line = fixture.measuredFrame("today-hour-gridline-\(hourIndex)") else { continue }
+            #expect(label.maxY <= line.minY + 1)
+            #expect(label.maxY >= line.minY - 3)
+        }
+        #expect(await fixture.waitUntilIdentifier("today-event-title-evening"))
         #expect(time.height <= 120)
         let content = try #require(fixture.measuredFrame("today-calendar-content"))
         #expect(block.maxY <= content.maxY + 1)
@@ -221,6 +228,30 @@ struct TodayCalendarTimelineTests {
             guard let label = fixture.measuredFrame("today-hour-label-\(hour)") else { continue }
             #expect(!label.intersects(first) && !label.intersects(second))
         }
+    }
+
+    @Test func narrowTwoPaneGrownBlockHidesTheNextHourLabel() async throws {
+        let size = CGSize(width: 444, height: 669)
+        let day = try #require(PeriodKey(rawValue: "2026-04-15"))
+        let start = try #require(day.dateInterval()?.start.addingTimeInterval(9 * 3_600))
+        let events = [
+            CalendarEventItem(id: "late", title: "Neighborhood planning meeting", start: start, end: start.addingTimeInterval(50 * 60), calendarName: "Work")
+        ]
+        let fixture = try await makeFixture(
+            status: .authorized,
+            events: events,
+            now: start.addingTimeInterval(600),
+            size: size,
+            posture: unfoldedLayout(size: size, division: nil),
+            typeSize: .xxxLarge
+        )
+        defer { fixture.host.close() }
+        #expect(await fixture.waitUntilIdentifier("today-event-late"))
+        #expect(await fixture.waitUntilIdentifier("today-event-title-late"))
+        let block = try #require(fixture.measuredFrame("today-event-late"))
+        let line = try #require(fixture.measuredFrame("today-hour-gridline-10"))
+        #expect(block.maxY > line.minY)
+        #expect(fixture.measuredFrame("today-hour-label-10") == nil)
     }
 
     @Test func compactTimelineKeepsPaneWidthAt390() async throws {
