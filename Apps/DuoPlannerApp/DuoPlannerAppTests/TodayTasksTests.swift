@@ -132,12 +132,14 @@ struct TodayTasksTests {
             isCompleted: true,
             completionDate: calendar.date(from: DateComponents(year: 2026, month: 4, day: 15, hour: 9))
         )
-        #expect(TodayTasksSection.metadata(overdue, overdue: true, locale: locale, timeZone: zone) == "Tue, Apr 14")
-        #expect(TodayTasksSection.metadata(timed, overdue: false, locale: locale, timeZone: zone) == "5:00 PM")
+        let overdueDate = try #require(TodayTasksSection.metadata(overdue, overdue: true, locale: locale, timeZone: zone))
+        let dueTime = try #require(TodayTasksSection.metadata(timed, overdue: false, locale: locale, timeZone: zone))
+        #expect(overdueDate == "Tue, Apr 14")
+        #expect(dueTime == "5:00\u{202F}PM")
         #expect(TodayTasksSection.metadata(allDay, overdue: false, locale: locale, timeZone: zone) == nil)
         #expect(TodayTasksSection.metadata(done, overdue: false, locale: locale, timeZone: zone) == "Completed")
-        #expect(TodayTasksSection.rowLabel(overdue, overdue: true, metadata: "Tue, Apr 14") == "Call, reminder, overdue, due Tue, Apr 14")
-        #expect(TodayTasksSection.rowLabel(timed, overdue: false, metadata: "5:00 PM") == "Milk, reminder, due today, 5:00 PM")
+        #expect(TodayTasksSection.rowLabel(overdue, overdue: true, metadata: overdueDate) == "Call, reminder, overdue, due Tue, Apr 14")
+        #expect(TodayTasksSection.rowLabel(timed, overdue: false, metadata: dueTime) == "Milk, reminder, due today, 5:00\u{202F}PM")
         #expect(TodayTasksSection.rowLabel(allDay, overdue: false, metadata: nil) == "Bread, reminder, due today")
         #expect(TodayTasksSection.rowLabel(done, overdue: false, metadata: "Completed") == "Eggs, reminder, completed")
         #expect(TodayTasksSection.rowLabel(overdue, overdue: true, metadata: nil) == "Call, reminder, overdue")
@@ -152,6 +154,7 @@ private struct TasksFixture {
     var frames: TasksFrameBox
     var router: PlannerRouter
     var day: PeriodKey
+    var container: ModelContainer
 
     func waitUntilIdentifier(_ identifier: String) async -> Bool {
         await waitUntil { self.frames.values[identifier] != nil }
@@ -205,7 +208,15 @@ private func makeTasksFixture(
             .environment(\.displayPosture, .folded)
             .onPreferenceChange(TodayFramePreferenceKey.self) { frames.values = $0 }
     }
-    return TasksFixture(host: host, session: session, provider: provider, frames: frames, router: router, day: day)
+    return TasksFixture(
+        host: host,
+        session: session,
+        provider: provider,
+        frames: frames,
+        router: router,
+        day: day,
+        container: container
+    )
 }
 
 private func utcCalendar() -> Calendar {

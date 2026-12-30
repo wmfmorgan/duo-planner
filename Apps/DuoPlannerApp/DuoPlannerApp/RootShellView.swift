@@ -31,7 +31,7 @@ struct PlannerProviders {
         let day = PeriodKey.day(containing: Date(), timeZone: .current)
         let due = day.dateInterval()?.start.addingTimeInterval(17 * 3_600) ?? Date()
         return PlannerProviders(
-            calendar: StubCalendarEventProvider(status: .denied),
+            calendar: StubCalendarEventProvider(status: .notDetermined),
             reminders: ReminderSource(
                 provider: StubTodayReminderProvider(
                     lists: [ReminderList(id: "list-a", title: "Personal")],
