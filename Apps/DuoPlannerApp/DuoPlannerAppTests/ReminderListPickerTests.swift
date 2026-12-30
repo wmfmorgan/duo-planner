@@ -90,6 +90,21 @@ struct ReminderListPickerTests {
         #expect(fixture.session.reminderConnection == .ready)
     }
 
+    @Test func doneInDeniedStateLeavesStoredSelectionUnchanged() async throws {
+        let fixture = try await makePickerFixture(
+            lists: [ReminderList(id: "list-a", title: "Personal")],
+            selectedIDs: ["list-a"],
+            status: .denied
+        )
+        defer { fixture.host.close() }
+        #expect(await fixture.waitUntilIdentifier("reminder-lists-open-settings"))
+        #expect(await fixture.waitUntilIdentifier("reminder-lists-done"))
+        #expect(fixture.store.selectedIDs == ["list-a"])
+        #expect(activateIdentifier("reminder-lists-done", in: fixture.host.window))
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(fixture.store.selectedIDs == ["list-a"])
+    }
+
     @Test func emptyStateRendersWhenRemindersHasNoLists() async throws {
         let fixture = try await makePickerFixture(lists: [])
         defer { fixture.host.close() }

@@ -25,8 +25,10 @@ struct PlannerSettingsView: View {
                     .todayMeasured("settings-reminders")
                 }
             } else {
-                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .accessibilityIdentifier("settings-loading").todayMeasured("settings-loading")
+                ProgressView()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .accessibilityIdentifier("settings-loading")
+                    .todayMeasured("settings-loading")
             }
         }
         .navigationTitle("Settings")

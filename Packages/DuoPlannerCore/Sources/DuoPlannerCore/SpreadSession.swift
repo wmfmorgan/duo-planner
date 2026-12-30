@@ -158,7 +158,7 @@ public final class SpreadSession {
     }
 
     public func availableReminderLists() async throws -> [ReminderList] {
-        guard let reminders else { throw CancellationError() }
+        guard let reminders else { throw ReminderSourceError.unavailable }
         return try await reminders.provider.lists()
     }
 
@@ -168,16 +168,6 @@ public final class SpreadSession {
 
     public func setSelectedReminderListIDs(_ ids: [String]) {
         reminders?.lists.setSelectedIDs(ids)
-    }
-
-    public func toggleReminderListSelection(_ id: String) {
-        var ids = selectedReminderListIDs
-        if let index = ids.firstIndex(of: id) {
-            ids.remove(at: index)
-        } else {
-            ids.append(id)
-        }
-        setSelectedReminderListIDs(ids)
     }
 
     public func toggleReminder(id: String) async {
