@@ -402,10 +402,13 @@ struct HyphenatingTitle: UIViewRepresentable {
             .foregroundColor: UIColor(cancelled ? TodayInk.tertiary : TodayInk.primary),
             .strikethroughStyle: cancelled ? NSUnderlineStyle.single.rawValue : 0
         ])
+        label.lineBreakMode = .byTruncatingTail
     }
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: UILabel, context: Context) -> CGSize? {
         let width = proposal.width ?? 0
-        return CGSize(width: width, height: uiView.sizeThatFits(CGSize(width: width, height: 1000)).height)
+        let line = UIFont.preferredFont(forTextStyle: textStyle, compatibleWith: uiView.traitCollection).lineHeight
+        let height = lineLimit > 0 ? CGFloat(lineLimit) * line : uiView.sizeThatFits(CGSize(width: width, height: 1000)).height
+        return CGSize(width: width, height: height)
     }
 }
 extension View {

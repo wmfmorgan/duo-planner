@@ -295,6 +295,8 @@ struct TodayCalendarTimelineTests {
         if typeSize == .xxxLarge { #expect(fit.titleLines == 1) }
         if typeSize == .accessibility5 { #expect(fit.titleLines == 0) }
         if typeSize == .large { #expect(fit.titleLines >= 1) }
+        let plan = try #require(events.first)
+        #expect(TodayCalendarTimelinePane.accessibilityLabel(plan, calendar: gmtCalendar).contains(plan.title))
         if fit.titleLines > 0 {
             #expect(await fixture.waitUntilIdentifier("today-event-title-plan"))
             let title = try #require(fixture.measuredFrame("today-event-title-plan"))
@@ -303,10 +305,11 @@ struct TodayCalendarTimelineTests {
             #expect(title.height <= line * CGFloat(fit.titleLines) + 2)
             #expect(title.minY >= block.minY - 1)
             #expect(title.maxY <= block.maxY + 1)
+            let label = try #require(eventTitleLabel(in: fixture.host.window, text: plan.title))
+            #expect(label.lineBreakMode == .byTruncatingTail)
+            #expect(label.numberOfLines == fit.titleLines)
         } else {
             #expect(fixture.measuredFrame("today-event-title-plan") == nil)
-            let plan = try #require(events.first)
-            #expect(TodayCalendarTimelinePane.accessibilityLabel(plan, calendar: gmtCalendar).contains(plan.title))
         }
     }
 
@@ -581,6 +584,15 @@ private func makeFixture(
         .environment(\.dynamicTypeSize, typeSize)
     }
     return CalendarFixture(host: host, session: session, provider: provider, frames: frames, container: container, router: router)
+}
+
+@MainActor
+private func eventTitleLabel(in view: UIView, text: String) -> UILabel? {
+    if let label = view as? UILabel, label.attributedText?.string == text || label.text == text { return label }
+    for subview in view.subviews {
+        if let found = eventTitleLabel(in: subview, text: text) { return found }
+    }
+    return nil
 }
 
 @MainActor
