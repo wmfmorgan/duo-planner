@@ -354,30 +354,20 @@ main_gate() {
   create_throwaway_sim "$shortsha"
 
   echo "Running make ci"
-  local prev_dir
-  prev_dir="$(pwd)"
-  cd "$SRC_ROOT"
-  set +e
-  run_watched "${OUT}/make-ci.log" make ci
-  MAKE_CI_RC=$?
-  set -e
-  cd "$prev_dir"
+  MAKE_CI_RC=0
+  (cd "$SRC_ROOT" && run_watched "${OUT}/make-ci.log" make ci) || MAKE_CI_RC=$?
 
   if [[ "$WATCHDOG" -eq 0 ]]; then
     echo "Running xcodebuild test run1"
-    set +e
-    run_xcodebuild_test run1
-    RUN1_RC=$?
-    set -e
+    RUN1_RC=0
+    run_xcodebuild_test run1 || RUN1_RC=$?
     dump_xcresult "${OUT}/run1.xcresult" run1 || true
   fi
 
   if [[ "$WATCHDOG" -eq 0 ]]; then
     echo "Running xcodebuild test run2"
-    set +e
-    run_xcodebuild_test run2
-    RUN2_RC=$?
-    set -e
+    RUN2_RC=0
+    run_xcodebuild_test run2 || RUN2_RC=$?
     dump_xcresult "${OUT}/run2.xcresult" run2 || true
   fi
 
@@ -394,10 +384,8 @@ main_gate() {
         only_args+=("-only-testing:DuoPlannerAppUITests/${shot}")
       fi
     done
-    set +e
-    run_xcodebuild_test shots "${only_args[@]}"
-    local shots_rc=$?
-    set -e
+    local shots_rc=0
+    run_xcodebuild_test shots "${only_args[@]}" || shots_rc=$?
     if [[ -d "${OUT}/shots.xcresult" ]]; then
       xcrun xcresulttool export attachments --path "${OUT}/shots.xcresult" --output-path "${OUT}/shots" || true
     fi

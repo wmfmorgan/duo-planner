@@ -29,6 +29,7 @@ def _write_finalize_out(
     zero_tests: bool = False,
     churn_adds: int | None = None,
     agents_text: str | None = None,
+    make_ci_failed: bool = False,
 ) -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / "commit.txt").write_text(
@@ -107,7 +108,7 @@ def _write_finalize_out(
             )
         run_rc = 0
     meta = {
-        "make_ci_rc": 0,
+        "make_ci_rc": 1 if make_ci_failed else 0,
         "run1_rc": run_rc,
         "run2_rc": run_rc,
         "watchdog": False,
@@ -315,6 +316,7 @@ def self_test(fixtures: Path) -> int:
         cap_out = Path(tmp) / "cap-out"
         zero_out = Path(tmp) / "zero-out"
         parse_out = Path(tmp) / "parse-out"
+        make_ci_out = Path(tmp) / "make-ci-out"
         _write_finalize_out(pass_out, fixtures, failed=False)
         _write_finalize_out(fail_out, fixtures, failed=True)
         _write_finalize_out(cap_out, fixtures, failed=False, churn_adds=381)
@@ -322,19 +324,25 @@ def self_test(fixtures: Path) -> int:
         _write_finalize_out(
             parse_out, fixtures, failed=False, agents_text="no cap in this file\n"
         )
+        _write_finalize_out(make_ci_out, fixtures, failed=False, make_ci_failed=True)
         with redirect_stdout(io.StringIO()):
             pass_rc = lib.finalize(pass_out)
             fail_rc = lib.finalize(fail_out)
             cap_rc = lib.finalize(cap_out)
             zero_rc = lib.finalize(zero_out)
             parse_rc = lib.finalize(parse_out)
+            make_ci_rc = lib.finalize(make_ci_out)
         _assert(pass_rc == 0, "finalize PASS must exit 0")
         _assert(fail_rc != 0, "finalize FAIL must exit non-zero")
         _assert(cap_rc != 0, "381 churn must FAIL")
         _assert(zero_rc != 0, "zero executed tests must FAIL")
         _assert(parse_rc != 0, "unparsed cap must FAIL")
+        _assert(make_ci_rc != 0, "make ci failure must FAIL")
         fail_summary_text = (fail_out / "summary.md").read_text(encoding="utf-8")
         _assert(fail_summary_text.startswith("GATE FAIL\n"), "finalize FAIL summary")
+        _assert("reason: run1 failed" in fail_summary_text, "run1 fail reason")
+        make_ci_summary = (make_ci_out / "summary.md").read_text(encoding="utf-8")
+        _assert("reason: make ci failed" in make_ci_summary, "make ci fail reason")
         cap_summary = (cap_out / "summary.md").read_text(encoding="utf-8")
         _assert("over cap by 1" in cap_summary, "381 summary names over cap")
         zero_summary = (zero_out / "summary.md").read_text(encoding="utf-8")

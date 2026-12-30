@@ -52,17 +52,11 @@ def parse_agents_rules(text: str) -> dict[str, Any]:
     cap = int(match.group(1))
     if cap <= 0:
         raise ValueError("could not parse production churn cap from AGENTS.md")
-    excluded_line = ""
-    for line in text.splitlines():
-        if "Excluded from the cap" in line:
-            excluded_line = line
-            break
-    if not excluded_line:
-        raise ValueError("could not parse churn exclusions from AGENTS.md")
-    return {"cap": cap, "excluded_line": excluded_line}
+    return {"cap": cap}
 
 
 def excluded_from_churn(path: str, rules: dict[str, Any] | None = None) -> bool:
+    del rules
     name = path.replace("\\", "/")
     if "Tests/" in name:
         return True
@@ -80,18 +74,6 @@ def excluded_from_churn(path: str, rules: dict[str, Any] | None = None) -> bool:
         return True
     if ".xcassets/" in name or name.endswith(".xcassets"):
         return True
-    excluded_line = str((rules or {}).get("excluded_line") or "")
-    if excluded_line:
-        if "schemes" in excluded_line and name.endswith(".xcscheme"):
-            return True
-        if "asset catalogs" in excluded_line and (
-            ".xcassets/" in name or name.endswith(".xcassets")
-        ):
-            return True
-        if "entitlements" in excluded_line and name.endswith(".entitlements"):
-            return True
-        if "project.pbxproj" in excluded_line and name.endswith(".pbxproj"):
-            return True
     return False
 
 
@@ -615,7 +597,7 @@ def finalize(out_dir: Path) -> int:
     else:
         parse_error = "could not parse production churn cap from AGENTS.md"
     if rules is None:
-        rules = {"cap": 0, "excluded_line": ""}
+        rules = {"cap": 0}
     churn = churn_from_compare(compare, rules)
     churn_lines = [
         f"{row['path']}\t+{row['additions']}/-{row['deletions']}\t{row['churn']}"

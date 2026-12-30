@@ -31,7 +31,7 @@ Default `--base` is `main`. GitHub's compare API then uses the merge-base with t
 
 `<out>` keeps `commit.txt`, `make-ci.log`, `run1.log`, `run2.log`, `run1.xcresult`, `run2.xcresult`, `churn.txt`, `failures.txt`, and `summary.md`. The summary stays under 30 lines. It reports gate status, SHA, `make ci`, both test runs, each failure verbatim, production churn against the cap in `AGENTS.md`, wall time, and the confirmation lines `no source edits (verified)`, `throwaway sim deleted`, and `Bill's sim untouched`. If a tarball file changed, the summary prints `SOURCE MODIFIED: <files>` and the gate fails. If nothing was extracted, the summary prints `source edits: not checked` and the gate fails.
 
-Production churn is additions plus deletions from the GitHub compare. The hard cap and the exclusion list come from `AGENTS.md`. Today that cap is 380. Paths that contain `Tests/`, end in `Tests.swift`, `.md`, `.pbxproj`, `ci.yml`, `.xcscheme`, or `.entitlements`, or sit under `.xcassets/`, are excluded. Churn above the parsed cap fails the gate. If the cap cannot be parsed, the gate fails.
+Production churn is additions plus deletions from the GitHub compare. The cap is read from `AGENTS.md`; the exclusions mirror its list. Today that cap is 380. Paths that contain `Tests/`, end in `Tests.swift`, `.md`, `.pbxproj`, `ci.yml`, `.xcscheme`, or `.entitlements`, or sit under `.xcassets/`, are excluded. Churn above the parsed cap fails the gate. If the cap cannot be parsed, the gate fails.
 
 Set `GH_TOKEN` if GitHub rate-limits the unauthenticated compare request.
 
