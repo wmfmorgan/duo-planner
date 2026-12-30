@@ -42,7 +42,7 @@ final class ReminderListPickerModel {
     }
 
     func finish() async {
-        // finish() is safe to call twice.
+        // A second call rewrites the same selection and runs one extra reloadExternal, which is harmless.
         guard case .lists(let lists) = pickerState else { return }
         session.setSelectedReminderListIDs(lists.map(\.id).filter { selected.contains($0) })
         await session.reloadExternal(period: period)

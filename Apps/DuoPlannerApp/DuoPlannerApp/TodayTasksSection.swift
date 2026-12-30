@@ -12,6 +12,8 @@ struct TodayTasksSection: View {
     var session: SpreadSession
     @Environment(\.displayPosture) private var posture
     @Environment(\.todayNarrowTwoPane) private var narrowTwoPane
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.todayRequestedTypeSize) private var requestedTypeSize
     @Environment(PlannerRouter.self) private var router
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var doneHaptic = 0
@@ -74,7 +76,16 @@ struct TodayTasksSection: View {
             .accessibilityIdentifier("today-tasks-header").todayMeasured("today-tasks-header")
         if session.reminderConnection == .ready {
             ViewThatFits(in: .horizontal) {
-                HStack(alignment: .center, spacing: 8) { label; Spacer(minLength: 8); listsButton }
+                if requestedAX {
+                    HStack(alignment: .center, spacing: 8) {
+                        label
+                        Spacer(minLength: 8)
+                        listsLabel.hidden().frame(height: 1).accessibilityHidden(true)
+                    }
+                    .overlay(alignment: .trailing) { listsButton }
+                } else {
+                    HStack(alignment: .center, spacing: 8) { label; Spacer(minLength: 8); listsButton }
+                }
                 VStack(alignment: .leading, spacing: 4) { label; listsButton }
             }
         } else {
@@ -82,10 +93,14 @@ struct TodayTasksSection: View {
         }
     }
 
+    private var requestedAX: Bool { (requestedTypeSize ?? dynamicTypeSize).isAccessibilitySize }
+
+    private var listsLabel: some View {
+        TodayCopy.text("Lists").font(.body).foregroundStyle(TodayInk.accent)
+    }
+
     private var listsButton: some View {
-        Button { router.present(.reminderLists) } label: {
-            TodayCopy.text("Lists").font(.body).foregroundStyle(TodayInk.accent)
-        }
+        Button { router.present(.reminderLists) } label: { listsLabel }
         .frame(minWidth: 44, minHeight: 44)
         .accessibilityHint("Chooses which Reminders lists show here.")
         .accessibilityIdentifier("today-tasks-lists")
