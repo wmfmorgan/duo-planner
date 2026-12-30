@@ -112,6 +112,21 @@ final class TodayRolloverUITests: XCTestCase {
         assertStatusTapChangesGoal(twoPane: false)
     }
 
+    func testNarrowTwoPaneTitleTapDoesNotToggleStatus() {
+        launchRollover()
+        unfoldForTwoPanes()
+        let goal = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "UI Rolled 0")).firstMatch
+        XCTAssertTrue(goal.waitForExistence(timeout: 10))
+        let before = goal.label
+        let title = app.descendants(matching: .any).matching(
+            NSPredicate(format: "identifier BEGINSWITH %@", "today-goal-title-")
+        ).firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: 10), "Goal title missing")
+        title.tap()
+        XCTAssertTrue(goal.waitForExistence(timeout: 5))
+        XCTAssertEqual(goal.label, before)
+    }
+
     func testNarrowTwoPaneStatusTapEighteenPointsLeftOfCenterRegisters() {
         launchRollover()
         unfoldForTwoPanes()

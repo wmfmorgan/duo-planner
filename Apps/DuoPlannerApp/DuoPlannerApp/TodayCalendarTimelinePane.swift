@@ -12,6 +12,7 @@ struct TodayCalendarTimelinePane: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.todayNarrowTwoPane) private var narrowTwoPane
     @ScaledMetric(relativeTo: .caption) private var hourLabelBand: CGFloat = 16
+    @ScaledMetric(relativeTo: .caption) private var eventLine: CGFloat = 20
 
     var body: some View {
         Group {
@@ -86,7 +87,7 @@ struct TodayCalendarTimelinePane: View {
         let hourHeight = CGFloat(CalendarTimelineLayout.hourHeight)
         let inset = narrowTwoPane ? hourLabelBand : 0
         let gridHeight = CGFloat(range.hourCount) * hourHeight
-        let grown = grownHeights(placed, gridHeight: gridHeight)
+        let grown = grownHeights(placed)
         let lastBottom = placed.map { CGFloat($0.y) + (grown[$0.id] ?? CGFloat($0.height)) }.max() ?? 0
         let height = max(gridHeight, lastBottom) + inset
         return HStack(alignment: .top, spacing: narrowTwoPane ? 0 : 8) {
@@ -120,8 +121,8 @@ struct TodayCalendarTimelinePane: View {
                                     .foregroundStyle(CalendarInk.tertiary)
                                     .lineLimit(1)
                                     .fixedSize(horizontal: true, vertical: false)
-                                    .padding(.top, CGFloat(hour - range.startHour) * hourHeight + inset - hourLabelBand)
                                     .todayMeasured("today-hour-label-\(hour)")
+                                    .padding(.top, CGFloat(hour - range.startHour) * hourHeight + inset - hourLabelBand)
                             }
                         }
                     }
@@ -130,8 +131,9 @@ struct TodayCalendarTimelinePane: View {
                             Circle().fill(CalendarInk.accent).frame(width: 6, height: 6)
                             CalendarInk.accent.frame(height: 2)
                         }
-                        .padding(.top, y - 2 + inset).id("today-now-line")
+                        .id("today-now-line")
                         .accessibilityIdentifier("today-now-line").todayMeasured("today-now-line")
+                        .padding(.top, y - 2 + inset)
                     }
                     ForEach(placed, id: \.id) { item in
                         if let event = session.events.first(where: { $0.id == item.id }) {
@@ -143,16 +145,19 @@ struct TodayCalendarTimelinePane: View {
         }.frame(height: height)
     }
 
-    private func grownHeights(_ placed: [CalendarTimelineLayout.TimedPlacement], gridHeight: CGFloat) -> [String: CGFloat] {
+    private func grownHeights(_ placed: [CalendarTimelineLayout.TimedPlacement]) -> [String: CGFloat] {
         var result: [String: CGFloat] = [:]
         for item in placed {
             let nextY = placed
                 .filter { $0.column == item.column && $0.y > item.y }
                 .map { CGFloat($0.y) }
-                .min() ?? gridHeight
-            let slot = max(nextY - CGFloat(item.y) - 2, 18)
-            let needed = max(CGFloat(item.height) - 2, hourLabelBand + 28)
-            result[item.id] = min(needed, slot)
+                .min()
+            let needed = max(CGFloat(item.height) - 2, eventBlockMinimum)
+            if let nextY {
+                result[item.id] = min(needed, max(nextY - CGFloat(item.y) - 2, eventLine))
+            } else {
+                result[item.id] = needed
+            }
         }
         return result
     }
@@ -181,7 +186,8 @@ struct TodayCalendarTimelinePane: View {
         inset: CGFloat
     ) -> some View {
         let columnWidth = width / CGFloat(max(item.columnCount, 1))
-        let showsTitle = maxHeight + 1 >= hourLabelBand + 28
+        let showsTitle = maxHeight + 1 >= eventBlockMinimum
+        let drawnHeight = showsTitle ? maxHeight : min(maxHeight, 12 + eventLine)
         return HStack(alignment: .top, spacing: 6) {
             event.bar.frame(width: 4)
             VStack(alignment: .leading, spacing: 2) {
@@ -199,17 +205,17 @@ struct TodayCalendarTimelinePane: View {
         }
         .padding(6)
         .frame(width: max(columnWidth - 4, 0), alignment: .topLeading)
-        .frame(minHeight: min(max(CGFloat(item.height) - 2, showsTitle ? hourLabelBand + 28 : 28), maxHeight), alignment: .topLeading)
-        .frame(maxHeight: maxHeight, alignment: .topLeading)
-        .clipped()
+        .frame(minHeight: drawnHeight, maxHeight: maxHeight, alignment: .topLeading)
         .background(event.fill, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).stroke(CalendarInk.hairline, lineWidth: 1))
-        .padding(.leading, CGFloat(item.column) * columnWidth)
-        .padding(.top, CGFloat(item.y) + inset)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Self.accessibilityLabel(event, calendar: calendar))
         .accessibilityIdentifier("today-event-\(event.id)").todayMeasured("today-event-\(event.id)")
+        .padding(.leading, CGFloat(item.column) * columnWidth)
+        .padding(.top, CGFloat(item.y) + inset)
     }
+
+    private var eventBlockMinimum: CGFloat { 12 + eventLine * 2 + 2 }
 
     @ViewBuilder
     private func eventTime(_ event: CalendarEventItem) -> some View {
@@ -217,7 +223,7 @@ struct TodayCalendarTimelinePane: View {
         let end = Self.unbrokenTime(event.end, calendar: calendar)
         let range = Text("\(start) to \(end)")
         Group {
-            if narrowTwoPane {
+            if narrowTwoPane || dynamicTypeSize.isAccessibilitySize {
                 Text(start)
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(CalendarInk.primary)
@@ -294,7 +300,9 @@ struct TodayCalendarTimelinePane: View {
         var style = Date.FormatStyle(date: .omitted, time: .shortened)
         style.locale = calendar.locale ?? .current
         style.timeZone = calendar.timeZone
-        return date.formatted(style).replacingOccurrences(of: " ", with: "\u{00A0}")
+        return date.formatted(style)
+            .replacingOccurrences(of: " ", with: "\u{00A0}")
+            .replacingOccurrences(of: "\u{202F}", with: "\u{00A0}")
     }
 
     static func hourLabel(_ hour: Int) -> String {

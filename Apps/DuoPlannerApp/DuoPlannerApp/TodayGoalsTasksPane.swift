@@ -139,7 +139,7 @@ struct TodayGoalsTasksPane: View {
                     goalRow(goal)
                 }
             }
-            .padding(.horizontal, narrowTwoPane ? 4 : 16).padding(.vertical, 16).todayCard().accessibilityIdentifier("today-goals-card").todayMeasured("today-goals-card")
+            .padding(.horizontal, narrowTwoPane ? 0 : 16).padding(.vertical, 16).todayCard().accessibilityIdentifier("today-goals-card").todayMeasured("today-goals-card")
         }
     }
 
@@ -177,11 +177,12 @@ struct TodayGoalsTasksPane: View {
         let descendants = GoalCascade.descendants(of: goal.id, in: session.catalog)
         let cancelled = descendants.filter { $0.status == .cancelled }.count
         let domain = GoalCascade.resolvedDomain(of: goal.id, in: session.catalog)
-        return HStack(alignment: .top, spacing: 8) {
+        return HStack(alignment: .top, spacing: narrowTwoPane ? 0 : 8) {
             statusMenu(goal)
             VStack(alignment: .leading, spacing: 6) {
                 goalTitle(goal)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityIdentifier("today-goal-title-\(goal.id.uuidString)")
                     .todayMeasured("today-goal-title-\(goal.id.uuidString)")
                 ViewThatFits(in: .horizontal) {
                     HStack(alignment: .center, spacing: 8) {
@@ -234,14 +235,13 @@ struct TodayGoalsTasksPane: View {
                 .frame(width: 22, height: 22)
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
-                .todayMeasured("today-goal-status-\(goal.id.uuidString)")
         } primaryAction: {
             Task { await apply(goal, goal.status == .done || goal.status == .cancelled ? .toDo : .done) }
         }
-        .padding(.horizontal, narrowTwoPane ? -11 : 0)
-        .frame(width: narrowTwoPane ? 22 : 44, height: 44)
+        .frame(width: 44, height: 44)
         .offset(y: -11)
         .accessibilityIdentifier("today-goal-status-\(goal.id.uuidString)")
+        .todayMeasured("today-goal-status-\(goal.id.uuidString)")
     }
 
     @ViewBuilder private func domainPill(_ domain: LifeDomain?, goalID: UUID) -> some View {

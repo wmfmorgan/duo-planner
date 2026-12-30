@@ -190,7 +190,9 @@ struct TodayCalendarTimelineTests {
         #expect(time.height <= 120)
         let content = try #require(fixture.measuredFrame("today-calendar-content"))
         #expect(block.maxY <= content.maxY + 1)
-        #expect(TodayCalendarTimelinePane.unbrokenTime(events[0].end, calendar: gmtCalendar).contains("\u{00A0}"))
+        let unbroken = TodayCalendarTimelinePane.unbrokenTime(events[0].end, calendar: gmtCalendar)
+        #expect(unbroken.contains("\u{00A0}") || unbroken.contains("\u{202F}"))
+        #expect(!unbroken.contains(" "))
     }
 
     @Test func narrowTwoPaneAdjacentBlocksDoNotOverlapAndLabelsAreFullyHiddenOrClear() async throws {
