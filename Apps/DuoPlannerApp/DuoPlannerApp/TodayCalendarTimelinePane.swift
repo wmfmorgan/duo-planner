@@ -142,8 +142,8 @@ struct TodayCalendarTimelinePane: View {
         cardID: String, posture: DisplayPosture, action: @escaping () -> Void
     ) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            ReminderListPickerView.copy(title, font: .headline, ink: CalendarInk.primary, id: "\(cardID)-title")
-            ReminderListPickerView.copy(message, font: .body, ink: CalendarInk.secondary, id: "\(cardID)-message")
+            TodayCopy.styled(title, font: .headline, ink: CalendarInk.primary)
+            TodayCopy.styled(message, font: .body, ink: CalendarInk.secondary)
             if let button {
                 Button(action: action) {
                     TodayCopy.text(button).font(.body.weight(.semibold)).foregroundStyle(.white)

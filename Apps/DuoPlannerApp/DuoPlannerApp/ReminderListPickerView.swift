@@ -54,9 +54,9 @@ struct ReminderListPickerView: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
                 }
-                Self.copy("Choose which lists show in Today's Tasks.", font: .body, ink: TodayInk.secondary, id: "reminder-lists-helper")
+                TodayCopy.styled("Choose which lists show in Today's Tasks.", font: .body, ink: TodayInk.secondary, id: "reminder-lists-helper")
                 stateBody
-                Self.copy(
+                TodayCopy.styled(
                     "Your lists stay in Reminders. Duo Planner only reads the lists you choose.",
                     font: .footnote,
                     ink: TodayInk.secondary,
@@ -125,8 +125,8 @@ struct ReminderListPickerView: View {
             }
         case .empty:
             VStack(alignment: .leading, spacing: 8) {
-                Self.copy("No lists in Reminders", font: .headline, ink: TodayInk.primary, id: "reminder-lists-empty-title")
-                Self.copy(
+                TodayCopy.styled("No lists in Reminders", font: .headline, ink: TodayInk.primary, id: "reminder-lists-empty-title")
+                TodayCopy.styled(
                     "Create a list in the Reminders app, then come back here.",
                     font: .body,
                     ink: TodayInk.secondary,
@@ -137,15 +137,6 @@ struct ReminderListPickerView: View {
         case .lists(let lists):
             listRows(lists)
         }
-    }
-
-    static func copy(_ text: String, font: Font, ink: Color, id: String) -> some View {
-        TodayCopy.text(text)
-            .font(font)
-            .foregroundStyle(ink)
-            .fixedSize(horizontal: false, vertical: true)
-            .accessibilityIdentifier(id)
-            .todayMeasured(id)
     }
 
     private func listRows(_ lists: [ReminderList]) -> some View {
