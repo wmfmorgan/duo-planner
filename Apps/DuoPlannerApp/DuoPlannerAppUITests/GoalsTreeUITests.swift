@@ -33,6 +33,27 @@ final class GoalsTreeUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Seed Year"].exists)
     }
 
+    func testVoiceOverSelectsRowThroughAccessibilityElement() {
+        openGoals()
+        unfoldForTwoPanes()
+        let row = app.descendants(matching: .any).matching(
+            NSPredicate(format: "identifier BEGINSWITH %@", "goals-tree-row-")
+        ).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "Goals row accessibility element missing")
+        row.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["goals-selected-stub"].waitForExistence(timeout: 5))
+    }
+
+    func testEmptyTreeShowsInterimCopy() {
+        app.terminate()
+        app.launchArguments = ["-uiTesting", "-postureControls"]
+        app.launch()
+        openGoals()
+        XCTAssertTrue(app.staticTexts["No goals yet"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Goals you add will show up here."].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["Add a goal above to start your tree."].exists)
+    }
+
     func testStatusCircleTapTogglesDoneAndHoldShowsFourStatuses() {
         openGoals()
         let status = app.descendants(matching: .any).matching(

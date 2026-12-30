@@ -63,3 +63,34 @@ private func goal(
     #expect(GoalTreeOutline.missingLevelAnnouncement(for: .quarter) == "No Quarter goals.")
     #expect(GoalTreeOutline.missingLevelAnnouncement(for: .month) == "No Month goals.")
 }
+
+@Test func outlineRendersParentCyclesAsRoots() throws {
+    let day = try key("2026-01-15")
+    let firstID = UUID()
+    let secondID = UUID()
+    let first = Goal(id: firstID, title: "Cycle A", periodKey: day, parentID: secondID, sortOrder: 0)
+    let second = Goal(id: secondID, title: "Cycle B", periodKey: day, parentID: firstID, sortOrder: 1)
+    let rows = GoalTreeOutline.rows(in: [second, first])
+    #expect(rows.map(\.goal.title) == ["Cycle A", "Cycle B"])
+    #expect(rows.map(\.depth) == [0, 0])
+    #expect(rows.count == 2)
+}
+
+@Test func rollupAndVoiceLabelShareLeafCounts() throws {
+    let day = try key("2026-01-15")
+    let leaf = Goal(title: "Leaf", periodKey: day, status: .done)
+    let open = Goal(title: "Open", periodKey: day, status: .toDo)
+    let cancelled = Goal(title: "Gone", periodKey: day, status: .cancelled)
+    let doneSnap = GoalTreeOutline.rollup(for: leaf, in: [leaf])
+    #expect(doneSnap.percent == 100)
+    #expect(doneSnap.done == 1 && doneSnap.active == 1)
+    #expect(!doneSnap.hasActiveDescendants)
+    let openSnap = GoalTreeOutline.rollup(for: open, in: [open])
+    #expect(openSnap.percent == 0)
+    #expect(openSnap.done == 0 && openSnap.active == 1)
+    let cancelledSnap = GoalTreeOutline.rollup(for: cancelled, in: [cancelled])
+    #expect(cancelledSnap.percent == 0)
+    #expect(cancelledSnap.done == 0 && cancelledSnap.active == 0)
+    #expect(GoalTreeOutline.voiceLabel(for: leaf, in: [leaf], levelPhrase: "Day goal").contains("100% complete, 1 of 1 active steps done"))
+    #expect(GoalTreeOutline.voiceLabel(for: open, in: [open], levelPhrase: "Day goal").contains("0% complete, 0 of 1 active steps done"))
+}

@@ -67,12 +67,16 @@ struct GoalsTreeTests {
         let day = try #require(fixture.session.catalog.first { $0.title == "Seed Day" })
         #expect(await fixture.waitUntilIdentifier("goals-tree-row-\(day.id.uuidString)"))
         #expect(await fixture.waitUntilIdentifier("goals-pill-Month"))
+        #expect(await fixture.waitUntilIdentifier("goals-tree-card"))
         let lifeRow = try #require(fixture.measuredFrame("goals-tree-row-\(life.id.uuidString)"))
         let dayRow = try #require(fixture.measuredFrame("goals-tree-row-\(day.id.uuidString)"))
         #expect(dayRow.minX >= lifeRow.minX + 24 - 1)
         #expect(dayRow.minX <= lifeRow.minX + 24 + 8)
         let monthPill = try #require(fixture.measuredFrame("goals-pill-Month"))
         #expect(monthPill.width > 44)
+        let card = try #require(fixture.measuredFrame("goals-tree-card"))
+        #expect(card.maxX <= layout.first.maxX - 20 + 1)
+        #expect(card.minX >= layout.first.minX + 20 - 1)
     }
 }
 

@@ -1,105 +1,76 @@
 import SwiftUI
 import DuoPlannerCore
-
 struct GoalsTreePane: View {
     @Bindable var router: PlannerRouter
     var session: SpreadSession
     var period: PeriodKey
     var twoPanes: Bool
     @Environment(\.displayPosture) private var posture
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-
     var body: some View {
         let rows = GoalTreeOutline.rows(in: session.catalog)
-        let width = posture.paneWidth(.first) ?? CGFloat(320)
-        let narrow = twoPanes && width < DisplayPosture.narrowPaneWidth
-        let _ = dynamicTypeSize
-        ScrollViewReader { proxy in
-            ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
-                    Text("Goals").font(twoPanes ? .largeTitle.bold() : .title.bold()).foregroundStyle(TodayInk.primary)
-                        .accessibilityIdentifier("goals-pane-title").todayMeasured("goals-pane-title")
-                    pills(rows: rows, proxy: proxy, narrow: narrow)
-                    if rows.isEmpty { empty } else { tree(rows, narrow: narrow) }
+        let narrow = twoPanes && (posture.paneWidth(.first) ?? 320) < DisplayPosture.narrowPaneWidth
+        let inset: CGFloat = (narrow || !twoPanes) ? 20 : 24
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Goals").font(twoPanes ? .largeTitle.bold() : .title.bold()).foregroundStyle(TodayInk.primary)
+                .padding(.horizontal, inset).accessibilityIdentifier("goals-pane-title").todayMeasured("goals-pane-title")
+            pillStrip(rows: rows, inset: inset)
+            ScrollViewReader { proxy in
+                ScrollView {
+                    Group { if rows.isEmpty { empty } else { tree(rows, narrow: narrow) } }.padding(.horizontal, inset).padding(.bottom, 16)
                 }
-                .padding(.horizontal, (narrow || !twoPanes) ? 20 : 24).padding(.vertical, 16)
+                .onAppear { if let anchor = router.goalsTreeScrollAnchor { proxy.scrollTo(anchor, anchor: .top) } }
+                .onChange(of: router.goalsTreeScrollAnchor) { _, anchor in if let anchor { proxy.scrollTo(anchor, anchor: .top) } }
             }
-            .onAppear { if let anchor = router.goalsTreeScrollAnchor { proxy.scrollTo(anchor, anchor: .top) } }
-        }
-        .background(TabPlaceholderView.canvas)
+        }.padding(.top, 16).background(TabPlaceholderView.canvas)
     }
-
-    private func pills(rows: [GoalTreeRow], proxy: ScrollViewProxy, narrow: Bool) -> some View {
+    private func pillStrip(rows: [GoalTreeRow], inset: CGFloat) -> some View {
         let items: [(String, TimeframeLevel?)] = [("All", nil), ("Life", .life), ("Year", .year), ("Qtr", .quarter), ("Month", .month), ("Week", .week), ("Day", .day)]
-        let buttons = ForEach(Array(items.enumerated()), id: \.offset) { _, item in pill(item.0, level: item.1, rows: rows, proxy: proxy) }
-        return Group {
-            if narrow { GoalsPillWrap { buttons } }
-            else { ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 8) { buttons } } }
+        return ScrollViewReader { pillProxy in
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(Array(items.enumerated()), id: \.offset) { _, item in pill(item.0, item.1, rows).id(item.0) }
+                }.padding(.leading, inset).padding(.trailing, 20)
+            }
+            .overlay(alignment: .trailing) {
+                LinearGradient(colors: [.clear, TabPlaceholderView.canvas], startPoint: .leading, endPoint: .trailing).frame(width: 24).allowsHitTesting(false)
+            }
+            .onChange(of: router.goalsTimeframe) { _, _ in pillProxy.scrollTo(selectedPill, anchor: .center) }
+            .onAppear { pillProxy.scrollTo(selectedPill, anchor: .center) }
         }.accessibilityElement(children: .contain).accessibilityIdentifier("goals-pills")
     }
-
-    private func pill(_ title: String, level: TimeframeLevel?, rows: [GoalTreeRow], proxy: ScrollViewProxy) -> some View {
+    private var selectedPill: String {
+        switch router.goalsTimeframe { case nil: "All"; case .life: "Life"; case .year: "Year"; case .quarter: "Qtr"; case .month: "Month"; case .week: "Week"; case .day: "Day" }
+    }
+    private func pill(_ title: String, _ level: TimeframeLevel?, _ rows: [GoalTreeRow]) -> some View {
         let selected = router.goalsTimeframe == level
         let spoken = level.map(GoalTreeOutline.levelName) ?? "All"
         return Button {
             router.goalsTimeframe = level
-            if let index = GoalTreeOutline.jumpIndex(for: level, in: rows) {
-                let id = rows[index].goal.id.uuidString
-                router.goalsTreeScrollAnchor = id
-                proxy.scrollTo(id, anchor: .top)
-            } else if let level {
-                AccessibilityNotification.Announcement(GoalTreeOutline.missingLevelAnnouncement(for: level)).post()
-            }
-        } label: { pillLabel(title, selected: selected) }
+            if let index = GoalTreeOutline.jumpIndex(for: level, in: rows) { router.goalsTreeScrollAnchor = rows[index].goal.id.uuidString }
+            else if let level { AccessibilityNotification.Announcement(GoalTreeOutline.missingLevelAnnouncement(for: level)).post() }
+        } label: {
+            TodayCopy.text(title).font(.subheadline.weight(.semibold)).foregroundStyle(selected ? Color.white : TodayInk.secondary)
+                .fixedSize(horizontal: true, vertical: false).padding(.horizontal, 12).frame(minWidth: 44, minHeight: 44)
+                .background(selected ? TodayInk.accent : TodayInk.quietFill, in: Capsule())
+        }
         .accessibilityLabel(spoken).accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
         .accessibilityHint(level == nil ? "Scrolls to the top of the goals." : "Scrolls to the first \(spoken) goal.")
         .accessibilityIdentifier("goals-pill-\(title)").todayMeasured("goals-pill-\(title)")
     }
-
-    private func pillLabel(_ title: String, selected: Bool) -> some View {
-        let ink: Color = selected ? Color.white : TodayInk.secondary
-        let fill: Color = selected ? TodayInk.accent : TodayInk.quietFill
-        return TodayCopy.text(title).font(.subheadline.weight(.semibold)).foregroundStyle(ink)
-            .fixedSize(horizontal: true, vertical: false)
-            .padding(.horizontal, 12).frame(minWidth: 44, minHeight: 44)
-            .background(fill, in: Capsule())
-    }
-
     private func tree(_ rows: [GoalTreeRow], narrow: Bool) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
                 if index > 0 { TodayInk.hairline.frame(height: 1) }
-                GoalsTreeRow(row: row, catalog: session.catalog, selected: router.selectedGoalID == row.goal.id,
-                             twoPanes: twoPanes, narrow: narrow, onSelect: { router.selectedGoalID = row.goal.id },
-                             onStatus: { status in Task { await session.setStatus(row.goal, to: status, period: period) } })
+                GoalsTreeRow(row: row, catalog: session.catalog, selected: router.selectedGoalID == row.goal.id, twoPanes: twoPanes, narrow: narrow, onSelect: { router.selectedGoalID = row.goal.id }, onStatus: { status in Task { await session.setStatus(row.goal, to: status, period: period) } })
             }
         }
         .padding(.horizontal, narrow ? 12 : 16).padding(.vertical, 8).todayCard()
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("goals-tree-card").todayMeasured("goals-tree-card")
+        .accessibilityElement(children: .contain).accessibilityIdentifier("goals-tree-card").todayMeasured("goals-tree-card")
     }
-
     private var empty: some View {
         VStack(spacing: 8) {
             Text("No goals yet").font(.headline).foregroundStyle(TodayInk.primary)
-            Text("Add a goal above to start your tree.").font(.subheadline).foregroundStyle(TodayInk.secondary)
-        }
-        .frame(maxWidth: .infinity).padding(.vertical, 32)
-        .accessibilityElement(children: .combine).accessibilityIdentifier("goals-empty")
-    }
-}
-
-private struct GoalsPillWrap: Layout {
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize { wrap(proposal.width ?? 0, subviews, nil) }
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) { _ = wrap(bounds.width, subviews, bounds) }
-    private func wrap(_ width: CGFloat, _ subviews: Subviews, _ bounds: CGRect?) -> CGSize {
-        var x = bounds?.minX ?? 0, y = bounds?.minY ?? 0, rowH: CGFloat = 0, start = x
-        for view in subviews {
-            let size = view.sizeThatFits(.unspecified)
-            if x > start, x + size.width > start + width { x = start; y += rowH + 8; rowH = 0 }
-            if bounds != nil { view.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size)) }
-            x += size.width + 8; rowH = max(rowH, size.height)
-        }
-        return CGSize(width: width, height: y - (bounds?.minY ?? 0) + rowH)
+            Text("Goals you add will show up here.").font(.subheadline).foregroundStyle(TodayInk.secondary)
+        }.frame(maxWidth: .infinity).padding(.vertical, 32).accessibilityElement(children: .combine).accessibilityIdentifier("goals-empty")
     }
 }
