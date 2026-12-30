@@ -33,12 +33,6 @@ public enum PresentedSheet: Equatable, Sendable {
     case reminderLists
 }
 
-extension PlannerRouter {
-    public func presentReminderLists() {
-        present(.reminderLists)
-    }
-}
-
 public enum TodaySegment: String, CaseIterable, Equatable, Hashable, Sendable {
     case goalsAndTasks
     case schedule

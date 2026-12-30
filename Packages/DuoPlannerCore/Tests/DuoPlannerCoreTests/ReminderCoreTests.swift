@@ -300,7 +300,7 @@ private func item(
     session.toggleReminderListSelection("list-a")
     session.toggleReminderListSelection("list-b")
     #expect(store.selectedIDs == ["list-b"])
-    await session.reloadReminders(period: period)
+    await session.reloadExternal(period: period)
     #expect(session.reminderGroups.dueToday.map(\.id) == ["standup"])
     #expect(session.reminderConnection == .ready)
 }

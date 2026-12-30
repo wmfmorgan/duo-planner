@@ -6,22 +6,27 @@ struct PlannerSettingsView: View {
     var period: PeriodKey
 
     var body: some View {
-        List {
+        Group {
             if let session {
-                NavigationLink {
-                    ReminderListPickerView(
-                        session: session,
-                        period: period,
-                        presentation: .pushed
-                    )
-                } label: {
-                    TodayCopy.text("Reminders")
-                        .font(.body)
-                        .foregroundStyle(TodayInk.primary)
-                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                List {
+                    NavigationLink {
+                        ReminderListPickerView(
+                            session: session,
+                            period: period,
+                            presentation: .pushed
+                        )
+                    } label: {
+                        TodayCopy.text("Reminders")
+                            .font(.body)
+                            .foregroundStyle(TodayInk.primary)
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    }
+                    .accessibilityIdentifier("settings-reminders")
+                    .todayMeasured("settings-reminders")
                 }
-                .accessibilityIdentifier("settings-reminders")
-                .todayMeasured("settings-reminders")
+            } else {
+                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .accessibilityIdentifier("settings-loading").todayMeasured("settings-loading")
             }
         }
         .navigationTitle("Settings")

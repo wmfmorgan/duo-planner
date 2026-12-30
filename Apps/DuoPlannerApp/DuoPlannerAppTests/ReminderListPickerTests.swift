@@ -26,18 +26,68 @@ struct ReminderListPickerTests {
         #expect(row.height >= 44 - 0.01)
     }
 
-    @Test func togglingAListUpdatesTheSelectionStore() async throws {
+    @Test func deniedStateShowsDeniedCardWithoutEmptyCopy() async throws {
+        let fixture = try await makePickerFixture(
+            lists: [ReminderList(id: "list-a", title: "Personal")],
+            status: .denied
+        )
+        defer { fixture.host.close() }
+        #expect(await fixture.waitUntilIdentifier("reminder-lists-open-settings"))
+        #expect(await fixture.waitUntilIdentifier("reminder-lists-card"))
+        #expect(fixture.measuredFrame("reminder-lists-empty-title") == nil)
+        #expect(fixture.measuredFrame("reminder-lists-empty-body") == nil)
+        #expect(fixture.measuredFrame("reminder-list-row-list-a") == nil)
+    }
+
+    @Test func throwingProviderShowsFailedCardAndTryAgainRecovers() async throws {
+        let provider = FakePickerReminderProvider(
+            lists: [ReminderList(id: "list-a", title: "Personal")],
+            failLists: true
+        )
+        let fixture = try await makePickerFixture(provider: provider)
+        defer { fixture.host.close() }
+        #expect(await fixture.waitUntilIdentifier("reminder-lists-try-again"))
+        #expect(fixture.measuredFrame("reminder-lists-empty-title") == nil)
+        await provider.setFailLists(false)
+        #expect(activateIdentifier("reminder-lists-try-again", in: fixture.host.window))
+        #expect(await fixture.waitUntilIdentifier("reminder-list-row-list-a"))
+        #expect(fixture.measuredFrame("reminder-lists-try-again") == nil)
+    }
+
+    @Test func togglingThenDismissingWithoutDoneLeavesStoredSelectionUnchanged() async throws {
         let fixture = try await makePickerFixture(
             lists: [ReminderList(id: "list-a", title: "Personal")],
             selectedIDs: []
         )
-        defer { fixture.host.close() }
         #expect(await fixture.waitUntilIdentifier("reminder-list-row-list-a"))
         #expect(fixture.store.selectedIDs.isEmpty)
-        fixture.session.toggleReminderListSelection("list-a")
-        #expect(fixture.store.selectedIDs == ["list-a"])
-        fixture.session.toggleReminderListSelection("list-a")
+        #expect(activateIdentifier("reminder-list-row-list-a", in: fixture.host.window))
+        #expect(await fixture.waitUntilIdentifier("reminder-list-check-list-a"))
         #expect(fixture.store.selectedIDs.isEmpty)
+        fixture.host.close()
+        #expect(fixture.store.selectedIDs.isEmpty)
+    }
+
+    @Test func doneSavesSelectionAndReloadsReminders() async throws {
+        let day = try #require(PeriodKey(rawValue: "2026-04-15"))
+        let due = try #require(day.dateInterval()?.start.addingTimeInterval(9 * 3_600))
+        let provider = FakePickerReminderProvider(
+            lists: [ReminderList(id: "list-a", title: "Personal")],
+            reminders: [
+                ReminderItem(id: "milk", title: "Milk", listID: "list-a", due: .timed(due))
+            ]
+        )
+        let fixture = try await makePickerFixture(provider: provider, selectedIDs: [])
+        defer { fixture.host.close() }
+        #expect(fixture.session.reminderConnection == .needsListChoice)
+        #expect(await fixture.waitUntilIdentifier("reminder-list-row-list-a"))
+        #expect(activateIdentifier("reminder-list-row-list-a", in: fixture.host.window))
+        #expect(await fixture.waitUntilIdentifier("reminder-list-check-list-a"))
+        #expect(fixture.store.selectedIDs.isEmpty)
+        #expect(activateIdentifier("reminder-lists-done", in: fixture.host.window))
+        #expect(await waitUntil { fixture.store.selectedIDs == ["list-a"] })
+        #expect(await waitUntil { fixture.session.reminderGroups.dueToday.map(\.id) == ["milk"] })
+        #expect(fixture.session.reminderConnection == .ready)
     }
 
     @Test func emptyStateRendersWhenRemindersHasNoLists() async throws {
@@ -135,16 +185,19 @@ private final class PickerFrameBox {
 
 @MainActor
 private func makePickerFixture(
-    lists: [ReminderList],
-    selectedIDs: [String] = []
+    lists: [ReminderList] = [],
+    selectedIDs: [String] = [],
+    status: ReminderAuthStatus = .fullAccess,
+    provider: FakePickerReminderProvider? = nil
 ) async throws -> PickerFixture {
     let day = try #require(PeriodKey(rawValue: "2026-04-15"))
     let store = InMemoryAppReminderListSelectionStore(selectedIDs: selectedIDs)
+    let resolved = provider ?? FakePickerReminderProvider(lists: lists, status: status)
     let session = SpreadSession(
         repository: EmptyPickerGoalRepository(),
         calendar: StubCalendarEventProvider(status: .denied),
         reminders: ReminderSource(
-            provider: FakePickerReminderProvider(lists: lists),
+            provider: resolved,
             lists: store
         )
     )
@@ -172,20 +225,67 @@ final class InMemoryAppReminderListSelectionStore: ReminderListSelectionStore {
 
 actor FakePickerReminderProvider: ReminderProvider {
     var storedLists: [ReminderList]
+    var storedReminders: [ReminderItem]
+    var status: ReminderAuthStatus
+    var failLists: Bool
 
-    init(lists: [ReminderList]) {
+    init(
+        lists: [ReminderList],
+        reminders: [ReminderItem] = [],
+        status: ReminderAuthStatus = .fullAccess,
+        failLists: Bool = false
+    ) {
         self.storedLists = lists
+        self.storedReminders = reminders
+        self.status = status
+        self.failLists = failLists
     }
 
-    var authStatus: ReminderAuthStatus { get async { .fullAccess } }
+    func setFailLists(_ fail: Bool) { failLists = fail }
 
-    func requestAccess() async -> ReminderAuthStatus { .fullAccess }
+    var authStatus: ReminderAuthStatus { get async { status } }
 
-    func reminders(listIDs: [String], on day: PeriodKey) async throws -> [ReminderItem] { [] }
+    func requestAccess() async -> ReminderAuthStatus {
+        if status == .notDetermined { status = .fullAccess }
+        return status
+    }
+
+    func reminders(listIDs: [String], on day: PeriodKey) async throws -> [ReminderItem] {
+        let allowed = Set(listIDs)
+        return storedReminders.filter { allowed.contains($0.listID) }
+    }
 
     func setCompleted(id: String, _ completed: Bool) async throws {}
 
-    func lists() async throws -> [ReminderList] { storedLists }
+    func lists() async throws -> [ReminderList] {
+        if failLists { throw FakePickerReminderError.failed }
+        guard status == .fullAccess else { throw FakePickerReminderError.denied }
+        return storedLists
+    }
+
+    private enum FakePickerReminderError: Error {
+        case failed
+        case denied
+    }
+}
+
+@MainActor
+func activateIdentifier(_ identifier: String, in root: UIView) -> Bool {
+    var pending = [root]
+    while let view = pending.popLast() {
+        if view.accessibilityIdentifier == identifier {
+            return view.accessibilityActivate()
+        }
+        pending += view.subviews
+        if let elements = view.accessibilityElements {
+            for element in elements {
+                if let activated = element as? UIView, activated.accessibilityIdentifier == identifier {
+                    return activated.accessibilityActivate()
+                }
+            }
+        }
+    }
+    return false
 }
 
 private actor EmptyPickerGoalRepository: GoalRepository {

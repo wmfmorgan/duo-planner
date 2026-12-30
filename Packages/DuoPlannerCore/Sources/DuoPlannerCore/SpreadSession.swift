@@ -157,10 +157,9 @@ public final class SpreadSession {
         return await reminders.provider.authStatus
     }
 
-    public func availableReminderLists() async -> [ReminderList] {
-        guard let reminders else { return [] }
-        guard await reminders.provider.authStatus == .fullAccess else { return [] }
-        return (try? await reminders.provider.lists()) ?? []
+    public func availableReminderLists() async throws -> [ReminderList] {
+        guard let reminders else { throw CancellationError() }
+        return try await reminders.provider.lists()
     }
 
     public var selectedReminderListIDs: [String] {
@@ -179,10 +178,6 @@ public final class SpreadSession {
             ids.append(id)
         }
         setSelectedReminderListIDs(ids)
-    }
-
-    public func reloadReminders(period: PeriodKey) async {
-        await reloadExternal(period: period)
     }
 
     public func toggleReminder(id: String) async {
