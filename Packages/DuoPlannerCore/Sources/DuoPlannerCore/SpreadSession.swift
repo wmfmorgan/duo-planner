@@ -139,7 +139,9 @@ public final class SpreadSession {
         let gen = loadGeneration
         do {
             try await reminders.provider.setCompleted(id: id, item.isCompleted)
-            lastErrorMessage = nil
+            if lastErrorMessage == Self.updateReminderErrorMessage {
+                lastErrorMessage = nil
+            }
         } catch {
             guard loadGeneration == gen, let i = reminderItems.firstIndex(where: { $0.id == id }) else {
                 lastErrorMessage = Self.updateReminderErrorMessage
@@ -186,7 +188,7 @@ public final class SpreadSession {
                 regroupReminders()
             } catch {
                 guard loadGeneration == generation, !Task.isCancelled else { return }
-                clearReminders(reminderConnection)
+                clearReminders(.failed)
                 if lastErrorMessage == nil {
                     lastErrorMessage = Self.loadErrorMessage
                 }

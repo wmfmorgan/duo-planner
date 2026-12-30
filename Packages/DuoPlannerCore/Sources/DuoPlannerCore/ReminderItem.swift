@@ -76,5 +76,5 @@ public enum ReminderAuthStatus: String, Sendable {
 }
 
 public enum ReminderConnectionState: String, Sendable {
-    case notConnected, denied, needsListChoice, ready
+    case notConnected, denied, needsListChoice, ready, failed
 }
