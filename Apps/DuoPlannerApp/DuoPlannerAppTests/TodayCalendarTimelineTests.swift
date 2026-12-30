@@ -552,7 +552,6 @@ private func makeFixture(
     let day = try #require(PeriodKey(rawValue: "2026-04-15"))
     let resolvedNow = now ?? day.dateInterval()?.start.addingTimeInterval(10 * 3_600) ?? Date()
     let (goalRepo, container) = try makeGoalRepository()
-    let taskRepo = SwiftDataTaskRepository(context: container.mainContext)
     let provider = CountingCalendarEventProvider(status: status, events: events)
     let session = SpreadSession(repository: goalRepo, calendar: provider)
     await session.load(period: day)

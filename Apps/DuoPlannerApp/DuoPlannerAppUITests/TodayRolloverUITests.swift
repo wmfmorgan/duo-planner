@@ -89,7 +89,7 @@ final class TodayRolloverUITests: XCTestCase {
         let second = app.descendants(matching: .any)["spread-second"]
         XCTAssertTrue(second.waitForExistence(timeout: 10), "Right pane missing")
         let goalsScroll = app.scrollViews.containing(.button, identifier: "today-rollover-count").firstMatch
-        for _ in 0..<12 where !(quiet.exists && quiet.isHittable) {
+        for _ in 0..<12 where !(quiet.exists && quiet.isHittable && quiet.frame.minY >= second.frame.minY - 1 && quiet.frame.maxY <= second.frame.maxY + 1) {
             if goalsScroll.exists {
                 goalsScroll.swipeUp(velocity: .slow)
             } else {
@@ -97,6 +97,7 @@ final class TodayRolloverUITests: XCTestCase {
             }
         }
         XCTAssertTrue(quiet.waitForExistence(timeout: 10), "Quiet Rollover button missing")
+        XCTAssertEqual(app.buttons.matching(identifier: "today-rollover-count").count, 1)
         XCTAssertEqual(quiet.label, "Rollover")
         XCTAssertGreaterThanOrEqual(quiet.frame.height, 44 - 0.01)
         XCTAssertGreaterThanOrEqual(quiet.frame.minX, second.frame.minX - 1)

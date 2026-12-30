@@ -27,17 +27,21 @@ struct PlannerProviders {
     }
 
     #if DEBUG
-    static func stubTodayReminders() -> PlannerProviders {
+    static func stubTodayReminders(chooseLists: Bool = false, overdue: Bool = false) -> PlannerProviders {
         let day = PeriodKey.day(containing: Date(), timeZone: .current)
-        let due = day.dateInterval()?.start.addingTimeInterval(17 * 3_600) ?? Date()
+        let start = day.dateInterval()?.start ?? Date()
+        var reminders = [ReminderItem(id: "milk", title: "Milk", listID: "list-a", due: .timed(start.addingTimeInterval(17 * 3_600)))]
+        if overdue {
+            reminders.append(ReminderItem(id: "call", title: "Call", listID: "list-a", due: .timed(start.addingTimeInterval(-7 * 3_600))))
+        }
         return PlannerProviders(
             calendar: StubCalendarEventProvider(status: .notDetermined),
             reminders: ReminderSource(
                 provider: StubTodayReminderProvider(
                     lists: [ReminderList(id: "list-a", title: "Personal")],
-                    reminders: [ReminderItem(id: "milk", title: "Milk", listID: "list-a", due: .timed(due))]
+                    reminders: reminders
                 ),
-                lists: InMemoryUIReminderListSelectionStore(selectedIDs: ["list-a"])
+                lists: InMemoryUIReminderListSelectionStore(selectedIDs: chooseLists ? [] : ["list-a"])
             )
         )
     }

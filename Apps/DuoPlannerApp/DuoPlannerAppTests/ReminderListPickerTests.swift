@@ -21,6 +21,7 @@ struct ReminderListPickerTests {
         #expect(await fixture.waitUntilIdentifier("reminder-list-row-list-b"))
         #expect(await fixture.waitUntilIdentifier("reminder-list-dot-list-a"))
         #expect(await fixture.waitUntilIdentifier("reminder-lists-helper"))
+        #expect(await fixture.waitUntilIdentifier("reminder-lists-done"))
         #expect(await fixture.waitUntilIdentifier("reminder-lists-footer"))
         let row = try #require(fixture.measuredFrame("reminder-list-row-list-a"))
         #expect(row.height >= 44 - 0.01)
@@ -34,6 +35,7 @@ struct ReminderListPickerTests {
         defer { fixture.host.close() }
         #expect(await fixture.waitUntilIdentifier("reminder-lists-open-settings"))
         #expect(await fixture.waitUntilIdentifier("reminder-lists-card"))
+        #expect(fixture.measuredFrame("reminder-lists-helper") == nil)
         #expect(fixture.measuredFrame("reminder-lists-empty-title") == nil)
         #expect(fixture.measuredFrame("reminder-lists-empty-body") == nil)
         #expect(fixture.measuredFrame("reminder-list-row-list-a") == nil)
@@ -48,6 +50,7 @@ struct ReminderListPickerTests {
         )
         defer { fixture.host.close() }
         #expect(await fixture.waitUntilIdentifier("reminder-lists-try-again"))
+        #expect(fixture.measuredFrame("reminder-lists-helper") == nil)
         #expect(fixture.measuredFrame("reminder-lists-empty-title") == nil)
         #expect(fixture.measuredFrame("reminder-list-row-list-a") == nil)
     }
@@ -143,6 +146,7 @@ struct ReminderListPickerTests {
         defer { fixture.host.close() }
         #expect(await fixture.waitUntilIdentifier("reminder-lists-empty-title"))
         #expect(await fixture.waitUntilIdentifier("reminder-lists-empty-body"))
+        #expect(await fixture.waitUntilIdentifier("reminder-lists-empty-card"))
         #expect(fixture.measuredFrame("reminder-list-row-list-a") == nil)
     }
 
@@ -196,6 +200,30 @@ struct ReminderListPickerTests {
         await session.load(period: day)
         #expect(session.events.map(\.id) == ["standup"])
         #expect(session.authStatus == .authorized)
+    }
+
+    @Test func pushedPickerHasNoDoneButton() async throws {
+        let day = try #require(PeriodKey(rawValue: "2026-04-15"))
+        let session = SpreadSession(
+            repository: EmptyPickerGoalRepository(),
+            calendar: StubCalendarEventProvider(status: .denied),
+            reminders: ReminderSource(
+                provider: FakePickerReminderProvider(lists: [ReminderList(id: "list-a", title: "Personal")]),
+                lists: InMemoryAppReminderListSelectionStore(selectedIDs: ["list-a"])
+            )
+        )
+        await session.load(period: day)
+        let frames = PickerFrameBox()
+        let host = try HostedTodaySpread(size: CGSize(width: 390, height: 844)) {
+            NavigationStack {
+                ReminderListPickerView(session: session, period: day, presentation: .pushed)
+            }
+            .environment(\.displayPosture, .folded)
+            .onPreferenceChange(TodayFramePreferenceKey.self) { frames.values = $0 }
+        }
+        defer { host.close() }
+        #expect(await waitUntil { frames.values["reminder-list-row-list-a"] != nil })
+        #expect(frames.values["reminder-lists-done"] == nil)
     }
 
     @Test func settingsRemindersRowShowsOnTheVisionTab() async throws {

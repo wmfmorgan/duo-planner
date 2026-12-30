@@ -309,7 +309,6 @@ private func makeOnePaneFixture(
         calendar: StubCalendarEventProvider(status: status, events: resolvedEvents)
     )
     await session.load(period: day.key)
-    let taskRepo = SwiftDataTaskRepository(context: container.mainContext)
     let router = PlannerRouter(activeSpread: day.key, todaySegment: initialSegment)
     let frames = OnePaneFrameBox()
     let posture = PostureBox(.folded)

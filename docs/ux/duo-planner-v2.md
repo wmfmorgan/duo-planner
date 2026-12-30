@@ -296,8 +296,6 @@ Today's Tasks shows Apple Reminders from the lists the user picks: unfinished ov
 
 State cards reuse the calendar access card style (§4.5): white card, `.headline` title in `ink.primary`, body in `ink.secondary`, pane margins. The state is rechecked whenever the app becomes active, so returning from Settings updates the card without a relaunch (same as §4.5). Goals are never blocked by any Reminders state.
 
-d1 interim: the Choose your lists card body is "Choose lists in Settings on the Vision tab." and the card has no button, until d2 restores the §4.10 copy and the `Choose lists` button.
-
 ### 4.10.3 Check-off, both directions
 
 - Tapping the circle on an incomplete reminder marks it complete. The tick shows immediately; `isCompleted` is written through EventKit (SAD Flow 8.4).

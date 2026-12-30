@@ -1,6 +1,10 @@
 import Foundation
 import Observation
 
+public enum ReminderToggleOutcome: Equatable, Sendable {
+    case written, ignored, failed
+}
+
 extension CalendarAuthStatus {
     public var allowsEventRead: Bool { self == .authorized }
 }
@@ -171,11 +175,11 @@ public final class SpreadSession {
         reminders?.lists.setSelectedIDs(ids)
     }
 
-    public func toggleReminder(id: String) async -> Bool {
+    public func toggleReminder(id: String) async -> ReminderToggleOutcome {
         guard let reminders, reminderConnection == .ready,
               !reminderWrites.contains(id),
               let index = reminderItems.firstIndex(where: { $0.id == id })
-        else { return true }
+        else { return .ignored }
         reminderWrites.insert(id)
         defer { reminderWrites.remove(id) }
         let original = reminderItems[index]
@@ -187,13 +191,13 @@ public final class SpreadSession {
         let gen = loadGeneration
         do {
             try await reminders.provider.setCompleted(id: id, item.isCompleted)
-            return true
+            return .written
         } catch {
             if loadGeneration == gen, let i = reminderItems.firstIndex(where: { $0.id == id }) {
                 reminderItems[i] = original
                 regroupReminders()
             }
-            return false
+            return .failed
         }
     }
 

@@ -2,11 +2,18 @@ import SwiftUI
 import UIKit
 import DuoPlannerCore
 
+struct ReminderMeta: Equatable {
+    var text: String
+    var isTime: Bool
+}
+
 struct TodayTasksSection: View {
     var period: PeriodKey
     var session: SpreadSession
     @Environment(\.displayPosture) private var posture
     @Environment(\.todayNarrowTwoPane) private var narrowTwoPane
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(PlannerRouter.self) private var router
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var doneHaptic = 0
     @State private var undoHaptic = 0
@@ -15,10 +22,7 @@ struct TodayTasksSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            TodayCopy.text("TODAY'S TASKS").font(.caption.weight(.semibold)).tracking(0.7)
-                .foregroundStyle(TodayInk.secondary).fixedSize(horizontal: false, vertical: true)
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier("today-tasks-header").todayMeasured("today-tasks-header")
+            header
             content
         }
         .sensoryFeedback(.success, trigger: doneHaptic)
@@ -42,7 +46,9 @@ struct TodayTasksSection: View {
                 if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
             }
         case .needsListChoice:
-            stateCard("Choose your lists", "Choose lists in Settings on the Vision tab.", nil, "today-choose-lists") {}
+            stateCard("Choose your lists", "Pick which Reminders lists show up here.", "Choose lists", "today-choose-lists") {
+                router.present(.reminderLists)
+            }
         case .failed:
             stateCard("Couldn't load today's reminders", "Reminders didn't respond. Try again in a moment.", "Try Again", "today-reminders-try-again") {
                 Task { await session.reloadExternal(period: period) }
@@ -62,8 +68,39 @@ struct TodayTasksSection: View {
         }
     }
 
+    @ViewBuilder private var header: some View {
+        let label = TodayCopy.text("TODAY'S TASKS").font(.caption.weight(.semibold)).tracking(0.7)
+            .foregroundStyle(TodayInk.secondary).fixedSize(horizontal: false, vertical: true)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier("today-tasks-header").todayMeasured("today-tasks-header")
+        if session.reminderConnection == .ready {
+            if dynamicTypeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 4) { label; listsButton }
+            } else {
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .center, spacing: 8) { label; Spacer(minLength: 8); listsButton }
+                    VStack(alignment: .leading, spacing: 4) { label; listsButton }
+                }
+            }
+        } else {
+            label
+        }
+    }
+
+    private var listsLabel: some View {
+        TodayCopy.text("Lists").font(.body).foregroundStyle(TodayInk.accent)
+    }
+
+    private var listsButton: some View {
+        Button { router.present(.reminderLists) } label: { listsLabel }
+        .frame(minWidth: 44, minHeight: 44)
+        .accessibilityHint("Chooses which Reminders lists show here.")
+        .accessibilityIdentifier("today-tasks-lists")
+        .todayMeasured("today-tasks-lists")
+    }
+
     private func stateCard(_ title: String, _ message: String, _ button: String?, _ id: String, action: @escaping () -> Void) -> some View {
-        TodayCalendarTimelinePane.card(title, message, button, id, cardID: "today-tasks-card", posture: posture, action: action)
+        TodayStateCard(title: title, message: message, buttonTitle: button, id: id, cardID: "today-tasks-card", posture: posture, action: action)
     }
 
     @ViewBuilder private func group(_ title: String, items: [ReminderItem], overdue: Bool) -> some View {
@@ -109,7 +146,7 @@ struct TodayTasksSection: View {
         }
         .padding(.vertical, 8)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(Self.rowLabel(item, overdue: overdue, metadata: meta))
+        .accessibilityLabel(Self.rowLabel(item, overdue: overdue, metadata: meta?.text))
         .accessibilityIdentifier("today-reminder-row-\(item.id)")
         .todayMeasured("today-reminder-row-\(item.id)")
     }
@@ -127,17 +164,23 @@ struct TodayTasksSection: View {
         .todayMeasured("today-reminder-check-\(item.id)")
     }
 
-    @ViewBuilder private func metaLabel(_ meta: String?) -> some View {
-        if let meta { Text(meta).font(.footnote).foregroundStyle(TodayInk.secondary).monospacedDigit().lineLimit(1).fixedSize() }
+    @ViewBuilder private func metaLabel(_ meta: ReminderMeta?) -> some View {
+        if let meta {
+            Text(meta.text).font(.footnote).foregroundStyle(TodayInk.secondary).monospacedDigit()
+                .fixedSize(horizontal: meta.isTime, vertical: true)
+        }
     }
 
     private func toggle(_ item: ReminderItem) async {
         let becomingComplete = !item.isCompleted
-        guard await session.toggleReminder(id: item.id) else {
+        switch await session.toggleReminder(id: item.id) {
+        case .written:
+            if becomingComplete { doneHaptic += 1 } else { undoHaptic += 1 }
+        case .failed:
             showToast(SpreadSession.updateReminderErrorMessage)
-            return
+        case .ignored:
+            break
         }
-        if becomingComplete { doneHaptic += 1 } else { undoHaptic += 1 }
     }
 
     @ViewBuilder private var toastBanner: some View {
@@ -165,18 +208,18 @@ struct TodayTasksSection: View {
         AccessibilityNotification.Announcement(message).post()
     }
 
-    static func metadata(_ item: ReminderItem, overdue: Bool, locale: Locale = .current, timeZone: TimeZone = .current) -> String? {
-        if item.isCompleted && !overdue { return "Completed" }
+    static func metadata(_ item: ReminderItem, overdue: Bool, locale: Locale = .current, timeZone: TimeZone = .current) -> ReminderMeta? {
+        if item.isCompleted && !overdue { return ReminderMeta(text: "Completed", isTime: false) }
         switch item.due {
         case .allDay(let day):
-            guard overdue else { return nil }
-            return formatDate(day, locale: locale, timeZone: timeZone)
+            guard overdue, let text = formatDate(day, locale: locale, timeZone: timeZone) else { return nil }
+            return ReminderMeta(text: text, isTime: false)
         case .timed(let moment):
-            if overdue { return formatDate(moment, locale: locale, timeZone: timeZone) }
+            if overdue { return ReminderMeta(text: formatDate(moment, locale: locale, timeZone: timeZone), isTime: false) }
             var format = Date.FormatStyle().hour().minute()
             format.locale = locale
             format.timeZone = timeZone
-            return moment.formatted(format)
+            return ReminderMeta(text: moment.formatted(format), isTime: true)
         }
     }
 
@@ -201,6 +244,12 @@ struct TodayTasksSection: View {
         var format = Date.FormatStyle().weekday(.abbreviated).month(.abbreviated).day()
         format.locale = locale
         format.timeZone = timeZone
-        return date.formatted(format)
+        let full = date.formatted(format)
+        var monthDay = Date.FormatStyle().month(.abbreviated).day()
+        monthDay.locale = locale
+        monthDay.timeZone = timeZone
+        let part = date.formatted(monthDay)
+        let glued = part.replacingOccurrences(of: " ", with: "\u{00A0}")
+        return full.replacingOccurrences(of: part, with: glued)
     }
 }
