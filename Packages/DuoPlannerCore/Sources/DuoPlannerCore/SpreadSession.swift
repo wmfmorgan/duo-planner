@@ -25,6 +25,7 @@ public final class SpreadSession {
     public static let updateGoalLinkErrorMessage = "Couldn't update the goal link."
     public static let applyReviewErrorMessage = "Couldn't apply rollover choices."
     public static let rolloverErrorMessage = "Couldn't check rollover."
+    public static let updateReminderErrorMessage = "Couldn't update your reminder."
 
     public var goals: [Goal] = []
     public var events: [CalendarEventItem] = []
@@ -37,23 +38,36 @@ public final class SpreadSession {
     public private(set) var catalog: [Goal] = []
     public private(set) var pendingReviewCount = 0
     public private(set) var lastRolloverCheckedAt: Date?
+    public private(set) var reminderConnection: ReminderConnectionState = .notConnected
+    public private(set) var reminderGroups = ReminderDayGroups()
 
     private let repository: any GoalRepository
     private let calendar: any CalendarEventProvider
     private let rollover: (any RolloverService)?
     private let now: @Sendable () -> Date
+    private let reminders: (any ReminderProvider)?
+    private let reminderLists: (any ReminderListSelectionStore)?
+    private let dayCalendar: Calendar
     private var loadGeneration = 0
+    private var reminderItems: [ReminderItem] = []
+    private var reminderPeriod: PeriodKey?
 
     public init(
         repository: any GoalRepository,
         calendar: any CalendarEventProvider,
         rollover: (any RolloverService)? = nil,
-        now: @escaping @Sendable () -> Date = Date.init
+        now: @escaping @Sendable () -> Date = Date.init,
+        reminders: (any ReminderProvider)? = nil,
+        reminderLists: (any ReminderListSelectionStore)? = nil,
+        dayCalendar: Calendar = .gregorianLocal
     ) {
         self.repository = repository
         self.calendar = calendar
         self.rollover = rollover
         self.now = now
+        self.reminders = reminders
+        self.reminderLists = reminderLists
+        self.dayCalendar = dayCalendar
     }
 
     public func load(period: PeriodKey) async {
@@ -96,6 +110,7 @@ public final class SpreadSession {
             pendingReviewCount = period.level == .day
                 ? RolloverPlanner.pendingReview(in: loadedCatalog, today: period).count : 0
             lastErrorMessage = rolloverError
+            await loadReminders(period: period, generation: generation)
         } catch {
             guard loadGeneration == generation, !Task.isCancelled else { return }
             lastErrorMessage = Self.loadErrorMessage
@@ -105,6 +120,86 @@ public final class SpreadSession {
     public func connectCalendar(period: PeriodKey) async {
         authStatus = await calendar.requestAccess()
         await load(period: period)
+    }
+
+    public func connectReminders(period: PeriodKey) async {
+        if let reminders {
+            _ = await reminders.requestAccess()
+        }
+        await load(period: period)
+    }
+
+    public func toggle(id: String) async {
+        guard let reminders, reminderConnection == .ready,
+              let index = reminderItems.firstIndex(where: { $0.id == id })
+        else { return }
+        let previous = reminderItems
+        var item = reminderItems[index]
+        item.isCompleted.toggle()
+        item.completionDate = item.isCompleted ? now() : nil
+        reminderItems[index] = item
+        if let reminderPeriod {
+            reminderGroups = reminderDayGroups(reminderItems, day: reminderPeriod, calendar: dayCalendar)
+        }
+        do {
+            try await reminders.setCompleted(id: id, item.isCompleted)
+            lastErrorMessage = nil
+        } catch {
+            reminderItems = previous
+            if let reminderPeriod {
+                reminderGroups = reminderDayGroups(previous, day: reminderPeriod, calendar: dayCalendar)
+            }
+            lastErrorMessage = Self.updateReminderErrorMessage
+        }
+    }
+
+    private func loadReminders(period: PeriodKey, generation: Int) async {
+        guard loadGeneration == generation, !Task.isCancelled else { return }
+        guard period.level == .day else {
+            reminderItems = []
+            reminderGroups = ReminderDayGroups()
+            reminderPeriod = nil
+            return
+        }
+        reminderPeriod = period
+        guard let reminders, let reminderLists else {
+            reminderConnection = .notConnected
+            reminderItems = []
+            reminderGroups = ReminderDayGroups()
+            return
+        }
+        let status = await reminders.authStatus
+        guard loadGeneration == generation, !Task.isCancelled else { return }
+        switch status {
+        case .notDetermined:
+            reminderConnection = .notConnected
+            reminderItems = []
+            reminderGroups = ReminderDayGroups()
+        case .denied:
+            reminderConnection = .denied
+            reminderItems = []
+            reminderGroups = ReminderDayGroups()
+        case .fullAccess:
+            do {
+                let available = try await reminders.lists()
+                guard loadGeneration == generation, !Task.isCancelled else { return }
+                let selection = reconcileReminderListSelection(store: reminderLists, available: available)
+                if selection.needsListChoice {
+                    reminderConnection = .needsListChoice
+                    reminderItems = []
+                    reminderGroups = ReminderDayGroups()
+                    return
+                }
+                let loaded = try await reminders.reminders(listIDs: selection.selectedIDs, on: period)
+                guard loadGeneration == generation, !Task.isCancelled else { return }
+                reminderConnection = .ready
+                reminderItems = loaded
+                reminderGroups = reminderDayGroups(loaded, day: period, calendar: dayCalendar)
+            } catch {
+                guard loadGeneration == generation, !Task.isCancelled else { return }
+                lastErrorMessage = Self.loadErrorMessage
+            }
+        }
     }
 
     public func addGoal(period: PeriodKey) async {
