@@ -335,7 +335,7 @@ actor FakePickerReminderProvider: ReminderProvider {
     }
 }
 
-private extension Optional where Wrapped == PickerState {
+private extension PickerState {
     var isFailed: Bool {
         if case .failed = self { return true }
         return false
@@ -346,9 +346,9 @@ private extension Optional where Wrapped == PickerState {
         return false
     }
 
-    var listIDs: [String]? {
+    var listIDs: [String] {
         if case .lists(let lists) = self { return lists.map(\.id) }
-        return nil
+        return []
     }
 }
 

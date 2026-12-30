@@ -324,6 +324,7 @@ enum TodayCopy {
         unbroken(string)
     }
 
+    @MainActor
     @ViewBuilder
     static func styled(_ string: String, font: Font, ink: Color, id: String? = nil) -> some View {
         let label = text(string).font(font).foregroundStyle(ink).fixedSize(horizontal: false, vertical: true)
