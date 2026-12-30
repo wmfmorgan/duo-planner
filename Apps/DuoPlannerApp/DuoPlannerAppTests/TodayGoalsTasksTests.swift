@@ -90,7 +90,7 @@ struct TodayGoalsTasksTests {
                 postureOverride: .unfolded,
                 now: now,
                 timeZone: TimeZone(secondsFromGMT: 0)!,
-                providers: PlannerProviders.eventKit()
+                providers: PlannerProviders.stub()
             )
                 .modelContainer(container)
                 .environment(\.horizontalSizeClass, .regular)

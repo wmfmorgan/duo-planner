@@ -86,6 +86,27 @@ private func event(
 }
 
 @MainActor
+@Test func uncontestedLoadSetsEventsAndAuthStatus() async throws {
+    let day = try #require(PeriodKey(rawValue: "2026-04-15"))
+    let range = try #require(day.dateInterval())
+    let stub = StubCalendarEventProvider(
+        status: .authorized,
+        events: [
+            CalendarEventItem(
+                id: "standup",
+                title: "Standup",
+                start: range.start.addingTimeInterval(3_600),
+                end: range.start.addingTimeInterval(5_400)
+            ),
+        ]
+    )
+    let session = SpreadSession(repository: MemoryGoalRepository(), calendar: stub)
+    await session.load(period: day)
+    #expect(session.authStatus == .authorized)
+    #expect(session.events.map(\.id) == ["standup"])
+}
+
+@MainActor
 @Test func spreadSessionKeepsGoalsUsableWhenCalendarIsUnavailable() async throws {
     let week = try #require(PeriodKey(rawValue: "2026-W16"))
     let repo = MemoryGoalRepository()

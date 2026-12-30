@@ -324,6 +324,13 @@ enum TodayCopy {
         unbroken(string)
     }
 
+    @MainActor
+    @ViewBuilder
+    static func styled(_ string: String, font: Font, ink: Color, id: String? = nil) -> some View {
+        let label = text(string).font(font).foregroundStyle(ink).fixedSize(horizontal: false, vertical: true)
+        if let id { label.accessibilityIdentifier(id).todayMeasured(id) } else { label }
+    }
+
     private static func unbroken(_ string: String) -> String {
         string.split(separator: " ", omittingEmptySubsequences: false).map { word in
             word.map(String.init).joined(separator: "\u{2060}")

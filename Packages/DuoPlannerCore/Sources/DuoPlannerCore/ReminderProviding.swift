@@ -13,6 +13,10 @@ public protocol ReminderListSelectionStore: AnyObject {
     func setSelectedIDs(_ selectedIDs: [String])
 }
 
+public enum ReminderSourceError: Error, Sendable {
+    case unavailable
+}
+
 public struct ReminderSource {
     public var provider: any ReminderProvider
     public var lists: any ReminderListSelectionStore

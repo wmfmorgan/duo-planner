@@ -263,6 +263,47 @@ private func item(
     #expect(store.writeCount == 0)
 }
 
+@Test func reminderListSelectionStoreRoundTripKeepsChosenIDs() {
+    let store = InMemoryReminderListSelectionStore()
+    #expect(store.selectedIDs.isEmpty)
+    store.setSelectedIDs(["list-a", "list-b"])
+    #expect(store.selectedIDs == ["list-a", "list-b"])
+    store.setSelectedIDs(["list-b"])
+    #expect(store.selectedIDs == ["list-b"])
+}
+
+@MainActor
+@Test func changingReminderListSelectionThenReloadShowsTheNewListsReminders() async throws {
+    let period = day("2026-04-15")
+    let calendar = utcCalendar()
+    let due = date(2026, 4, 15, 9, 0, calendar: calendar)
+    let store = InMemoryReminderListSelectionStore(selectedIDs: ["list-a"])
+    let provider = FakeReminderProvider(
+        status: .fullAccess,
+        lists: [
+            ReminderList(id: "list-a", title: "Personal"),
+            ReminderList(id: "list-b", title: "Work"),
+        ],
+        reminders: [
+            item("milk", due: .timed(due), listID: "list-a"),
+            item("standup", due: .timed(due), listID: "list-b"),
+        ]
+    )
+    let session = SpreadSession(
+        repository: EmptyReminderGoalRepository(),
+        calendar: StubCalendarEventProvider(status: .denied),
+        reminders: ReminderSource(provider: provider, lists: store),
+        dayCalendar: calendar
+    )
+    await session.load(period: period)
+    #expect(session.reminderGroups.dueToday.map(\.id) == ["milk"])
+    session.setSelectedReminderListIDs(["list-b"])
+    #expect(store.selectedIDs == ["list-b"])
+    await session.reloadExternal(period: period)
+    #expect(session.reminderGroups.dueToday.map(\.id) == ["standup"])
+    #expect(session.reminderConnection == .ready)
+}
+
 @MainActor
 @Test func reminderLoadNeverRequestsAccess() async throws {
     let period = day("2026-04-15")

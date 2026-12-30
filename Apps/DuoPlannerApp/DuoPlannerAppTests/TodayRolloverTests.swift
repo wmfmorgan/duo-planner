@@ -420,7 +420,7 @@ struct TodayRolloverTests {
                 router: router,
                 clock: { clock.now },
                 timeZone: .gmt,
-                providers: PlannerProviders.eventKit()
+                providers: PlannerProviders.stub()
             ).modelContainer(container)
         )
         window.makeKeyAndVisible()

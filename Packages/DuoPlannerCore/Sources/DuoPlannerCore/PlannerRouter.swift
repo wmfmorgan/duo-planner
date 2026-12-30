@@ -30,6 +30,7 @@ public enum PlannerRoute: Equatable, Hashable, Sendable {
 
 public enum PresentedSheet: Equatable, Sendable {
     case rolloverReview
+    case reminderLists
 }
 
 public enum TodaySegment: String, CaseIterable, Equatable, Hashable, Sendable {

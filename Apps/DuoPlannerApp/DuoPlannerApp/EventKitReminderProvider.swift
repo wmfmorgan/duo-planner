@@ -29,7 +29,11 @@ final class EventKitReminderProvider: ReminderProvider {
     func lists() async throws -> [ReminderList] {
         guard await authStatus == .fullAccess else { throw EventKitReminderError.accessDenied }
         return store.calendars(for: .reminder).map {
-            ReminderList(id: $0.calendarIdentifier, title: $0.title)
+            ReminderList(
+                id: $0.calendarIdentifier,
+                title: $0.title,
+                color: EventKitCalendarProvider.srgb(from: $0.cgColor)
+            )
         }
     }
 

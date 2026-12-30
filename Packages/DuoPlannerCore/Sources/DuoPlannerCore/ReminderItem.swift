@@ -54,10 +54,12 @@ public struct ReminderItem: Identifiable, Hashable, Sendable {
 public struct ReminderList: Identifiable, Hashable, Sendable {
     public var id: String
     public var title: String
+    public var color: CalendarSRGB?
 
-    public init(id: String, title: String) {
+    public init(id: String, title: String, color: CalendarSRGB? = nil) {
         self.id = id
         self.title = title
+        self.color = color
     }
 }
 
