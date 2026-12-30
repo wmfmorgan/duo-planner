@@ -497,8 +497,7 @@ private func makeRolloverFixture(
         } right: {
             TodayGoalsTasksPane(
                 period: day,
-                session: session,
-                taskRepository: SwiftDataTaskRepository(context: container.mainContext)
+                session: session
             )
         }
         .onPreferenceChange(TodayFramePreferenceKey.self) { frames.values = $0 }

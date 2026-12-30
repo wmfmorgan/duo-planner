@@ -123,13 +123,12 @@ struct TodayOnePaneTests {
         let fixture = try await makeOnePaneFixture(events: [], empty: true)
         defer { fixture.host.close() }
         #expect(await fixture.waitUntilIdentifier("today-goals-empty"))
-        #expect(await fixture.waitUntilIdentifier("today-tasks-empty"))
+        #expect(await fixture.waitUntilIdentifier("today-connect-reminders"))
         let goalsEmpty = try #require(fixture.measuredFrame("today-goals-empty"))
         let goalsCard = try #require(fixture.measuredFrame("today-goals-card"))
-        let tasksEmpty = try #require(fixture.measuredFrame("today-tasks-empty"))
         let tasksCard = try #require(fixture.measuredFrame("today-tasks-card"))
         #expect(goalsEmpty.width >= goalsCard.width - 34)
-        #expect(tasksEmpty.width >= tasksCard.width - 34)
+        #expect(tasksCard.width >= fixture.size.width - 42)
         #expect(goalsCard.width >= fixture.size.width - 42)
     }
 
@@ -319,7 +318,6 @@ private func makeOnePaneFixture(
             period: day.key,
             router: router,
             session: session,
-            taskRepository: taskRepo,
             now: day.now,
             posture: posture,
             frames: frames
@@ -341,7 +339,6 @@ private struct OnePaneHostRoot: View {
     var period: PeriodKey
     @Bindable var router: PlannerRouter
     var session: SpreadSession
-    var taskRepository: SwiftDataTaskRepository
     var now: Date
     @Bindable var posture: PostureBox
     var frames: OnePaneFrameBox
@@ -352,8 +349,7 @@ private struct OnePaneHostRoot: View {
         } right: {
             TodayGoalsTasksPane(
                 period: period,
-                session: session,
-                taskRepository: taskRepository
+                session: session
             )
         }
         .environment(router)

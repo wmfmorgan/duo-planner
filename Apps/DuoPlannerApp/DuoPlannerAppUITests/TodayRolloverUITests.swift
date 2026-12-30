@@ -290,9 +290,9 @@ final class TodayRolloverUITests: XCTestCase {
         XCTAssertTrue(date.waitForExistence(timeout: 5))
         XCTAssertFalse(date.label.contains("\u{2060}"))
         assertPlainLabel(app.descendants(matching: .any)["today-goals-header"], "TODAY'S GOALS (0)")
-        assertPlainLabel(app.descendants(matching: .any)["today-tasks-header"], "TODAY'S TASKS (0)")
+        assertPlainLabel(app.descendants(matching: .any)["today-tasks-header"], "TODAY'S TASKS")
         assertPlainLabel(app.staticTexts["No goals for today yet."], "No goals for today yet.")
-        assertPlainLabel(app.staticTexts["No tasks for today."], "No tasks for today.")
+        assertPlainLabel(app.staticTexts["Milk"], "Milk")
         assertPlainLabel(app.buttons["today-quick-add-button"], "Add goal")
         assertPlainLabel(app.buttons["today-connect-calendar"], "Connect Calendar")
 
@@ -472,7 +472,7 @@ final class TodayRolloverUITests: XCTestCase {
         presentReview: Bool = false,
         contentSizeCategory: String? = nil
     ) {
-        var arguments = ["-uiTesting", "-postureControls"]
+        var arguments = ["-uiTesting", "-postureControls", "-stubTodayReminders"]
         if seed { arguments.append("-seedRolloverReview") }
         if trio { arguments.append("-seedRolloverReviewTrio") }
         if presentReview { arguments.append("-presentRolloverReview") }

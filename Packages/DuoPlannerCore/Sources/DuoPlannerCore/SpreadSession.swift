@@ -51,6 +51,7 @@ public final class SpreadSession {
     private var externalGeneration = 0
     private var reminderItems: [ReminderItem] = []
     private var reminderPeriod: PeriodKey?
+    private var reminderWrites: Set<String> = []
 
     public init(
         repository: any GoalRepository,
@@ -172,8 +173,11 @@ public final class SpreadSession {
 
     public func toggleReminder(id: String) async {
         guard let reminders, reminderConnection == .ready,
+              !reminderWrites.contains(id),
               let index = reminderItems.firstIndex(where: { $0.id == id })
         else { return }
+        reminderWrites.insert(id)
+        defer { reminderWrites.remove(id) }
         let original = reminderItems[index]
         var item = original
         item.isCompleted.toggle()
@@ -235,7 +239,7 @@ public final class SpreadSession {
                 let loaded = try await reminders.provider.reminders(listIDs: selection.selectedIDs, on: period)
                 guard isCurrent(load: load, external: external) else { return }
                 reminderConnection = .ready
-                reminderItems = loaded
+                reminderItems = overlayInFlight(loaded)
                 regroupReminders()
             } catch {
                 guard isCurrent(load: load, external: external) else { return }
@@ -255,6 +259,18 @@ public final class SpreadSession {
         reminderConnection = state
         reminderItems = []
         reminderGroups = ReminderDayGroups()
+    }
+
+    private func overlayInFlight(_ loaded: [ReminderItem]) -> [ReminderItem] {
+        guard !reminderWrites.isEmpty else { return loaded }
+        var merged = loaded
+        for id in reminderWrites {
+            guard let local = reminderItems.first(where: { $0.id == id }) else { continue }
+            if let index = merged.firstIndex(where: { $0.id == id }) {
+                merged[index] = local
+            }
+        }
+        return merged
     }
 
     private func regroupReminders() {

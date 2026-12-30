@@ -572,8 +572,7 @@ private func makeFixture(
                 } right: {
                     TodayGoalsTasksPane(
                         period: day,
-                        session: session,
-                        taskRepository: taskRepo
+                        session: session
                     )
                 }
             }
