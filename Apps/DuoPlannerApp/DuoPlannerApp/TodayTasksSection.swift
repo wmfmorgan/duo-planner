@@ -13,7 +13,6 @@ struct TodayTasksSection: View {
     @Environment(\.displayPosture) private var posture
     @Environment(\.todayNarrowTwoPane) private var narrowTwoPane
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @Environment(\.todayRequestedTypeSize) private var requestedTypeSize
     @Environment(PlannerRouter.self) private var router
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var doneHaptic = 0
@@ -75,10 +74,8 @@ struct TodayTasksSection: View {
             .accessibilityAddTraits(.isHeader)
             .accessibilityIdentifier("today-tasks-header").todayMeasured("today-tasks-header")
         if session.reminderConnection == .ready {
-            if requestedAX {
-                label
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .overlay(alignment: .trailing) { listsButton }
+            if dynamicTypeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 4) { label; listsButton }
             } else {
                 ViewThatFits(in: .horizontal) {
                     HStack(alignment: .center, spacing: 8) { label; Spacer(minLength: 8); listsButton }
@@ -89,8 +86,6 @@ struct TodayTasksSection: View {
             label
         }
     }
-
-    private var requestedAX: Bool { (requestedTypeSize ?? dynamicTypeSize).isAccessibilitySize }
 
     private var listsLabel: some View {
         TodayCopy.text("Lists").font(.body).foregroundStyle(TodayInk.accent)
@@ -249,6 +244,12 @@ struct TodayTasksSection: View {
         var format = Date.FormatStyle().weekday(.abbreviated).month(.abbreviated).day()
         format.locale = locale
         format.timeZone = timeZone
-        return date.formatted(format)
+        let full = date.formatted(format)
+        var monthDay = Date.FormatStyle().month(.abbreviated).day()
+        monthDay.locale = locale
+        monthDay.timeZone = timeZone
+        let part = date.formatted(monthDay)
+        let glued = part.replacingOccurrences(of: " ", with: "\u{00A0}")
+        return full.replacingOccurrences(of: part, with: glued)
     }
 }
