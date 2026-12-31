@@ -12,8 +12,12 @@ struct GoalsTreeRow: View {
 
     var body: some View {
         let snap = GoalTreeOutline.rollup(for: row.goal, in: catalog)
-        rowChrome(snap: snap).accessibilityElement(children: .contain).accessibilityLabel(voiceLabel(snap: snap))
-            .accessibilityValue("level \(row.depth + 1)").accessibilityAddTraits(.isButton).accessibilityAction { onSelect() }
+        Button(action: onSelect) {
+            rowChrome(snap: snap)
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .contain).accessibilityLabel(voiceLabel(snap: snap))
+            .accessibilityValue("level \(row.depth + 1)").accessibilityAddTraits(.isButton)
             .accessibilityIdentifier(rowID).id(row.goal.id.uuidString)
     }
 
@@ -29,29 +33,27 @@ struct GoalsTreeRow: View {
 
     private func rowChrome(snap: GoalRollup) -> some View {
         HStack(alignment: .top, spacing: 0) {
-            if showsSelection {
-                TodayInk.accent.frame(width: 4)
-                Color.clear.frame(width: GoalsTreeRow.selectionBarGap)
-            }
             Color.clear.frame(width: indent)
             Group { if narrow { narrowBody(snap: snap) } else { wideBody(snap: snap) } }
+                .padding(.leading, showsSelection ? GoalsTreeRow.selectionBarGap : 0)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .todayMeasured(rowID)
         }
         .padding(.vertical, 8).frame(maxWidth: .infinity, alignment: .leading)
         .background(showsSelection ? TodayInk.keepAllTint : Color.clear)
-        .todayMeasured(rowID)
+        .overlay(alignment: .leading) { if showsSelection { TodayInk.accent.frame(width: 4) } }
     }
 
     private func wideBody(snap: GoalRollup) -> some View {
         HStack(alignment: .top, spacing: 8) {
             circle
-            Button(action: onSelect) { HStack(alignment: .firstTextBaseline, spacing: 8) { levelChip; title; Spacer(minLength: 8); rollup(snap: snap) } }.buttonStyle(.plain)
+            HStack(alignment: .firstTextBaseline, spacing: 8) { levelChip; title; Spacer(minLength: 8); rollup(snap: snap) }
         }
     }
 
     private func narrowBody(snap: GoalRollup) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Button(action: onSelect) { title.frame(maxWidth: .infinity, alignment: .leading) }.buttonStyle(.plain)
+            title.frame(maxWidth: .infinity, alignment: .leading)
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .center, spacing: 8) { circle; levelChip; rollup(snap: snap) }
                 VStack(alignment: .leading, spacing: 4) { HStack { circle; rollup(snap: snap) }; levelChip }

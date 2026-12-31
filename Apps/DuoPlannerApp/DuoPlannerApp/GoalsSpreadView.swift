@@ -34,7 +34,9 @@ struct GoalsSpreadView: View {
     }
 
     private var unfolded: some View {
-        TwoPageSpreadShell { tree(true) } right: {
+        TwoPageSpreadShell {
+            tree(true).padding(.leading, 16)
+        } right: {
             if let id = router.selectedGoalID {
                 GoalInspectorView(router: router, session: session, period: period, goalID: id)
             } else {

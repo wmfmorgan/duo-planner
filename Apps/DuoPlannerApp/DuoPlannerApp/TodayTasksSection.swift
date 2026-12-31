@@ -242,15 +242,13 @@ struct TodayTasksSection: View {
 
     private static func formatDate(_ date: Date, locale: Locale, timeZone: TimeZone) -> String {
         // Weekday-first order is intentional while the app is English-only.
-        var format = Date.FormatStyle().weekday(.abbreviated).month(.abbreviated).day()
-        format.locale = locale
-        format.timeZone = timeZone
-        let full = date.formatted(format)
+        var weekday = Date.FormatStyle().weekday(.abbreviated)
+        weekday.locale = locale
+        weekday.timeZone = timeZone
         var monthDay = Date.FormatStyle().month(.abbreviated).day()
         monthDay.locale = locale
         monthDay.timeZone = timeZone
-        let part = date.formatted(monthDay)
-        let glued = part.replacingOccurrences(of: " ", with: "\u{00A0}")
-        return full.replacingOccurrences(of: part, with: glued)
+        let glued = date.formatted(monthDay).replacingOccurrences(of: " ", with: "\u{00A0}")
+        return "\(date.formatted(weekday)), \(glued)"
     }
 }

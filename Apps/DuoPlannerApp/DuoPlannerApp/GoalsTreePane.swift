@@ -17,6 +17,8 @@ struct GoalsTreePane: View {
             if twoPanes {
                 Text("Goals").font(.largeTitle.bold()).foregroundStyle(TodayInk.primary)
                     .accessibilityIdentifier("goals-pane-title").todayMeasured("goals-pane-title")
+            } else {
+                Color.clear.frame(height: 0).accessibilityIdentifier("goals-pane-title").accessibilityLabel("Goals")
             }
             pillStrip(rows: rows)
             ScrollView {

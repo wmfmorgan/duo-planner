@@ -32,6 +32,14 @@ struct GoalInspectorView: View {
         }
         .background(TabPlaceholderView.canvas)
         .accessibilityIdentifier("goals-inspector").todayMeasured("goals-inspector")
+        .navigationBarBackButtonHidden(posture == .folded)
+        .toolbar {
+            if posture == .folded {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button("Goals") { router.setPath([], for: .goals) }
+                }
+            }
+        }
     }
 
     private func ancestorStrip(_ crumbs: [(id: UUID, label: String)]) -> some View {
