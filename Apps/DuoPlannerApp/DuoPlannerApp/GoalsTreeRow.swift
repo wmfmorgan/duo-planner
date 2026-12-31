@@ -17,6 +17,9 @@ struct GoalsTreeRow: View {
             .accessibilityIdentifier(rowID).id(row.goal.id.uuidString)
     }
 
+    static let selectionBarGap: CGFloat = 12
+    private static let selectionBarWidth: CGFloat = 4
+    static func cardInset(narrow: Bool) -> CGFloat { narrow ? 12 : selectionBarWidth + selectionBarGap }
     private var rowID: String { "goals-tree-row-\(row.goal.id.uuidString)" }
     private var indent: CGFloat { CGFloat(GoalTreeOutline.indent(depth: row.depth, narrow: narrow)) }
     private var showsSelection: Bool { selected && twoPanes }
@@ -27,15 +30,18 @@ struct GoalsTreeRow: View {
     }
 
     private func rowChrome(snap: GoalRollup) -> some View {
-        HStack(alignment: .top, spacing: 0) {
-            Color.clear.frame(width: indent)
+        let inset = Self.cardInset(narrow: narrow)
+        return HStack(alignment: .top, spacing: 0) {
+            Color.clear.frame(width: Self.selectionBarWidth + indent)
             Group { if narrow { narrowBody(snap: snap) } else { wideBody(snap: snap) } }
-                .frame(maxWidth: .infinity, alignment: .leading).todayMeasured(rowID)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.leading, inset - Self.selectionBarWidth).todayMeasured(rowID)
         }
-        .padding(.vertical, 8).frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.trailing, inset).padding(.vertical, 8).frame(maxWidth: .infinity, alignment: .leading)
         .background(showsSelection ? TodayInk.keepAllTint : Color.clear)
-        .overlay(alignment: .leading) { if showsSelection { TodayInk.accent.frame(width: 4) } }
+        .overlay(alignment: .leading) { if showsSelection { TodayInk.accent.frame(width: Self.selectionBarWidth) } }
         .contentShape(Rectangle()).onTapGesture(perform: onSelect)
+        .padding(.horizontal, -inset) // The selection fill and bar reach the card's edges; content stays on the card inset.
     }
 
     private func wideBody(snap: GoalRollup) -> some View {
@@ -56,7 +62,7 @@ struct GoalsTreeRow: View {
     }
 
     private var circle: some View {
-        GoalStatusCircle(status: row.goal.status, identifier: "goals-status-\(row.goal.id.uuidString)", onPrimary: { onStatus((row.goal.status == .done || row.goal.status == .cancelled) ? .toDo : .done) }, onSelect: onStatus)
+        GoalStatusCircle(status: row.goal.status, identifier: "goals-status-\(row.goal.id.uuidString)", onSelect: onStatus)
     }
 
     private var levelChip: some View {

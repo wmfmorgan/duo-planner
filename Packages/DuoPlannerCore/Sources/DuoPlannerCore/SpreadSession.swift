@@ -73,6 +73,10 @@ public final class SpreadSession {
         self.dayCalendar = dayCalendar
     }
 
+    public func goal(id: UUID) -> Goal? {
+        catalog.first(where: { $0.id == id })
+    }
+
     public func load(period: PeriodKey) async {
         loadGeneration += 1
         externalGeneration += 1

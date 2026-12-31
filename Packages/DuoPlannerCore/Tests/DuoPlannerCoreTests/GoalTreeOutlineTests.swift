@@ -104,3 +104,29 @@ private func goal(
     #expect(GoalTreeOutline.voiceLabel(for: leaf, snap: doneSnap, levelPhrase: "Day goal").contains("100% complete, 1 of 1 active steps done"))
     #expect(GoalTreeOutline.voiceLabel(for: open, snap: openSnap, levelPhrase: "Day goal").contains("0% complete, 0 of 1 active steps done"))
 }
+
+@Test func inspectorCopyPinsPeriodLabelsCrumbsAndCancelledRollup() throws {
+    let locale = Locale(identifier: "en_US")
+    let zone = TimeZone(secondsFromGMT: 0)!
+    #expect(GoalTreeOutline.periodLabel(.life, locale: locale, timeZone: zone) == "Life")
+    #expect(GoalTreeOutline.periodLabel(try key("2027"), locale: locale, timeZone: zone) == "2027")
+    #expect(GoalTreeOutline.periodLabel(try key("2027-Q1"), locale: locale, timeZone: zone) == "Q1 2027")
+    #expect(GoalTreeOutline.periodLabel(try key("2027-03"), locale: locale, timeZone: zone) == "Mar 2027")
+    #expect(GoalTreeOutline.periodLabel(try key("2026-W51"), locale: locale, timeZone: zone) == "Week 51, 2026")
+    #expect(GoalTreeOutline.periodLabel(try key("2026-12-30"), locale: locale, timeZone: zone) == "Wed, Dec 30")
+
+    let life = Goal(title: "Thriving Health", periodKey: .life)
+    let year = try goal("Half Marathon", "2026", parent: life.id)
+    let crumbs = GoalTreeOutline.ancestorCrumbs(for: year, in: [life, year])
+    #expect(crumbs.map(\.label) == ["Life: Thriving Health"])
+    #expect(GoalTreeOutline.ancestorCrumbs(for: life, in: [life, year]).isEmpty)
+
+    let childDone = Goal(title: "Done child", periodKey: try key("2026-01-15"), parentID: year.id, status: .done)
+    let childOpen = Goal(title: "Open child", periodKey: try key("2026-01-16"), parentID: year.id, status: .toDo)
+    let childGone = Goal(title: "Gone child", periodKey: try key("2026-01-17"), parentID: year.id, status: .cancelled)
+    let catalog = [life, year, childDone, childOpen, childGone]
+    let snap = GoalTreeOutline.rollup(for: year, in: catalog)
+    #expect(GoalTreeOutline.cancelledDescendantCount(for: year, in: catalog) == 1)
+    #expect(GoalTreeOutline.rollupLine(snap: snap, cancelled: 1) == "1 of 2 active steps done · 1 Cancelled excluded from denominator")
+    #expect(GoalTreeOutline.rollupLine(snap: snap, cancelled: 0) == "1 of 2 active steps done")
+}

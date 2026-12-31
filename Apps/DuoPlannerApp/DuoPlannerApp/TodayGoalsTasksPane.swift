@@ -10,6 +10,7 @@ struct TodayGoalsTasksPane: View {
     @Environment(\.todayRequestedTypeSize) private var requestedTypeSize
     @Environment(\.todayNarrowTwoPane) private var narrowTwoPane
     @Environment(\.todayEmbedsInParentScroll) private var embedsInParentScroll
+    @Environment(PlannerRouter.self) private var router
     @State private var doneHaptic = 0
     @State private var statusHaptic = 0
 
@@ -134,7 +135,7 @@ struct TodayGoalsTasksPane: View {
                     goalRow(goal)
                 }
             }
-            .padding(.horizontal, narrowTwoPane ? 12 : 16).padding(.vertical, 16).todayCard().accessibilityIdentifier("today-goals-card").todayMeasured("today-goals-card")
+            .padding(.horizontal, narrowTwoPane ? 12 : 16).padding(.vertical, 16).todayCard().accessibilityElement(children: .contain).accessibilityIdentifier("today-goals-card").todayMeasured("today-goals-card")
         }
     }
 
@@ -152,6 +153,7 @@ struct TodayGoalsTasksPane: View {
             if narrowTwoPane {
                 VStack(alignment: .leading, spacing: 6) {
                     title.accessibilitySortPriority(4)
+                        .contentShape(Rectangle()).onTapGesture { router.openGoal(goal) }
                     ViewThatFits(in: .horizontal) {
                         HStack(alignment: .center, spacing: 8) { metaItems(goal, meta: meta, includeStatus: true) }
                         VStack(alignment: .leading, spacing: 4) { metaItems(goal, meta: meta, includeStatus: true) }
@@ -167,6 +169,7 @@ struct TodayGoalsTasksPane: View {
                         goalExtras(goal)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle()).onTapGesture { router.openGoal(goal) }
                 }
             }
         }
@@ -178,6 +181,7 @@ struct TodayGoalsTasksPane: View {
         .accessibilityAction(named: "Mark Doing") { Task { await apply(goal, .doing) } }
         .accessibilityAction(named: "Mark Done") { Task { await apply(goal, .done) } }
         .accessibilityAction(named: "Mark Cancelled") { Task { await apply(goal, .cancelled) } }
+        .accessibilityAction(named: "Inspect Goal") { router.openGoal(goal) }
         .accessibilityIdentifier("today-goal-row-\(goal.id.uuidString)").todayMeasured("today-goal-row-\(goal.id.uuidString)")
     }
 
@@ -207,19 +211,12 @@ struct TodayGoalsTasksPane: View {
     }
 
     private func statusMenu(_ goal: Goal) -> some View {
-        Menu {
-            ForEach(GoalStatus.allCases, id: \.self) { status in
-                Button(TodayInk.statusName(status)) { Task { await apply(goal, status) } }
-            }
-        } label: {
-            Image(systemName: TodayInk.symbol(goal.status)).font(.system(size: 22))
-                .foregroundStyle(TodayInk.statusTint(goal.status))
-                .frame(width: 22, height: 22).frame(width: 44, height: 44).contentShape(Rectangle()) // Inner 44×44 is required for off-center taps.
-        } primaryAction: {
-            Task { await apply(goal, goal.status == .done || goal.status == .cancelled ? .toDo : .done) }
-        }
-        .frame(width: 44, height: 44).offset(y: narrowTwoPane ? 0 : -11)
-        .accessibilityIdentifier("today-goal-status-\(goal.id.uuidString)").todayMeasured("today-goal-status-\(goal.id.uuidString)")
+        GoalStatusCircle(
+            status: goal.status,
+            identifier: "today-goal-status-\(goal.id.uuidString)",
+            onSelect: { status in Task { await apply(goal, status) } }
+        )
+        .offset(y: narrowTwoPane ? 0 : -11)
     }
 
     @ViewBuilder private func domainPill(_ domain: LifeDomain?, goalID: UUID) -> some View {

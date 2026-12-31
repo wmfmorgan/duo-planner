@@ -133,11 +133,16 @@ public final class PlannerRouter {
         else { scrollAnchors.removeValue(forKey: activeSpread) }
     }
 
+    public func selectGoal(id: UUID) {
+        selectedGoalID = id
+        setPath([.goalInspector(id)], for: .goals)
+    }
+
     public func openGoal(_ goal: Goal) { openGoal(id: goal.id) }
 
     public func openGoal(id: UUID) {
         recordReturnContext()
-        selectedGoalID = id
+        selectGoal(id: id)
         selectedTab = .goals
     }
 

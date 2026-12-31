@@ -19,6 +19,13 @@ import Testing
     #expect(GoalStatus.allCases == [.toDo, .doing, .done, .cancelled])
 }
 
+@Test func goalStatusPrimaryToggleReopensOrCompletes() {
+    #expect(GoalStatus.toDo.primaryToggle == .done)
+    #expect(GoalStatus.doing.primaryToggle == .done)
+    #expect(GoalStatus.done.primaryToggle == .toDo)
+    #expect(GoalStatus.cancelled.primaryToggle == .toDo)
+}
+
 @Test func lifeDomainHasEightFixedCases() {
     #expect(LifeDomain.allCases.map(\.rawValue) == [
         "marital", "social", "career", "family", "health", "recreation", "spiritual", "financial",

@@ -1,16 +1,24 @@
 import SwiftUI
 
 struct GoalProgressView: View {
+    static let minimumBarWidth: CGFloat = 32
     var progress: Double
     var caption: String
     var maxWidth: CGFloat = 36
 
     var body: some View {
-        HStack(spacing: 6) {
-            bar.layoutPriority(0)
-            Text(caption).font(.footnote).monospacedDigit().foregroundStyle(TodayInk.secondary)
-                .lineLimit(1).fixedSize(horizontal: true, vertical: false).layoutPriority(1)
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 6) {
+                bar.frame(minWidth: Self.minimumBarWidth, maxWidth: maxWidth).layoutPriority(0)
+                    .accessibilityIdentifier("goals-progress-bar").todayMeasured("goals-progress-bar")
+                percent.layoutPriority(1)
+            }
+            percent
         }
+    }
+
+    private var percent: some View {
+        Text(caption).font(.footnote).monospacedDigit().foregroundStyle(TodayInk.secondary).lineLimit(1)
     }
 
     private var bar: some View {
@@ -20,6 +28,6 @@ struct GoalProgressView: View {
                 Capsule().fill(TodayInk.hairline)
                 Capsule().fill(clamped >= 1 ? TodayInk.complete : TodayInk.accent).frame(width: proxy.size.width * clamped)
             }
-        }.frame(minWidth: 0, maxWidth: maxWidth).frame(height: 6)
+        }.frame(height: 6)
     }
 }

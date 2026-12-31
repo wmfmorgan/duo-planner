@@ -165,6 +165,8 @@ struct RootShellView: View {
                 postured(.goals) {
                     if let currentSession {
                         GoalsSpreadView(router: router, session: currentSession, period: todayPeriod)
+                    } else {
+                        GoalsSessionPlaceholder()
                     }
                 }
             }

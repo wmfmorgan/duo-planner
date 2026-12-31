@@ -58,6 +58,58 @@ public enum GoalTreeOutline: Sendable {
         "\(goal.title), \(levelPhrase), status \(statusName(goal.status)), \(snap.percent)% complete, \(snap.done) of \(snap.active) active steps done"
     }
 
+    public static func ancestorCrumbs(for goal: Goal, in goals: [Goal]) -> [(id: UUID, label: String)] {
+        GoalCascade.ancestors(of: goal.id, in: goals).reversed().map { ancestor in
+            (ancestor.id, "\(levelName(ancestor.level)): \(ancestor.title)")
+        }
+    }
+
+    public static func cancelledDescendantCount(for goal: Goal, in goals: [Goal]) -> Int {
+        GoalCascade.descendants(of: goal.id, in: goals).filter { $0.status == .cancelled }.count
+    }
+
+    public static func rollupLine(snap: GoalRollup, cancelled: Int) -> String {
+        var line = "\(snap.done) of \(snap.active) active steps done"
+        if cancelled > 0 { line += " · \(cancelled) Cancelled excluded from denominator" }
+        return line
+    }
+
+    public static func periodLabel(_ key: PeriodKey, locale: Locale = .current, timeZone: TimeZone = .current) -> String {
+        switch key.level {
+        case .life: return "Life"
+        case .year: return key.rawValue
+        case .quarter:
+            let parts = key.rawValue.split(separator: "-")
+            return parts.count == 2 ? "\(parts[1]) \(parts[0])" : key.rawValue
+        case .month: return formatted(key, locale, timeZone, month: true) ?? key.rawValue
+        case .week:
+            let parts = key.rawValue.split(separator: "-")
+            guard parts.count == 2, let week = Int(parts[1].dropFirst()) else { return key.rawValue }
+            return "Week \(week), \(parts[0])"
+        case .day: return formatted(key, locale, timeZone, month: false) ?? key.rawValue
+        }
+    }
+
+    private static func formatted(_ key: PeriodKey, _ locale: Locale, _ timeZone: TimeZone, month: Bool) -> String? {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        let date: Date?
+        if month {
+            let parts = key.rawValue.split(separator: "-")
+            guard parts.count == 2, let year = Int(parts[0]), let mo = Int(parts[1]) else { return nil }
+            date = calendar.date(from: DateComponents(year: year, month: mo, day: 1))
+        } else if let parts = key.dayComponents {
+            date = calendar.date(from: DateComponents(year: parts.year, month: parts.month, day: parts.day))
+        } else { return nil }
+        guard let date else { return nil }
+        var style = month
+            ? Date.FormatStyle().month(.abbreviated).year()
+            : Date.FormatStyle().weekday(.abbreviated).month(.abbreviated).day()
+        style.locale = locale
+        style.timeZone = timeZone
+        return date.formatted(style)
+    }
+
     private static func isRoot(_ goal: Goal, _ goals: [Goal], _ ids: Set<UUID>) -> Bool {
         guard let parentID = goal.parentID else { return true }
         guard ids.contains(parentID) else { return true }
