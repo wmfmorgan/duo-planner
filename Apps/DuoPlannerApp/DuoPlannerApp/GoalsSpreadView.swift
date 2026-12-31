@@ -37,7 +37,11 @@ struct GoalsSpreadView: View {
     private var unfolded: some View {
         TwoPageSpreadShell { tree(true) } right: {
             if let id = router.selectedGoalID {
-                GoalInspectorView(router: router, session: session, period: period, goalID: id)
+                // Hosted as in one pane: as the pane's only child, the inspector would take on the pane's own identifier.
+                NavigationStack {
+                    GoalInspectorView(router: router, session: session, period: period, goalID: id)
+                        .toolbar(.hidden, for: .navigationBar)
+                }
             } else {
                 GoalsSelectGoalPlaceholder()
             }
