@@ -12,16 +12,14 @@ struct GoalsTreeRow: View {
 
     var body: some View {
         let snap = GoalTreeOutline.rollup(for: row.goal, in: catalog)
-        Button(action: onSelect) {
-            rowChrome(snap: snap)
-        }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .contain).accessibilityLabel(voiceLabel(snap: snap))
-            .accessibilityValue("level \(row.depth + 1)").accessibilityAddTraits(.isButton)
+        rowChrome(snap: snap).accessibilityElement(children: .contain).accessibilityLabel(voiceLabel(snap: snap))
+            .accessibilityValue("level \(row.depth + 1)").accessibilityAddTraits(.isButton).accessibilityAction { onSelect() }
             .accessibilityIdentifier(rowID).id(row.goal.id.uuidString)
     }
 
     static let selectionBarGap: CGFloat = 12
+    private static let selectionBarWidth: CGFloat = 4
+    static func cardInset(narrow: Bool) -> CGFloat { narrow ? 12 : selectionBarWidth + selectionBarGap }
     private var rowID: String { "goals-tree-row-\(row.goal.id.uuidString)" }
     private var indent: CGFloat { CGFloat(GoalTreeOutline.indent(depth: row.depth, narrow: narrow)) }
     private var showsSelection: Bool { selected && twoPanes }
@@ -32,28 +30,30 @@ struct GoalsTreeRow: View {
     }
 
     private func rowChrome(snap: GoalRollup) -> some View {
-        HStack(alignment: .top, spacing: 0) {
-            Color.clear.frame(width: indent)
+        let inset = Self.cardInset(narrow: narrow)
+        return HStack(alignment: .top, spacing: 0) {
+            Color.clear.frame(width: Self.selectionBarWidth + indent)
             Group { if narrow { narrowBody(snap: snap) } else { wideBody(snap: snap) } }
-                .padding(.leading, showsSelection ? GoalsTreeRow.selectionBarGap : 0)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .todayMeasured(rowID)
+                .padding(.leading, inset - Self.selectionBarWidth).todayMeasured(rowID)
         }
-        .padding(.vertical, 8).frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.trailing, inset).padding(.vertical, 8).frame(maxWidth: .infinity, alignment: .leading)
         .background(showsSelection ? TodayInk.keepAllTint : Color.clear)
-        .overlay(alignment: .leading) { if showsSelection { TodayInk.accent.frame(width: 4) } }
+        .overlay(alignment: .leading) { if showsSelection { TodayInk.accent.frame(width: Self.selectionBarWidth) } }
+        .contentShape(Rectangle()).onTapGesture(perform: onSelect)
+        .padding(.horizontal, -inset) // The selection fill and bar reach the card's edges; content stays on the card inset.
     }
 
     private func wideBody(snap: GoalRollup) -> some View {
         HStack(alignment: .top, spacing: 8) {
             circle
-            HStack(alignment: .firstTextBaseline, spacing: 8) { levelChip; title; Spacer(minLength: 8); rollup(snap: snap) }
+            Button(action: onSelect) { HStack(alignment: .firstTextBaseline, spacing: 8) { levelChip; title; Spacer(minLength: 8); rollup(snap: snap) } }.buttonStyle(.plain)
         }
     }
 
     private func narrowBody(snap: GoalRollup) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            title.frame(maxWidth: .infinity, alignment: .leading)
+            Button(action: onSelect) { title.frame(maxWidth: .infinity, alignment: .leading) }.buttonStyle(.plain)
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .center, spacing: 8) { circle; levelChip; rollup(snap: snap) }
                 VStack(alignment: .leading, spacing: 4) { HStack { circle; rollup(snap: snap) }; levelChip }

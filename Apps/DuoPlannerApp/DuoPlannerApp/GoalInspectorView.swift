@@ -27,19 +27,11 @@ struct GoalInspectorView: View {
                     titleCard(goal)
                     rollupCard(goal)
                     childrenCard(goal)
-                }.padding(.horizontal, inset).padding(.vertical, 16).frame(maxWidth: .infinity, alignment: .leading)
+                }.padding(.horizontal, inset).padding(.top, 16).padding(.bottom, 60).frame(maxWidth: .infinity, alignment: .leading)
             }
         }
         .background(TabPlaceholderView.canvas)
-        .accessibilityIdentifier("goals-inspector").todayMeasured("goals-inspector")
-        .navigationBarBackButtonHidden(posture == .folded)
-        .toolbar {
-            if posture == .folded {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button("Goals") { router.setPath([], for: .goals) }
-                }
-            }
-        }
+        .accessibilityElement(children: .contain).accessibilityIdentifier("goals-inspector").todayMeasured("goals-inspector")
     }
 
     private func ancestorStrip(_ crumbs: [(id: UUID, label: String)]) -> some View {
@@ -140,7 +132,7 @@ struct GoalInspectorView: View {
                     else { Text("\(snap.percent)%").font(.footnote).monospacedDigit().foregroundStyle(TodayInk.secondary) }
                 }
             }.buttonStyle(.plain)
-        }.padding(.vertical, 4).accessibilityIdentifier("goals-child-row-\(child.id.uuidString)").todayMeasured("goals-child-row-\(child.id.uuidString)")
+        }.padding(.vertical, 4).accessibilityElement(children: .contain).accessibilityIdentifier("goals-child-row-\(child.id.uuidString)").todayMeasured("goals-child-row-\(child.id.uuidString)")
     }
 }
 

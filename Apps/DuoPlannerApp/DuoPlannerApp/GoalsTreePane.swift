@@ -14,19 +14,18 @@ struct GoalsTreePane: View {
         let narrow = twoPanes && (posture.paneWidth(.first) ?? 320) < DisplayPosture.narrowPaneWidth
         let inset: CGFloat = (narrow || !twoPanes) ? 20 : 24
         VStack(alignment: .leading, spacing: 12) {
-            if twoPanes {
-                Text("Goals").font(.largeTitle.bold()).foregroundStyle(TodayInk.primary)
-                    .accessibilityIdentifier("goals-pane-title").todayMeasured("goals-pane-title")
-            } else {
-                Color.clear.frame(height: 0).accessibilityIdentifier("goals-pane-title").accessibilityLabel("Goals")
-            }
+            Text("Goals").font(twoPanes ? .largeTitle.bold() : .title.bold()).foregroundStyle(TodayInk.primary)
+                .accessibilityIdentifier("goals-pane-title").todayMeasured("goals-pane-title")
             pillStrip(rows: rows)
-            ScrollView {
-                Group { if rows.isEmpty { empty } else { tree(rows, narrow: narrow) } }
-                    .frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, 16)
+            ScrollViewReader { proxy in
+                ScrollView {
+                    Group { if rows.isEmpty { empty } else { tree(rows, narrow: narrow) } }
+                        .frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, 16)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .onAppear { if let anchor = router.goalsTreeScrollAnchor { proxy.scrollTo(anchor, anchor: .top) } }
+                .onChange(of: router.goalsTreeScrollAnchor) { _, anchor in if let anchor { proxy.scrollTo(anchor, anchor: .top) } }
             }
-            .scrollPosition(id: $router.goalsTreeScrollAnchor, anchor: .top)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .padding(.horizontal, inset).padding(.top, 16)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).background(TabPlaceholderView.canvas)
@@ -82,8 +81,8 @@ struct GoalsTreePane: View {
                 GoalsTreeRow(row: row, catalog: session.catalog, selected: router.selectedGoalID == row.goal.id, twoPanes: twoPanes, narrow: narrow, onSelect: { router.selectGoal(id: row.goal.id) }, onStatus: { status in Task { await session.setStatus(row.goal, to: status, period: period) } })
             }
         }
-        .padding(.horizontal, narrow ? 12 : 16).padding(.vertical, 8)
-        .frame(maxWidth: .infinity, alignment: .leading).todayCard()
+        .padding(.horizontal, GoalsTreeRow.cardInset(narrow: narrow)).padding(.vertical, 8)
+        .frame(maxWidth: .infinity, alignment: .leading).clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous)).todayCard()
         .accessibilityElement(children: .contain).accessibilityIdentifier("goals-tree-card").todayMeasured("goals-tree-card")
     }
 

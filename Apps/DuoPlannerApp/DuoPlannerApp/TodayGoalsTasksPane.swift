@@ -135,7 +135,7 @@ struct TodayGoalsTasksPane: View {
                     goalRow(goal)
                 }
             }
-            .padding(.horizontal, narrowTwoPane ? 12 : 16).padding(.vertical, 16).todayCard().accessibilityIdentifier("today-goals-card").todayMeasured("today-goals-card")
+            .padding(.horizontal, narrowTwoPane ? 12 : 16).padding(.vertical, 16).todayCard().accessibilityElement(children: .contain).accessibilityIdentifier("today-goals-card").todayMeasured("today-goals-card")
         }
     }
 
@@ -152,8 +152,8 @@ struct TodayGoalsTasksPane: View {
         return Group {
             if narrowTwoPane {
                 VStack(alignment: .leading, spacing: 6) {
-                    Button { router.openGoal(goal) } label: { title.accessibilitySortPriority(4) }
-                        .buttonStyle(.plain).accessibilityHidden(true)
+                    title.accessibilitySortPriority(4)
+                        .contentShape(Rectangle()).onTapGesture { router.openGoal(goal) }
                     ViewThatFits(in: .horizontal) {
                         HStack(alignment: .center, spacing: 8) { metaItems(goal, meta: meta, includeStatus: true) }
                         VStack(alignment: .leading, spacing: 4) { metaItems(goal, meta: meta, includeStatus: true) }
@@ -163,14 +163,18 @@ struct TodayGoalsTasksPane: View {
             } else {
                 HStack(alignment: .top, spacing: 8) {
                     statusMenu(goal)
-                    Button { router.openGoal(goal) } label: {
-                        VStack(alignment: .leading, spacing: 6) { title; metaRow; goalExtras(goal) }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    }.buttonStyle(.plain).accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 6) {
+                        title
+                        metaRow
+                        goalExtras(goal)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle()).onTapGesture { router.openGoal(goal) }
                 }
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, 8)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(goalLabel(goal, progress: meta.progress, descendants: meta.descendants, domain: meta.domain))
         .accessibilityAction(named: "Mark To Do") { Task { await apply(goal, .toDo) } }

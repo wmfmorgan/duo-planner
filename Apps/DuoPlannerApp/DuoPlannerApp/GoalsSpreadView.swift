@@ -12,7 +12,7 @@ struct GoalsSpreadView: View {
         Group {
             if posture == .folded { folded } else { unfolded }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity).background(TabPlaceholderView.canvas)
+        .frame(maxWidth: .infinity, maxHeight: .infinity).background(TabPlaceholderView.canvas.ignoresSafeArea())
         .environment(\.todayRequestedTypeSize, dynamicTypeSize).environment(\.todayNarrowTwoPane, posture.isNarrowTwoPane)
         .dynamicTypeSize(...(posture.isNarrowTwoPane ? TodayTypeCap.narrowCap : DynamicTypeSize.accessibility5))
         .onChange(of: posture) { old, new in
@@ -24,19 +24,18 @@ struct GoalsSpreadView: View {
         NavigationStack(path: goalsPath) {
             tree(false)
                 .navigationTitle("Goals")
-                .navigationBarTitleDisplayMode(.inline)
+                .toolbar(.hidden, for: .navigationBar) // The pane draws the title; this one only names the back button.
                 .navigationDestination(for: PlannerRoute.self) { route in
                     if case .goalInspector(let id) = route {
                         GoalInspectorView(router: router, session: session, period: period, goalID: id)
+                            .navigationBarTitleDisplayMode(.inline)
                     }
                 }
         }
     }
 
     private var unfolded: some View {
-        TwoPageSpreadShell {
-            tree(true).padding(.leading, 16)
-        } right: {
+        TwoPageSpreadShell { tree(true) } right: {
             if let id = router.selectedGoalID {
                 GoalInspectorView(router: router, session: session, period: period, goalID: id)
             } else {
