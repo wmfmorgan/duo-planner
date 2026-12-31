@@ -72,7 +72,7 @@ final class GoalsTreeUITests: XCTestCase {
         app.buttons["Fold"].tap()
         goalRow(titled: "Seed Year").tap()
         XCTAssertTrue(app.descendants(matching: .any)["goals-inspector"].waitForExistence(timeout: 5))
-        let back = app.navigationBars.buttons["Goals"]
+        let back = app.buttons["BackButton"]
         XCTAssertTrue(back.waitForExistence(timeout: 5), "One-pane inspector must offer back ‹ Goals")
         back.tap()
         XCTAssertTrue(app.staticTexts["goals-pane-title"].waitForExistence(timeout: 5) || app.staticTexts["Goals"].waitForExistence(timeout: 5))
