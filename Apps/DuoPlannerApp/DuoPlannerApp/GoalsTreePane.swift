@@ -17,6 +17,13 @@ struct GoalsTreePane: View {
             Text("Goals").font(twoPanes ? .largeTitle.bold() : .title.bold()).foregroundStyle(TodayInk.primary)
                 .accessibilityIdentifier("goals-pane-title").todayMeasured("goals-pane-title")
             pillStrip(rows: rows)
+            GoalsAddField(prompt: "Add goal…", identifier: "goals-quick-add", addLabel: "Add goal", narrow: narrow) { title in
+                let targetPeriod = GoalEditing.rootDefaults(selectedPill: router.goalsTimeframe, today: period).period
+                guard let created = await session.addTreeGoal(title: title, periodKey: targetPeriod, refreshPeriod: period) else { return false }
+                GoalsAddField.handleCreatedGoal(created, in: router, selectInInspector: twoPanes)
+                return true
+            }.padding(.horizontal, narrow ? 8 : 16).padding(.vertical, 16).todayCard()
+            // ScrollViewReader handles programmatic pill jumps and restored anchors without scrollPosition binding conflicts.
             ScrollViewReader { proxy in
                 ScrollView {
                     Group { if rows.isEmpty { empty } else { tree(rows, narrow: narrow) } }
@@ -82,14 +89,71 @@ struct GoalsTreePane: View {
             }
         }
         .padding(.horizontal, GoalsTreeRow.cardInset(narrow: narrow)).padding(.vertical, 8)
-        .frame(maxWidth: .infinity, alignment: .leading).clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous)).todayCard()
+        .frame(maxWidth: .infinity, alignment: .leading).compositingGroup().clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous)).todayCard()
         .accessibilityElement(children: .contain).accessibilityIdentifier("goals-tree-card").todayMeasured("goals-tree-card")
     }
 
     private var empty: some View {
         VStack(spacing: 8) {
-            Text("No goals yet").font(.headline).foregroundStyle(TodayInk.primary)
-            Text("Goals you add will show up here.").font(.subheadline).foregroundStyle(TodayInk.secondary)
-        }.frame(maxWidth: .infinity).padding(.vertical, 32).accessibilityElement(children: .combine).accessibilityIdentifier("goals-empty")
+            Text("No goals yet").font(.headline).foregroundStyle(TodayInk.primary).multilineTextAlignment(.center)
+            Text("Add a goal above to start your tree.").font(.subheadline).foregroundStyle(TodayInk.secondary).multilineTextAlignment(.center)
+        }.frame(maxWidth: .infinity).padding(.vertical, 32).accessibilityElement(children: .contain).accessibilityIdentifier("goals-empty").todayMeasured("goals-empty")
+    }
+}
+
+struct GoalsAddField: View {
+    let prompt, identifier, addLabel: String
+    let narrow: Bool
+    let onSubmit: (String) async -> Bool
+    @State private var draft = ""
+    @State private var isSubmitting = false
+    @FocusState private var isFocused: Bool
+
+    @MainActor static func handleCreatedGoal(_ created: Goal, in router: PlannerRouter, selectInInspector: Bool) {
+        router.goalsTreeScrollAnchor = created.id.uuidString
+        if selectInInspector { router.selectGoal(id: created.id) }
+    }
+
+    private var canSubmit: Bool { !isSubmitting && !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+
+    var body: some View {
+        let layout = narrow
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(spacing: 6))
+        layout {
+            inputField
+            addButton
+        }
+        .accessibilityElement(children: .contain).accessibilityIdentifier(identifier).todayMeasured(identifier)
+    }
+
+    private var inputField: some View {
+        HStack(alignment: .center, spacing: narrow ? 4 : 6) {
+            Image(systemName: "plus").foregroundStyle(TodayInk.accent).accessibilityHidden(true)
+            TextField("", text: $draft, prompt: Text(prompt).foregroundStyle(TodayInk.tertiary))
+                .frame(minHeight: 44).contentShape(Rectangle()).focused($isFocused).submitLabel(.done).onSubmit(submit)
+                .accessibilityLabel(addLabel).accessibilityIdentifier("\(identifier)-field").todayMeasured("\(identifier)-field")
+        }
+        .padding(.horizontal, narrow ? 4 : 6).frame(minHeight: 44).frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.white, in: RoundedRectangle(cornerRadius: 10, style: .continuous)).layoutPriority(narrow ? 1 : 0)
+    }
+
+    private var addButton: some View {
+        Button(action: submit) { TodayCopy.text("Add").font(.body.weight(.semibold)).foregroundStyle(.white) }
+            .accessibilityLabel(addLabel).frame(minWidth: 44, minHeight: 44).padding(.horizontal, 8)
+            .background(TodayInk.accent.opacity(canSubmit ? 1 : 0.4), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .disabled(!canSubmit).fixedSize().accessibilityIdentifier("\(identifier)-button").todayMeasured("\(identifier)-button")
+    }
+
+    private func submit() {
+        let captured = draft
+        guard !isSubmitting, !captured.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        isSubmitting = true
+        Task {
+            defer { isSubmitting = false }
+            guard await onSubmit(captured) else { return }
+            if draft == captured { draft = "" }
+            isFocused = true
+        }
     }
 }

@@ -296,6 +296,22 @@ public final class SpreadSession {
         }
     }
 
+    @discardableResult public func addTreeGoal(title: String, periodKey: PeriodKey, parentID: UUID? = nil, refreshPeriod: PeriodKey) async -> Goal? {
+        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        do {
+            let sortOrder = (catalog.filter { $0.parentID == parentID }.map(\.sortOrder).max() ?? -1) + 1
+            let goal = Goal(title: trimmed, periodKey: periodKey, parentID: parentID, sortOrder: sortOrder)
+            try await repository.save(goal)
+            lastErrorMessage = nil
+            await load(period: refreshPeriod)
+            return goal
+        } catch {
+            lastErrorMessage = Self.addGoalErrorMessage
+            return nil
+        }
+    }
+
     public func toggle(_ goal: Goal, period: PeriodKey) async {
         await setStatus(goal, to: goal.status == .completed ? .active : .completed, period: period)
     }

@@ -217,6 +217,7 @@ private actor FailingAllGoalsRepository: GoalRepository {
     func descendants(of id: UUID) async throws -> [Goal] { [] }
     func ancestors(of id: UUID) async throws -> [Goal] { [] }
     func save(_ goal: Goal) async throws {}
+    func saveAll(_ goals: [Goal]) async throws {}
     func delete(id: UUID) async throws {}
 
     private enum LeakyRepositoryError: LocalizedError {
@@ -271,6 +272,10 @@ private actor MemoryGoalRepository: GoalRepository {
         stored[goal.id] = goal
     }
 
+    func saveAll(_ goals: [Goal]) async throws {
+        for goal in goals { try await save(goal) }
+    }
+
     func delete(id: UUID) async throws {
         stored.removeValue(forKey: id)
     }
@@ -298,6 +303,7 @@ private actor DelayedGoalRepository: GoalRepository {
     func descendants(of id: UUID) async throws -> [Goal] { GoalCascade.descendants(of: id, in: Array(stored.values)) }
     func ancestors(of id: UUID) async throws -> [Goal] { GoalCascade.ancestors(of: id, in: Array(stored.values)) }
     func save(_ goal: Goal) async throws { stored[goal.id] = goal }
+    func saveAll(_ goals: [Goal]) async throws { for goal in goals { stored[goal.id] = goal } }
     func delete(id: UUID) async throws { stored.removeValue(forKey: id) }
 }
 
@@ -308,5 +314,6 @@ private actor FailingSaveRepository: GoalRepository {
     func descendants(of id: UUID) async throws -> [Goal] { [] }
     func ancestors(of id: UUID) async throws -> [Goal] { [] }
     func save(_ goal: Goal) async throws { throw GoalCascadeError.parentNotFound }
+    func saveAll(_ goals: [Goal]) async throws { throw GoalCascadeError.parentNotFound }
     func delete(id: UUID) async throws {}
 }

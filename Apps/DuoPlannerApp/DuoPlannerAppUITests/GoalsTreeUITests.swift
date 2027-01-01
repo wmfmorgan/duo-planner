@@ -93,14 +93,92 @@ final class GoalsTreeUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["goals-inspector"].waitForExistence(timeout: 5) || app.staticTexts["goals-pane-title"].waitForExistence(timeout: 5))
     }
 
-    func testEmptyTreeShowsInterimCopy() {
+    func testEmptyTreeShowsFinalCopyWithQuickAddAndPills() {
         app.terminate()
         app.launchArguments = ["-uiTesting", "-postureControls"]
         app.launch()
         openGoals()
         XCTAssertTrue(app.staticTexts["No goals yet"].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.staticTexts["Goals you add will show up here."].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.staticTexts["Add a goal above to start your tree."].exists)
+        XCTAssertTrue(app.staticTexts["Add a goal above to start your tree."].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.textFields["goals-quick-add-field"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["goals-pill-All"].waitForExistence(timeout: 5))
+    }
+
+    func testQuickAddRootAndAddChildGoalCreateWithSpecDefaults() {
+        openGoals()
+        unfoldForTwoPanes()
+        let quickAdd = app.textFields["goals-quick-add-field"]
+        let quickAddButton = app.buttons["goals-quick-add-button"]
+        XCTAssertTrue(quickAdd.waitForExistence(timeout: 10))
+        XCTAssertTrue(quickAddButton.waitForExistence(timeout: 5))
+        XCTAssertFalse(quickAddButton.isEnabled, "Quick-Add Add button must start disabled while blank")
+        quickAdd.tap()
+        quickAdd.typeText("Quick Day Goal")
+        XCTAssertTrue(quickAddButton.isEnabled, "Quick-Add Add button must enable once text is entered")
+        quickAddButton.tap()
+        XCTAssertTrue(goalRow(titled: "Quick Day Goal").waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["goals-inspector-title"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts["goals-inspector-title"].label, "Quick Day Goal")
+        XCTAssertFalse(quickAddButton.isEnabled, "Quick-Add Add button must re-disable after clearing")
+
+        tapPill("goals-pill-Year")
+        quickAdd.tap()
+        quickAdd.typeText("Quick Year Goal\n")
+        let yearRow = goalRow(titled: "Quick Year Goal")
+        XCTAssertTrue(yearRow.waitForExistence(timeout: 5))
+        XCTAssertTrue(yearRow.label.contains("Year goal"), "Expected Year goal, got \(yearRow.label)")
+
+        let childField = app.textFields["goals-add-child-field"]
+        let childButton = app.buttons["goals-add-child-button"]
+        XCTAssertTrue(childField.waitForExistence(timeout: 5))
+        XCTAssertTrue(childButton.waitForExistence(timeout: 5))
+        XCTAssertFalse(childButton.isEnabled, "Add child Add button must start disabled while blank")
+        childField.tap()
+        childField.typeText("Child Quarter Goal\n")
+        let quarterRow = goalRow(titled: "Child Quarter Goal")
+        XCTAssertTrue(quarterRow.waitForExistence(timeout: 5))
+        XCTAssertTrue(quarterRow.label.contains("Quarter goal"), "Expected Quarter goal, got \(quarterRow.label)")
+        XCTAssertEqual(app.staticTexts["goals-inspector-title"].label, "Quick Year Goal", "Add child must stay on the parent")
+
+        childField.typeText("Second Quarter Child\n")
+        XCTAssertTrue(goalRow(titled: "Second Quarter Child").waitForExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts["goals-inspector-title"].label, "Quick Year Goal")
+
+        let childInInspector = app.descendants(matching: .any)["goals-inspector"].buttons.matching(
+            NSPredicate(format: "label CONTAINS %@", "Child Quarter Goal")
+        ).firstMatch
+        XCTAssertTrue(childInInspector.waitForExistence(timeout: 5))
+        childInInspector.tap()
+        XCTAssertEqual(app.staticTexts["goals-inspector-title"].label, "Child Quarter Goal")
+
+        goalRow(titled: "Seed Day Parent").tap()
+        XCTAssertTrue(childField.waitForExistence(timeout: 5))
+        childField.tap()
+        childField.typeText("Added Day Child\n")
+        let dayChildRow = goalRow(titled: "Added Day Child")
+        XCTAssertTrue(dayChildRow.waitForExistence(timeout: 5))
+        XCTAssertTrue(dayChildRow.label.contains("Day sub-goal of a Day goal"), "Expected Day→Day sub-goal, got \(dayChildRow.label)")
+        XCTAssertEqual(app.staticTexts["goals-inspector-title"].label, "Seed Day Parent")
+    }
+
+    func testQuickAddInOnePaneStaysInTreeAndOpensOnTap() {
+        openGoals()
+        let posture = app.buttons["Posture"]
+        XCTAssertTrue(posture.waitForExistence(timeout: 10))
+        posture.tap()
+        XCTAssertTrue(app.buttons["Fold"].waitForExistence(timeout: 5))
+        app.buttons["Fold"].tap()
+        let quickAdd = app.textFields["goals-quick-add-field"]
+        let quickAddButton = app.buttons["goals-quick-add-button"]
+        XCTAssertTrue(quickAdd.waitForExistence(timeout: 5))
+        XCTAssertFalse(quickAddButton.isEnabled)
+        quickAdd.tap()
+        quickAdd.typeText("Folded Root Goal\n")
+        let created = goalRow(titled: "Folded Root Goal")
+        XCTAssertTrue(created.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.descendants(matching: .any)["goals-inspector"].exists)
+        created.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["goals-inspector"].waitForExistence(timeout: 5))
     }
 
     func testStatusCircleTapTogglesDoneAndHoldShowsFourStatuses() {
@@ -167,23 +245,59 @@ final class GoalsTreeUITests: XCTestCase {
 
     func testGoalsReviewScreenshots() {
         openGoals()
-        attachScreenshot(named: "goals-one-pane-tree")
+        foldForOnePane()
+        XCTAssertTrue(app.textFields["goals-quick-add-field"].waitForExistence(timeout: 5))
+        attachScreenshot(named: "goals-one-pane-tree-quick-add")
+
         goalRow(titled: "Seed Year").tap()
         XCTAssertTrue(app.descendants(matching: .any)["goals-inspector"].waitForExistence(timeout: 5))
-        attachScreenshot(named: "goals-one-pane-inspector")
+        XCTAssertTrue(app.buttons["goals-inspector-status-cancelled"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.textFields["goals-add-child-field"].waitForExistence(timeout: 5))
+        attachScreenshot(named: "goals-one-pane-inspector-regular")
+
         unfoldForTwoPanes()
         goalRow(titled: "Seed Year").tap()
         XCTAssertTrue(app.descendants(matching: .any)["goals-inspector"].waitForExistence(timeout: 5))
-        attachScreenshot(named: "goals-two-pane-selected-landscape")
+        XCTAssertTrue(app.textFields["goals-add-child-field"].waitForExistence(timeout: 5))
+        attachScreenshot(named: "goals-two-pane-selected-edge-and-inspector-regular")
+
         app.terminate()
-        var arguments = ["-uiTesting", "-postureControls", "-seedGoalsTree",
-                         "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXXLarge"]
-        app.launchArguments = arguments
+        app.launchArguments = ["-uiTesting", "-postureControls", "-seedGoalsTree",
+                               "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXXLarge"]
         app.launch()
         openGoals()
         unfoldForTwoPanes()
-        XCTAssertTrue(goalRow(titled: "Seed Life").waitForExistence(timeout: 10))
-        attachScreenshot(named: "goals-narrow-two-pane-xxxLarge")
+        XCTAssertTrue(app.textFields["goals-quick-add-field"].waitForExistence(timeout: 10))
+        XCTAssertTrue(goalRow(titled: "Seed Life").waitForExistence(timeout: 5))
+        attachScreenshot(named: "goals-narrow-two-pane-xxxLarge-quick-add")
+
+        goalRow(titled: "Seed Year").tap()
+        let inspector = app.descendants(matching: .any)["goals-inspector"]
+        XCTAssertTrue(inspector.waitForExistence(timeout: 5))
+        let childField = app.textFields["goals-add-child-field"]
+        var scrolls = 0
+        while !childField.isHittable && scrolls < 4 {
+            inspector.swipeUp()
+            scrolls += 1
+        }
+        XCTAssertTrue(childField.waitForExistence(timeout: 5))
+        attachScreenshot(named: "goals-narrow-two-pane-xxxLarge-inspector-add-child")
+
+        app.terminate()
+        app.launchArguments = ["-uiTesting", "-postureControls"]
+        app.launch()
+        openGoals()
+        XCTAssertTrue(app.staticTexts["No goals yet"].waitForExistence(timeout: 10))
+        attachScreenshot(named: "goals-empty-tree")
+    }
+
+    private func foldForOnePane() {
+        let posture = app.buttons["Posture"]
+        XCTAssertTrue(posture.waitForExistence(timeout: 10), "Posture control missing")
+        posture.tap()
+        let fold = app.buttons["Fold"]
+        XCTAssertTrue(fold.waitForExistence(timeout: 5), "Fold posture action missing")
+        fold.tap()
     }
 
     private func attachScreenshot(named name: String) {

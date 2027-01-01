@@ -9,6 +9,8 @@ struct GoalInspectorView: View {
     @Environment(\.displayPosture) private var posture
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
+    static let statusSegmentHorizontalPadding: CGFloat = 8
+
     var body: some View {
         let inset: CGFloat = (posture.isNarrowTwoPane || posture == .folded) ? 20 : 24
         Group {
@@ -64,22 +66,33 @@ struct GoalInspectorView: View {
 
     private func statusControl(_ goal: Goal) -> some View {
         Group {
-            if dynamicTypeSize.isAccessibilitySize { VStack(spacing: 8) { statusButtons(goal) } }
-            else { ViewThatFits(in: .horizontal) { HStack(spacing: 4) { statusButtons(goal) }; VStack(spacing: 8) { statusButtons(goal) } } }
+            if dynamicTypeSize.isAccessibilitySize { VStack(spacing: 8) { statusButtons(goal, stacked: true) } }
+            else {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 4) { statusButtons(goal, stacked: false) }
+                    VStack(spacing: 8) { statusButtons(goal, stacked: true) }
+                }
+            }
         }
         .accessibilityElement(children: .contain).accessibilityLabel("Status").accessibilityIdentifier("goals-inspector-status")
     }
 
-    @ViewBuilder private func statusButtons(_ goal: Goal) -> some View {
+    @ViewBuilder private func statusButtons(_ goal: Goal, stacked: Bool) -> some View {
         ForEach(GoalStatus.allCases, id: \.self) { status in
             let selected = goal.status == status
-            Button(GoalTreeOutline.statusName(status)) { Task { await session.setStatus(goal, to: status, period: period) } }
-                .font(.subheadline.weight(.semibold)).foregroundStyle(selected ? Color.white : TodayInk.primary)
-                .frame(maxWidth: .infinity, minHeight: 44)
-                .background(selected ? TodayInk.accent : TodayInk.quietFill, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            Button { Task { await session.setStatus(goal, to: status, period: period) } } label: {
+                TodayCopy.text(GoalTreeOutline.statusName(status)).font(.subheadline.weight(.semibold))
+                    .foregroundStyle(selected ? Color.white : TodayInk.primary).lineLimit(stacked ? nil : 1)
+                    .fixedSize(horizontal: !stacked, vertical: false)
+                    .padding(.horizontal, Self.statusSegmentHorizontalPadding)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .background(selected ? TodayInk.accent : TodayInk.quietFill, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            }
+            .buttonStyle(.plain)
                 .accessibilityLabel(GoalTreeOutline.statusName(status))
                 .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
                 .accessibilityIdentifier("goals-inspector-status-\(status.rawValue)")
+                .todayMeasured("goals-inspector-status-\(status.rawValue)")
         }
     }
 
@@ -113,26 +126,74 @@ struct GoalInspectorView: View {
                     }
                 }
             }
+            TodayInk.hairline.frame(height: 1)
+            GoalsAddField(prompt: "Add child goal…", identifier: "goals-add-child", addLabel: "Add child goal", narrow: posture.isNarrowTwoPane) { title in
+                let targetPeriod = GoalEditing.childDefaults(under: goal, today: period).period
+                guard let created = await session.addTreeGoal(title: title, periodKey: targetPeriod, parentID: goal.id, refreshPeriod: period) else { return false }
+                GoalsAddField.handleCreatedGoal(created, in: router, selectInInspector: false)
+                return true
+            }.id(goal.id)
         }.padding(16).frame(maxWidth: .infinity, alignment: .leading).todayCard()
     }
 
     private func childRow(_ child: Goal) -> some View {
         let snap = GoalTreeOutline.rollup(for: child, in: session.catalog)
-        return HStack(alignment: .center, spacing: 8) {
-            GoalStatusCircle(status: child.status, identifier: "goals-child-status-\(child.id.uuidString)",
-                onSelect: { status in Task { await session.setStatus(child, to: status, period: period) } })
-            Button { router.selectGoal(id: child.id) } label: {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(child.title).font(.body.weight(.medium))
-                        .foregroundStyle(child.status == .cancelled ? TodayInk.tertiary : TodayInk.primary)
-                        .strikethrough(child.status == .cancelled).multilineTextAlignment(.leading)
-                        .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-                    if snap.hasActiveDescendants { GoalProgressView(progress: snap.progress, caption: "\(snap.percent)%") }
-                    else if child.status == .done { Text("Done").font(.footnote).foregroundStyle(TodayInk.complete) }
-                    else { Text("\(snap.percent)%").font(.footnote).monospacedDigit().foregroundStyle(TodayInk.secondary) }
-                }
-            }.buttonStyle(.plain)
-        }.padding(.vertical, 4).accessibilityElement(children: .contain).accessibilityIdentifier("goals-child-row-\(child.id.uuidString)").todayMeasured("goals-child-row-\(child.id.uuidString)")
+        let narrow = posture.isNarrowTwoPane
+        let layout = narrow
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: 8))
+        return layout {
+            if narrow {
+                childTitleButton(child, snap: snap, includeRollup: false)
+                childMeta(child, snap: snap)
+            } else {
+                childStatusCircle(child)
+                childTitleButton(child, snap: snap, includeRollup: true)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, 4)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("goals-child-row-\(child.id.uuidString)")
+        .todayMeasured("goals-child-row-\(child.id.uuidString)")
+    }
+
+    private func childTitleButton(_ child: Goal, snap: GoalRollup, includeRollup: Bool) -> some View {
+        Button { router.selectGoal(id: child.id) } label: {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                childTitle(child)
+                if includeRollup { childRollup(child, snap: snap) }
+            }
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func childMeta(_ child: Goal, snap: GoalRollup) -> some View {
+        HStack(alignment: .center, spacing: 8) {
+            childStatusCircle(child)
+            childRollup(child, snap: snap)
+        }
+        .fixedSize()
+    }
+
+    private func childTitle(_ child: Goal) -> some View {
+        Text(child.title).font(.body.weight(.medium))
+            .foregroundStyle(child.status == .cancelled ? TodayInk.tertiary : TodayInk.primary)
+            .strikethrough(child.status == .cancelled)
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func childStatusCircle(_ child: Goal) -> some View {
+        GoalStatusCircle(status: child.status, identifier: "goals-child-status-\(child.id.uuidString)",
+            onSelect: { status in Task { await session.setStatus(child, to: status, period: period) } })
+    }
+
+    @ViewBuilder private func childRollup(_ child: Goal, snap: GoalRollup) -> some View {
+        if snap.hasActiveDescendants { GoalProgressView(progress: snap.progress, caption: "\(snap.percent)%") }
+        else if child.status == .done { Text("Done").font(.footnote).foregroundStyle(TodayInk.complete) }
+        else { Text("\(snap.percent)%").font(.footnote).monospacedDigit().foregroundStyle(TodayInk.secondary) }
     }
 }
 

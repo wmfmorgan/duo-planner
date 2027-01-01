@@ -7,6 +7,7 @@ public protocol GoalRepository: Sendable {
     func descendants(of id: UUID) async throws -> [Goal]
     func ancestors(of id: UUID) async throws -> [Goal]
     func save(_ goal: Goal) async throws
+    func saveAll(_ goals: [Goal]) async throws
     func delete(id: UUID) async throws
     func goals(matching filter: GoalFilter) async throws -> [Goal]
     func deleteSubtree(id: UUID) async throws

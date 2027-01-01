@@ -18,8 +18,9 @@ struct GoalsTreeRow: View {
     }
 
     static let selectionBarGap: CGFloat = 12
+    static let narrowCardInset: CGFloat = 12
     private static let selectionBarWidth: CGFloat = 4
-    static func cardInset(narrow: Bool) -> CGFloat { narrow ? 12 : selectionBarWidth + selectionBarGap }
+    static func cardInset(narrow: Bool) -> CGFloat { narrow ? narrowCardInset : selectionBarWidth + selectionBarGap }
     private var rowID: String { "goals-tree-row-\(row.goal.id.uuidString)" }
     private var indent: CGFloat { CGFloat(GoalTreeOutline.indent(depth: row.depth, narrow: narrow)) }
     private var showsSelection: Bool { selected && twoPanes }
