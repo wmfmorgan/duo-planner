@@ -135,8 +135,8 @@ public final class PlannerRouter {
     }
 
     public func selectGoal(id: UUID) {
+        if selectedGoalID != id { activeEditorID = nil }
         selectedGoalID = id
-        activeEditorID = nil
         setPath([.goalInspector(id)], for: .goals)
     }
 
