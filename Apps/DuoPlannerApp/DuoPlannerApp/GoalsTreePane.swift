@@ -117,9 +117,14 @@ struct GoalsAddField: View {
     private var canSubmit: Bool { !isSubmitting && !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     var body: some View {
-        let layout = narrow ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 6))
-        layout { inputField; addButton }
-            .accessibilityElement(children: .contain).accessibilityIdentifier(identifier).todayMeasured(identifier)
+        let layout = narrow
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(spacing: 6))
+        layout {
+            inputField
+            addButton
+        }
+        .accessibilityElement(children: .contain).accessibilityIdentifier(identifier).todayMeasured(identifier)
     }
 
     private var inputField: some View {

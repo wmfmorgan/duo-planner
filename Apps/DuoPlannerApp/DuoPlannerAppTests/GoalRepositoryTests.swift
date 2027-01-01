@@ -284,15 +284,15 @@ final class GoalRepositoryTests: XCTestCase {
         let cancelledChild = Goal(title: "Cancelled Kid", periodKey: day1, parentID: parent.id, status: .cancelled)
         try await repo.saveAll([parent, doneChild, cancelledChild])
 
-        let movedBatch = GoalEditing.editedGoals(
-            original: parent,
-            title: "Moved Parent",
-            level: .day,
-            period: day2,
-            parentID: nil,
-            in: [parent, doneChild, cancelledChild]
-        )
-        try await repo.saveAll(movedBatch)
+        var movedParent = parent
+        movedParent.title = "Moved Parent"
+        movedParent.periodKey = day2
+        movedParent.parentID = nil
+        var movedDone = doneChild
+        movedDone.periodKey = day2
+        var movedCancelled = cancelledChild
+        movedCancelled.periodKey = day2
+        try await repo.saveAll([movedParent, movedDone, movedCancelled])
         let storedParent = try await repo.goal(id: parent.id)
         let storedDone = try await repo.goal(id: doneChild.id)
         let storedCancelled = try await repo.goal(id: cancelledChild.id)
