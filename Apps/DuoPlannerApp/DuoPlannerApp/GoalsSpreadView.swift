@@ -16,7 +16,16 @@ struct GoalsSpreadView: View {
         .environment(\.todayRequestedTypeSize, dynamicTypeSize).environment(\.todayNarrowTwoPane, posture.isNarrowTwoPane)
         .dynamicTypeSize(...(posture.isNarrowTwoPane ? TodayTypeCap.narrowCap : DynamicTypeSize.accessibility5))
         .onChange(of: posture) { old, new in
-            if new == .folded, old != .folded, let id = router.selectedGoalID { router.setPath([.goalInspector(id)], for: .goals) }
+            if new == .folded, old != .folded, let id = router.selectedGoalID {
+                var path: [PlannerRoute] = [.goalInspector(id)]
+                if router.activeEditorID == id { path.append(.goalEditor(id)) }
+                router.setPath(path, for: .goals)
+            }
+        }
+        .onChange(of: router.path(for: .goals)) { _, path in
+            guard posture == .folded, router.activeEditorID != nil else { return }
+            let editing = path.contains { if case .goalEditor = $0 { return true } else { return false } }
+            if !editing { router.closeGoalEditor() }
         }
     }
 
@@ -26,9 +35,16 @@ struct GoalsSpreadView: View {
                 .navigationTitle("Goals")
                 .toolbar(.hidden, for: .navigationBar) // The pane draws the title; this one only names the back button.
                 .navigationDestination(for: PlannerRoute.self) { route in
-                    if case .goalInspector(let id) = route {
+                    switch route {
+                    case .goalInspector(let id):
                         GoalInspectorView(router: router, session: session, period: period, goalID: id)
                             .navigationBarTitleDisplayMode(.inline)
+                    case .goalEditor(let id):
+                        GoalEditorView(
+                            router: router, session: session, period: period, goalID: id, showsInlineHeader: false
+                        )
+                    case .taskInspector:
+                        EmptyView()
                     }
                 }
         }
@@ -39,8 +55,15 @@ struct GoalsSpreadView: View {
             if let id = router.selectedGoalID {
                 // Hosted as in one pane: as the pane's only child, the inspector would take on the pane's own identifier.
                 NavigationStack {
-                    GoalInspectorView(router: router, session: session, period: period, goalID: id)
+                    if router.activeEditorID == id {
+                        GoalEditorView(
+                            router: router, session: session, period: period, goalID: id, showsInlineHeader: true
+                        )
                         .toolbar(.hidden, for: .navigationBar)
+                    } else {
+                        GoalInspectorView(router: router, session: session, period: period, goalID: id)
+                            .toolbar(.hidden, for: .navigationBar)
+                    }
                 }
             } else {
                 GoalsSelectGoalPlaceholder()

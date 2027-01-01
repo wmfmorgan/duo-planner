@@ -23,6 +23,7 @@ struct GoalInspectorView: View {
     private func inspector(_ goal: Goal, inset: CGFloat) -> some View {
         let crumbs = GoalTreeOutline.ancestorCrumbs(for: goal, in: session.catalog)
         return VStack(alignment: .leading, spacing: 0) {
+            if posture != .folded { inspectorHeader(goal) }
             if !crumbs.isEmpty { ancestorStrip(crumbs) }
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
@@ -33,7 +34,29 @@ struct GoalInspectorView: View {
             }
         }
         .background(TabPlaceholderView.canvas)
+        .toolbar {
+            if posture == .folded {
+                ToolbarItem(placement: .topBarTrailing) { editButton(goal) }
+            }
+        }
         .accessibilityElement(children: .contain).accessibilityIdentifier("goals-inspector").todayMeasured("goals-inspector")
+    }
+
+    private func inspectorHeader(_ goal: Goal) -> some View {
+        HStack {
+            Spacer()
+            editButton(goal)
+        }.padding(.horizontal, 8).frame(minHeight: 44)
+    }
+
+    private func editButton(_ goal: Goal) -> some View {
+        Button("Edit") { router.openGoalEditor(for: goal, onePane: posture == .folded) }
+            .buttonStyle(.plain)
+            .foregroundStyle(TodayInk.accent)
+            .frame(minWidth: 44, minHeight: 44)
+            .contentShape(Rectangle())
+            .accessibilityLabel("Edit").accessibilityHint("Edits the title, level, period and parent.")
+            .accessibilityIdentifier("goals-inspector-edit").todayMeasured("goals-inspector-edit")
     }
 
     private func ancestorStrip(_ crumbs: [(id: UUID, label: String)]) -> some View {
@@ -127,9 +150,17 @@ struct GoalInspectorView: View {
                 }
             }
             TodayInk.hairline.frame(height: 1)
-            GoalsAddField(prompt: "Add child goal…", identifier: "goals-add-child", addLabel: "Add child goal", narrow: posture.isNarrowTwoPane) { title in
+            GoalsAddField(
+                prompt: "Add child goal…",
+                identifier: "goals-add-child",
+                addLabel: "Add child goal",
+                narrow: posture.isNarrowTwoPane
+            ) { title in
                 let targetPeriod = GoalEditing.childDefaults(under: goal, today: period).period
-                guard let created = await session.addTreeGoal(title: title, periodKey: targetPeriod, parentID: goal.id, refreshPeriod: period) else { return false }
+                let created = await session.addTreeGoal(
+                    title: title, periodKey: targetPeriod, parentID: goal.id, refreshPeriod: period
+                )
+                guard let created else { return false }
                 GoalsAddField.handleCreatedGoal(created, in: router, selectInInspector: false)
                 return true
             }.id(goal.id)

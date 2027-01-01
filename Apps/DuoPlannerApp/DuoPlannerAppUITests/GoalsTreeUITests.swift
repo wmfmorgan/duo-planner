@@ -243,6 +243,53 @@ final class GoalsTreeUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["goals-pane-title"].waitForExistence(timeout: 10) || app.staticTexts["Goals"].waitForExistence(timeout: 5))
     }
 
+    func testEditGoalSaveCancelAndEmptyTitleInTwoPanes() {
+        openGoals()
+        unfoldForTwoPanes()
+        goalRow(titled: "Seed Year").tap()
+        let edit = app.buttons["goals-inspector-edit"]
+        XCTAssertTrue(edit.waitForExistence(timeout: 5))
+        XCTAssertGreaterThanOrEqual(edit.frame.height, 44 - 0.01)
+        edit.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["goals-editor"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["goals-editor-cancel"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["goals-editor-save"].waitForExistence(timeout: 5))
+        let title = app.textFields["goals-editor-title"]
+        XCTAssertTrue(title.waitForExistence(timeout: 5))
+        title.tap()
+        title.clearAndType("")
+        let save = app.buttons["goals-editor-save"]
+        let disabled = expectation(for: NSPredicate(format: "enabled == false"), evaluatedWith: save)
+        wait(for: [disabled], timeout: 5)
+        XCTAssertFalse(save.isEnabled)
+        app.buttons["goals-editor-cancel"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["goals-inspector"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts["goals-inspector-title"].label, "Seed Year")
+
+        edit.tap()
+        XCTAssertTrue(title.waitForExistence(timeout: 5))
+        title.tap()
+        title.clearAndType("Edited Year")
+        XCTAssertTrue(app.buttons["goals-editor-save"].isEnabled)
+        app.buttons["goals-editor-save"].tap()
+        XCTAssertTrue(app.staticTexts["goals-inspector-title"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts["goals-inspector-title"].label, "Edited Year")
+    }
+
+    func testEditGoalInOnePanePushesEditorScreen() {
+        openGoals()
+        foldForOnePane()
+        goalRow(titled: "Seed Year").tap()
+        XCTAssertTrue(app.descendants(matching: .any)["goals-inspector"].waitForExistence(timeout: 5))
+        let edit = app.buttons["Edit"]
+        XCTAssertTrue(edit.waitForExistence(timeout: 5), "One-pane Edit must be a nav-bar button")
+        edit.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["goals-editor"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Cancel"].waitForExistence(timeout: 5) || app.buttons["goals-editor-cancel"].exists)
+        app.buttons["goals-editor-cancel"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["goals-inspector"].waitForExistence(timeout: 5))
+    }
+
     func testGoalsReviewScreenshots() {
         openGoals()
         foldForOnePane()
@@ -255,11 +302,26 @@ final class GoalsTreeUITests: XCTestCase {
         XCTAssertTrue(app.textFields["goals-add-child-field"].waitForExistence(timeout: 5))
         attachScreenshot(named: "goals-one-pane-inspector-regular")
 
+        let onePaneEdit = app.buttons["Edit"]
+        XCTAssertTrue(onePaneEdit.waitForExistence(timeout: 5))
+        onePaneEdit.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["goals-editor"].waitForExistence(timeout: 5))
+        attachScreenshot(named: "goals-one-pane-edit-g1")
+        app.buttons["goals-editor-cancel"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["goals-inspector"].waitForExistence(timeout: 5))
+
         unfoldForTwoPanes()
         goalRow(titled: "Seed Year").tap()
         XCTAssertTrue(app.descendants(matching: .any)["goals-inspector"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.textFields["goals-add-child-field"].waitForExistence(timeout: 5))
         attachScreenshot(named: "goals-two-pane-selected-edge-and-inspector-regular")
+        let twoPaneEdit = app.buttons["goals-inspector-edit"]
+        XCTAssertTrue(twoPaneEdit.waitForExistence(timeout: 5))
+        twoPaneEdit.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["goals-editor"].waitForExistence(timeout: 5))
+        attachScreenshot(named: "goals-two-pane-inspector-with-editor")
+        app.buttons["goals-editor-cancel"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["goals-inspector"].waitForExistence(timeout: 5))
 
         app.terminate()
         app.launchArguments = ["-uiTesting", "-postureControls", "-seedGoalsTree",
@@ -282,6 +344,12 @@ final class GoalsTreeUITests: XCTestCase {
         }
         XCTAssertTrue(childField.waitForExistence(timeout: 5))
         attachScreenshot(named: "goals-narrow-two-pane-xxxLarge-inspector-add-child")
+        let narrowEdit = app.buttons["goals-inspector-edit"]
+        XCTAssertTrue(narrowEdit.waitForExistence(timeout: 5))
+        narrowEdit.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["goals-editor"].waitForExistence(timeout: 5))
+        attachScreenshot(named: "goals-narrow-two-pane-xxxLarge-edit-g2b")
+        app.buttons["goals-editor-cancel"].tap()
 
         app.terminate()
         app.launchArguments = ["-uiTesting", "-postureControls"]
@@ -314,5 +382,17 @@ final class GoalsTreeUITests: XCTestCase {
         let unfold = app.buttons["Unfold"]
         XCTAssertTrue(unfold.waitForExistence(timeout: 5), "Unfold posture action missing")
         unfold.tap()
+    }
+}
+
+private extension XCUIElement {
+    func clearAndType(_ text: String) {
+        let current = (value as? String) ?? ""
+        coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        if !current.isEmpty {
+            let delete = String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count)
+            typeText(delete)
+        }
+        if !text.isEmpty { typeText(text) }
     }
 }

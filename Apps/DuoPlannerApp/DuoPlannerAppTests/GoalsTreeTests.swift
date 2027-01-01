@@ -325,6 +325,66 @@ struct GoalsTreeTests {
         #expect(router.path(for: .goals) == [.goalInspector(child.id)])
     }
 
+    @Test func twoPaneEditOpensEditorAndPinsFortyFourPointTargets() async throws {
+        let size = CGSize(width: 1024, height: 768)
+        let layout = DisplayPosture.spreadLayout(contentBounds: CGRect(origin: .zero, size: size), division: nil)
+        let fixture = try await makeGoalsFixture(size: size, posture: .unfolded(layout), typeSize: .large)
+        defer { fixture.host.close() }
+        let year = try #require(fixture.session.catalog.first { $0.title == "Seed Year" })
+        fixture.router.selectGoal(id: year.id)
+        #expect(await fixture.waitUntilIdentifier("goals-inspector-edit"))
+        let edit = try #require(fixture.measuredFrame("goals-inspector-edit"))
+        #expect(edit.width >= 44 - 0.01 && edit.height >= 44 - 0.01)
+        fixture.router.openGoalEditor(for: year, onePane: false)
+        #expect(await fixture.waitUntilIdentifier("goals-editor"))
+        #expect(await fixture.waitUntilIdentifier("goals-editor-save"))
+        #expect(await fixture.waitUntilIdentifier("goals-editor-cancel"))
+        #expect(await fixture.waitUntilIdentifier("goals-editor-level-year"))
+        let save = try #require(fixture.measuredFrame("goals-editor-save"))
+        let cancel = try #require(fixture.measuredFrame("goals-editor-cancel"))
+        let yearPill = try #require(fixture.measuredFrame("goals-editor-level-year"))
+        #expect(save.height >= 44 - 0.01 && cancel.height >= 44 - 0.01)
+        #expect(yearPill.height >= 44 - 0.01)
+        fixture.router.goalEditorDraft?.title = ""
+        fixture.router.closeGoalEditor()
+        #expect(await fixture.waitUntilIdentifier("goals-inspector"))
+        #expect(fixture.session.goal(id: year.id)?.title == "Seed Year")
+    }
+
+    @Test func onePaneEditPushesEditorAndFoldKeepsDraft() async throws {
+        let fixture = try await makeGoalsFixture(size: CGSize(width: 390, height: 844), posture: .folded)
+        defer { fixture.host.close() }
+        let year = try #require(fixture.session.catalog.first { $0.title == "Seed Year" })
+        fixture.router.selectGoal(id: year.id)
+        #expect(await fixture.waitUntilIdentifier("goals-inspector"))
+        fixture.router.openGoalEditor(for: year, onePane: true)
+        #expect(fixture.router.path(for: .goals) == [.goalInspector(year.id), .goalEditor(year.id)])
+        #expect(await fixture.waitUntilIdentifier("goals-editor"))
+        fixture.router.goalEditorDraft?.title = "Year Draft"
+        #expect(fixture.router.goalEditorDraft?.title == "Year Draft")
+        fixture.router.closeGoalEditor()
+        #expect(fixture.router.path(for: .goals) == [.goalInspector(year.id)])
+        #expect(await fixture.waitUntilIdentifier("goals-inspector"))
+    }
+
+    @Test func savingDayParentEditMovesSameDayChild() async throws {
+        let day = PeriodKey.day(containing: Date(), timeZone: .current)
+        let fixture = try await makeGoalsFixture(size: CGSize(width: 1024, height: 768), posture: .unfolded(
+            DisplayPosture.spreadLayout(contentBounds: CGRect(x: 0, y: 0, width: 1024, height: 768), division: nil)
+        ))
+        defer { fixture.host.close() }
+        let parent = try #require(fixture.session.catalog.first { $0.title == "Seed Day Parent" })
+        let child = try #require(fixture.session.catalog.first { $0.title == "Seed Day Child" })
+        let moved = PeriodKey.day(containing: Date().addingTimeInterval(86_400), timeZone: .current)
+        let batch = GoalEditing.editedGoals(
+            original: parent, title: parent.title, level: .day, period: moved, parentID: parent.parentID, in: fixture.session.catalog
+        )
+        #expect(batch.contains(where: { $0.id == child.id && $0.periodKey == moved }))
+        #expect(await fixture.session.saveEditedGoals(batch, refreshPeriod: day))
+        #expect(fixture.session.goal(id: parent.id)?.periodKey == moved)
+        #expect(fixture.session.goal(id: child.id)?.periodKey == moved)
+    }
+
     @Test func emptyTreeShowsSpecCopyWhileKeepingQuickAddAndPills() async throws {
         let day = PeriodKey.day(containing: Date(), timeZone: .current)
         let schema = Schema(versionedSchema: DuoPlannerSchemaV3.self)
