@@ -8,6 +8,9 @@ struct GoalInspectorView: View {
     var goalID: UUID
     @Environment(\.displayPosture) private var posture
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @State private var childDraft = ""
+
+    static let statusSegmentHorizontalPadding: CGFloat = 8
 
     var body: some View {
         let inset: CGFloat = (posture.isNarrowTwoPane || posture == .folded) ? 20 : 24
@@ -16,6 +19,7 @@ struct GoalInspectorView: View {
             else { GoalsSelectGoalPlaceholder() }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .onChange(of: goalID) { _, _ in childDraft = "" }
     }
 
     private func inspector(_ goal: Goal, inset: CGFloat) -> some View {
@@ -64,22 +68,25 @@ struct GoalInspectorView: View {
 
     private func statusControl(_ goal: Goal) -> some View {
         Group {
-            if dynamicTypeSize.isAccessibilitySize { VStack(spacing: 8) { statusButtons(goal) } }
-            else { ViewThatFits(in: .horizontal) { HStack(spacing: 4) { statusButtons(goal) }; VStack(spacing: 8) { statusButtons(goal) } } }
+            if dynamicTypeSize.isAccessibilitySize { VStack(spacing: 8) { statusButtons(goal, stacked: true) } }
+            else { ViewThatFits(in: .horizontal) { HStack(spacing: 4) { statusButtons(goal, stacked: false) }; VStack(spacing: 8) { statusButtons(goal, stacked: true) } } }
         }
         .accessibilityElement(children: .contain).accessibilityLabel("Status").accessibilityIdentifier("goals-inspector-status")
     }
 
-    @ViewBuilder private func statusButtons(_ goal: Goal) -> some View {
+    @ViewBuilder private func statusButtons(_ goal: Goal, stacked: Bool) -> some View {
         ForEach(GoalStatus.allCases, id: \.self) { status in
             let selected = goal.status == status
-            Button(GoalTreeOutline.statusName(status)) { Task { await session.setStatus(goal, to: status, period: period) } }
-                .font(.subheadline.weight(.semibold)).foregroundStyle(selected ? Color.white : TodayInk.primary)
-                .frame(maxWidth: .infinity, minHeight: 44)
-                .background(selected ? TodayInk.accent : TodayInk.quietFill, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                .accessibilityLabel(GoalTreeOutline.statusName(status))
-                .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
-                .accessibilityIdentifier("goals-inspector-status-\(status.rawValue)")
+            Button { Task { await session.setStatus(goal, to: status, period: period) } } label: {
+                TodayCopy.text(GoalTreeOutline.statusName(status)).font(.subheadline.weight(.semibold))
+                    .foregroundStyle(selected ? Color.white : TodayInk.primary).lineLimit(stacked ? nil : 1)
+                    .padding(.horizontal, Self.statusSegmentHorizontalPadding)
+                    .frame(minWidth: 44, maxWidth: stacked ? .infinity : nil, minHeight: 44)
+                    .background(selected ? TodayInk.accent : TodayInk.quietFill, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            }
+            .buttonStyle(.plain).accessibilityLabel(GoalTreeOutline.statusName(status))
+            .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+            .accessibilityIdentifier("goals-inspector-status-\(status.rawValue)").todayMeasured("goals-inspector-status-\(status.rawValue)")
         }
     }
 
@@ -113,7 +120,32 @@ struct GoalInspectorView: View {
                     }
                 }
             }
+            TodayInk.hairline.frame(height: 1)
+            addChildRow(goal)
         }.padding(16).frame(maxWidth: .infinity, alignment: .leading).todayCard()
+    }
+
+    private func addChildRow(_ parent: Goal) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: "plus").foregroundStyle(TodayInk.accent).accessibilityHidden(true)
+            TextField("", text: $childDraft, prompt: Text("Add child goal…").foregroundStyle(TodayInk.tertiary))
+                .frame(minHeight: 44).submitLabel(.done).onSubmit { submitChild(under: parent) }
+                .accessibilityLabel("Add child goal")
+                .accessibilityIdentifier("goals-add-child-field").todayMeasured("goals-add-child-field")
+        }
+        .frame(minHeight: 44)
+        .accessibilityElement(children: .contain).accessibilityIdentifier("goals-add-child-row").todayMeasured("goals-add-child-row")
+    }
+
+    private func submitChild(under parent: Goal) {
+        let title = childDraft
+        let defaults = GoalEditing.childDefaults(under: parent, today: period)
+        Task {
+            guard let created = await session.addTreeGoal(title: title, periodKey: defaults.period, parentID: parent.id, refreshPeriod: period) else { return }
+            childDraft = ""
+            router.goalsTreeScrollAnchor = created.id.uuidString
+            if posture != .folded { router.selectGoal(id: created.id) }
+        }
     }
 
     private func childRow(_ child: Goal) -> some View {

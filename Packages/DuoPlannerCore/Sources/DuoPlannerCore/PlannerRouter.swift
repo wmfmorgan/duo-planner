@@ -25,6 +25,7 @@ public enum PlannerTab: String, CaseIterable, Equatable, Hashable, Sendable {
 
 public enum PlannerRoute: Equatable, Hashable, Sendable {
     case goalInspector(UUID)
+    case goalEditor(UUID)
     case taskInspector(UUID)
 }
 
@@ -135,7 +136,22 @@ public final class PlannerRouter {
 
     public func selectGoal(id: UUID) {
         selectedGoalID = id
+        activeEditorID = nil
         setPath([.goalInspector(id)], for: .goals)
+    }
+
+    public func openGoalEditor(id: UUID) {
+        selectedGoalID = id
+        activeEditorID = id
+        setPath([.goalInspector(id), .goalEditor(id)], for: .goals)
+    }
+
+    public func closeGoalEditor() {
+        let id = activeEditorID ?? selectedGoalID
+        activeEditorID = nil
+        if let id, path(for: .goals).contains(.goalEditor(id)) {
+            setPath([.goalInspector(id)], for: .goals)
+        }
     }
 
     public func openGoal(_ goal: Goal) { openGoal(id: goal.id) }

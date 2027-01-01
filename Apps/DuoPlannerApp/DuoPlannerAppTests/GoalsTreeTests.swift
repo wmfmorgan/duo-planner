@@ -222,6 +222,58 @@ struct GoalsTreeTests {
         #expect(row.maxX <= card.maxX - 12 + 1)
         #expect(row.minX >= card.minX + 12 - 1)
     }
+
+    @Test func pinsMeasurableConstantsQuickAddChildFieldAndStackedStatusPicker() async throws {
+        #expect(GoalsTreeRow.narrowCardInset == 12)
+        #expect(GoalInspectorView.statusSegmentHorizontalPadding == 8)
+
+        let size = CGSize(width: 444, height: 669)
+        let layout = DisplayPosture.spreadLayout(contentBounds: CGRect(origin: .zero, size: size), division: nil)
+        let fixture = try await makeGoalsFixture(size: size, posture: .unfolded(layout), typeSize: .xxxLarge)
+        defer { fixture.host.close() }
+        #expect(await fixture.waitUntilIdentifier("goals-quick-add"))
+        #expect(await fixture.waitUntilIdentifier("goals-quick-add-field"))
+        let quickAdd = try #require(fixture.measuredFrame("goals-quick-add"))
+        let quickAddField = try #require(fixture.measuredFrame("goals-quick-add-field"))
+        #expect(quickAddField.height >= 44 - 0.01)
+        #expect(quickAdd.maxX <= layout.first.maxX - 20 + 1)
+
+        let year = try #require(fixture.session.catalog.first { $0.title == "Seed Year" })
+        fixture.router.selectGoal(id: year.id)
+        #expect(await fixture.waitUntilIdentifier("goals-add-child-field"))
+        let childField = try #require(fixture.measuredFrame("goals-add-child-field"))
+        #expect(childField.height >= 44 - 0.01)
+        #expect(await fixture.waitUntilIdentifier("goals-inspector-status-toDo"))
+        #expect(await fixture.waitUntilIdentifier("goals-inspector-status-cancelled"))
+        let toDo = try #require(fixture.measuredFrame("goals-inspector-status-toDo"))
+        let cancelled = try #require(fixture.measuredFrame("goals-inspector-status-cancelled"))
+        #expect(toDo.height >= 44 - 0.01)
+        #expect(cancelled.height >= 44 - 0.01)
+        #expect(cancelled.minY > toDo.maxY - 1)
+    }
+
+    @Test func emptyTreeShowsSpecCopyWhileKeepingQuickAddAndPills() async throws {
+        let day = PeriodKey.day(containing: Date(), timeZone: .current)
+        let schema = Schema(versionedSchema: DuoPlannerSchemaV3.self)
+        let config = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
+        let container = try ModelContainer(for: schema, migrationPlan: DuoPlannerMigrationPlan.self, configurations: config)
+        HostedTestStores.retain(container)
+        let repo = SwiftDataGoalRepository(context: container.mainContext)
+        let session = SpreadSession(repository: repo, calendar: StubCalendarEventProvider(status: .denied))
+        await session.load(period: day)
+        let frames = GoalsFrameBox()
+        let router = PlannerRouter(activeSpread: day, selectedTab: .goals)
+        let host = try HostedTodaySpread(size: CGSize(width: 390, height: 844)) {
+            GoalsSpreadView(router: router, session: session, period: day)
+                .environment(router)
+                .environment(\.displayPosture, .folded)
+                .onPreferenceChange(TodayFramePreferenceKey.self) { frames.values = $0 }
+        }
+        defer { host.close() }
+        #expect(await waitUntil { frames.values["goals-empty"] != nil })
+        #expect(frames.values["goals-quick-add-field"] != nil)
+        #expect(frames.values["goals-pill-All"] != nil)
+    }
 }
 
 @MainActor

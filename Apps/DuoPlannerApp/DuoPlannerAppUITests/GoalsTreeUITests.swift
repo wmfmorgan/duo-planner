@@ -93,14 +93,68 @@ final class GoalsTreeUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["goals-inspector"].waitForExistence(timeout: 5) || app.staticTexts["goals-pane-title"].waitForExistence(timeout: 5))
     }
 
-    func testEmptyTreeShowsInterimCopy() {
+    func testEmptyTreeShowsFinalCopyWithQuickAddAndPills() {
         app.terminate()
         app.launchArguments = ["-uiTesting", "-postureControls"]
         app.launch()
         openGoals()
         XCTAssertTrue(app.staticTexts["No goals yet"].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.staticTexts["Goals you add will show up here."].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.staticTexts["Add a goal above to start your tree."].exists)
+        XCTAssertTrue(app.staticTexts["Add a goal above to start your tree."].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.textFields["goals-quick-add-field"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["goals-pill-All"].waitForExistence(timeout: 5))
+    }
+
+    func testQuickAddRootAndAddChildGoalCreateWithSpecDefaults() {
+        openGoals()
+        unfoldForTwoPanes()
+        let quickAdd = app.textFields["goals-quick-add-field"]
+        XCTAssertTrue(quickAdd.waitForExistence(timeout: 10))
+        quickAdd.tap()
+        quickAdd.typeText("Quick Day Goal\n")
+        XCTAssertTrue(goalRow(titled: "Quick Day Goal").waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["goals-inspector-title"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts["goals-inspector-title"].label, "Quick Day Goal")
+
+        tapPill("goals-pill-Year")
+        quickAdd.tap()
+        quickAdd.typeText("Quick Year Goal\n")
+        let yearRow = goalRow(titled: "Quick Year Goal")
+        XCTAssertTrue(yearRow.waitForExistence(timeout: 5))
+        XCTAssertTrue(yearRow.label.contains("Year goal"), "Expected Year goal, got \(yearRow.label)")
+
+        let childField = app.textFields["goals-add-child-field"]
+        XCTAssertTrue(childField.waitForExistence(timeout: 5))
+        childField.tap()
+        childField.typeText("Child Quarter Goal\n")
+        let quarterRow = goalRow(titled: "Child Quarter Goal")
+        XCTAssertTrue(quarterRow.waitForExistence(timeout: 5))
+        XCTAssertTrue(quarterRow.label.contains("Quarter goal"), "Expected Quarter goal, got \(quarterRow.label)")
+
+        goalRow(titled: "Seed Day Parent").tap()
+        XCTAssertTrue(childField.waitForExistence(timeout: 5))
+        childField.tap()
+        childField.typeText("Added Day Child\n")
+        let dayChildRow = goalRow(titled: "Added Day Child")
+        XCTAssertTrue(dayChildRow.waitForExistence(timeout: 5))
+        XCTAssertTrue(dayChildRow.label.contains("Day sub-goal of a Day goal"), "Expected Day→Day sub-goal, got \(dayChildRow.label)")
+    }
+
+    func testQuickAddInOnePaneStaysInTreeAndOpensOnTap() {
+        openGoals()
+        let posture = app.buttons["Posture"]
+        XCTAssertTrue(posture.waitForExistence(timeout: 10))
+        posture.tap()
+        XCTAssertTrue(app.buttons["Fold"].waitForExistence(timeout: 5))
+        app.buttons["Fold"].tap()
+        let quickAdd = app.textFields["goals-quick-add-field"]
+        XCTAssertTrue(quickAdd.waitForExistence(timeout: 5))
+        quickAdd.tap()
+        quickAdd.typeText("Folded Root Goal\n")
+        let created = goalRow(titled: "Folded Root Goal")
+        XCTAssertTrue(created.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.descendants(matching: .any)["goals-inspector"].exists)
+        created.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["goals-inspector"].waitForExistence(timeout: 5))
     }
 
     func testStatusCircleTapTogglesDoneAndHoldShowsFourStatuses() {
@@ -176,7 +230,7 @@ final class GoalsTreeUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["goals-inspector"].waitForExistence(timeout: 5))
         attachScreenshot(named: "goals-two-pane-selected-landscape")
         app.terminate()
-        var arguments = ["-uiTesting", "-postureControls", "-seedGoalsTree",
+        let arguments = ["-uiTesting", "-postureControls", "-seedGoalsTree",
                          "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXXLarge"]
         app.launchArguments = arguments
         app.launch()

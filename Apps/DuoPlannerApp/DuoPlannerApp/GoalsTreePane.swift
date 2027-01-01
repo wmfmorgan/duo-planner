@@ -8,6 +8,7 @@ struct GoalsTreePane: View {
     var twoPanes: Bool
     @Environment(\.displayPosture) private var posture
     @State private var pillOffset: CGFloat = 0
+    @State private var quickAddTitle = ""
 
     var body: some View {
         let rows = GoalTreeOutline.rows(in: session.catalog)
@@ -17,6 +18,8 @@ struct GoalsTreePane: View {
             Text("Goals").font(twoPanes ? .largeTitle.bold() : .title.bold()).foregroundStyle(TodayInk.primary)
                 .accessibilityIdentifier("goals-pane-title").todayMeasured("goals-pane-title")
             pillStrip(rows: rows)
+            quickAdd(narrow: narrow)
+            // ScrollViewReader handles programmatic pill jumps and restored anchors without scrollPosition binding conflicts.
             ScrollViewReader { proxy in
                 ScrollView {
                     Group { if rows.isEmpty { empty } else { tree(rows, narrow: narrow) } }
@@ -82,14 +85,37 @@ struct GoalsTreePane: View {
             }
         }
         .padding(.horizontal, GoalsTreeRow.cardInset(narrow: narrow)).padding(.vertical, 8)
-        .frame(maxWidth: .infinity, alignment: .leading).clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous)).todayCard()
+        .frame(maxWidth: .infinity, alignment: .leading).clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous).inset(by: 1)).todayCard()
         .accessibilityElement(children: .contain).accessibilityIdentifier("goals-tree-card").todayMeasured("goals-tree-card")
+    }
+
+    private func quickAdd(narrow: Bool) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: "plus").foregroundStyle(TodayInk.accent).accessibilityHidden(true)
+            TextField("", text: $quickAddTitle, prompt: Text("Add goal…").foregroundStyle(TodayInk.tertiary))
+                .frame(minHeight: 44).submitLabel(.done).onSubmit(submitQuickAdd)
+                .accessibilityLabel("Add goal")
+                .accessibilityIdentifier("goals-quick-add-field").todayMeasured("goals-quick-add-field")
+        }
+        .padding(.horizontal, GoalsTreeRow.cardInset(narrow: narrow)).frame(minHeight: 44).todayCard()
+        .accessibilityElement(children: .contain).accessibilityIdentifier("goals-quick-add").todayMeasured("goals-quick-add")
+    }
+
+    private func submitQuickAdd() {
+        let title = quickAddTitle
+        let defaults = GoalEditing.rootDefaults(selectedPill: router.goalsTimeframe, today: period)
+        Task {
+            guard let created = await session.addTreeGoal(title: title, periodKey: defaults.period, refreshPeriod: period) else { return }
+            quickAddTitle = ""
+            router.goalsTreeScrollAnchor = created.id.uuidString
+            if twoPanes { router.selectGoal(id: created.id) } else { router.selectedGoalID = created.id }
+        }
     }
 
     private var empty: some View {
         VStack(spacing: 8) {
-            Text("No goals yet").font(.headline).foregroundStyle(TodayInk.primary)
-            Text("Goals you add will show up here.").font(.subheadline).foregroundStyle(TodayInk.secondary)
-        }.frame(maxWidth: .infinity).padding(.vertical, 32).accessibilityElement(children: .combine).accessibilityIdentifier("goals-empty")
+            Text("No goals yet").font(.headline).foregroundStyle(TodayInk.primary).multilineTextAlignment(.center)
+            Text("Add a goal above to start your tree.").font(.subheadline).foregroundStyle(TodayInk.secondary).multilineTextAlignment(.center)
+        }.frame(maxWidth: .infinity).padding(.vertical, 32).accessibilityElement(children: .contain).accessibilityIdentifier("goals-empty").todayMeasured("goals-empty")
     }
 }

@@ -267,6 +267,53 @@ final class GoalRepositoryTests: XCTestCase {
         }
     }
 
+    func testSaveAllMovesDayParentAndSameDayChildrenAtomicallyAndRejectsInvalidBatch() async throws {
+        let (repo, container) = try makeRepository()
+        defer { _ = container }
+        let day1 = try XCTUnwrap(PeriodKey(rawValue: "2026-04-04"))
+        let day2 = try XCTUnwrap(PeriodKey(rawValue: "2026-04-08"))
+        let origin = try XCTUnwrap(PeriodKey(rawValue: "2026-04-03"))
+        let parent = Goal(
+            title: "Parent",
+            periodKey: day1,
+            status: .doing,
+            rolledOverFromPeriodKey: origin,
+            rolloverReviewDay: day1
+        )
+        let doneChild = Goal(title: "Done Kid", periodKey: day1, parentID: parent.id, status: .done)
+        let cancelledChild = Goal(title: "Cancelled Kid", periodKey: day1, parentID: parent.id, status: .cancelled)
+        try await repo.saveAll([parent, doneChild, cancelledChild])
+
+        let movedBatch = GoalEditing.editedGoals(
+            original: parent,
+            title: "Moved Parent",
+            level: .day,
+            period: day2,
+            parentID: nil,
+            in: [parent, doneChild, cancelledChild]
+        )
+        try await repo.saveAll(movedBatch)
+        let storedParent = try await repo.goal(id: parent.id)
+        let storedDone = try await repo.goal(id: doneChild.id)
+        let storedCancelled = try await repo.goal(id: cancelledChild.id)
+        XCTAssertEqual(storedParent?.periodKey, day2)
+        XCTAssertNil(storedParent?.rolloverReviewDay)
+        XCTAssertEqual(storedParent?.rolledOverFromPeriodKey, origin)
+        XCTAssertEqual(storedDone?.periodKey, day2)
+        XCTAssertEqual(storedCancelled?.periodKey, day2)
+
+        var badParent = try XCTUnwrap(storedParent)
+        badParent.periodKey = day1
+        do {
+            try await repo.saveAll([badParent])
+            XCTFail("Expected atomic batch rejection when children remain on day2")
+        } catch let error as GoalCascadeError {
+            XCTAssertEqual(error, .periodNotContained)
+        }
+        let unchangedParent = try await repo.goal(id: parent.id)
+        XCTAssertEqual(unchangedParent?.periodKey, day2)
+    }
+
     private func makeRepository() throws -> (SwiftDataGoalRepository, ModelContainer) {
         let schema = Schema(versionedSchema: DuoPlannerSchemaV3.self)
         let config = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)

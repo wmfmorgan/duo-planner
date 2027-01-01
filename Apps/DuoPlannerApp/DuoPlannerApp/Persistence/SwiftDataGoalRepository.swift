@@ -44,19 +44,24 @@ final class SwiftDataGoalRepository: GoalRepository {
         try records().map { try mapped($0) }.sorted(by: GoalCascade.ordered)
     }
 
-    func save(_ goal: Goal) async throws {
+    func save(_ goal: Goal) async throws { try await saveAll([goal]) }
+
+    func saveAll(_ goals: [Goal]) async throws {
+        guard !goals.isEmpty else { return }
         let storedRecords = try records()
-        var snapshot = try storedRecords.map { try mapped($0) }.filter { $0.id != goal.id }
-        snapshot.append(goal)
-        let prior = try storedRecords.first { $0.id == goal.id }.flatMap { try mapped($0) }
-        try GoalCascade.validateSave(goal, replacing: prior, in: snapshot)
-        var persisted = goal
-        if prior != nil && goal.periodKey != prior?.periodKey {
-            persisted.rolloverReviewDay = nil
+        let priorByID = Dictionary(uniqueKeysWithValues: try storedRecords.map { ($0.id, try mapped($0)) })
+        let updatedIDs = Set(goals.map(\.id))
+        let snapshot = priorByID.values.filter { !updatedIDs.contains($0.id) } + goals
+        for goal in goals { try GoalCascade.validateSave(goal, replacing: priorByID[goal.id], in: snapshot) }
+        var recordByID = Dictionary(uniqueKeysWithValues: storedRecords.map { ($0.id, $0) })
+        for goal in goals {
+            var persisted = goal
+            if let prior = priorByID[goal.id], goal.periodKey != prior.periodKey { persisted.rolloverReviewDay = nil }
+            let stored = recordByID[goal.id] ?? insertRecord()
+            stored.apply(persisted)
+            recordByID[goal.id] = stored
         }
-        let stored = storedRecords.first { $0.id == goal.id } ?? insertRecord()
-        stored.apply(persisted)
-        stored.parent = goal.parentID.flatMap { parentID in storedRecords.first { $0.id == parentID } }
+        for goal in goals { recordByID[goal.id]?.parent = goal.parentID.flatMap { recordByID[$0] } }
         try context.save()
     }
 
