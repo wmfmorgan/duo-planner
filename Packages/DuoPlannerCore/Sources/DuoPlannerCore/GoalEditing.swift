@@ -5,13 +5,11 @@ public enum GoalEditing: Sendable {
     private static let validYears = 1000...9999
 
     public static func currentPeriod(for level: TimeframeLevel, containing day: PeriodKey) -> PeriodKey {
-        if level == .life { return .life }
-        return level == .day ? day : day.ancestorPeriodKeys().first { $0.level == level } ?? day
+        level == .life ? .life : (level == .day ? day : day.ancestorPeriodKeys().first { $0.level == level } ?? day)
     }
 
     public static func rootDefaults(selectedPill: TimeframeLevel?, today: PeriodKey) -> (level: TimeframeLevel, period: PeriodKey) {
-        let level = selectedPill ?? .day
-        return (level, currentPeriod(for: level, containing: today))
+        (selectedPill ?? .day, currentPeriod(for: selectedPill ?? .day, containing: today))
     }
 
     public static func childLevel(under parentLevel: TimeframeLevel) -> TimeframeLevel { TimeframeLevel.allCases.drop { $0 != parentLevel }.dropFirst().first ?? .day }
@@ -20,8 +18,7 @@ public enum GoalEditing: Sendable {
         let level = childLevel(under: parent.level)
         if parent.level == .day { return (.day, parent.periodKey) }
         let todayPeriod = currentPeriod(for: level, containing: today)
-        if parent.periodKey.contains(todayPeriod) { return (level, todayPeriod) }
-        return (level, firstPeriod(of: level, inside: parent.periodKey) ?? todayPeriod)
+        return (level, parent.periodKey.contains(todayPeriod) ? todayPeriod : (firstPeriod(of: level, inside: parent.periodKey) ?? todayPeriod))
     }
 
     public static func firstPeriod(of level: TimeframeLevel, inside parent: PeriodKey) -> PeriodKey? { boundaryPeriod(of: level, inside: parent, first: true) }
@@ -72,15 +69,13 @@ public enum GoalEditing: Sendable {
         guard let parent else { return nil }
         let parentName = GoalTreeOutline.levelName(parent.level)
         let next = childLevel(under: parent.level)
-        return next == .day ? "Its parent is a \(parentName) goal, so it must be a Day goal."
-            : "Its parent is a \(parentName) goal, so it must be \(GoalTreeOutline.levelName(next)) or lower."
+        return next == .day ? "Its parent is a \(parentName) goal, so it must be a Day goal." : "Its parent is a \(parentName) goal, so it must be \(GoalTreeOutline.levelName(next)) or lower."
     }
 
     public static func retargetPeriod(from oldPeriod: PeriodKey, to newLevel: TimeframeLevel, parent: Goal?, today: PeriodKey) -> PeriodKey {
         if newLevel == .life { return .life }
         if let parent, parent.level == .day && newLevel == .day { return parent.periodKey }
-        let anchorDay = firstPeriod(of: .day, inside: oldPeriod) ?? today
-        let candidate = currentPeriod(for: newLevel, containing: anchorDay)
+        let candidate = currentPeriod(for: newLevel, containing: firstPeriod(of: .day, inside: oldPeriod) ?? today)
         return parent.map { clampPeriod(candidate, into: $0.periodKey) } ?? candidate
     }
 
@@ -175,8 +170,7 @@ public enum GoalEditing: Sendable {
     private static func dayBounds(of period: PeriodKey, timeZone: TimeZone) -> (start: Date, end: Date, sameYear: Bool)? {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
-        guard let first = firstPeriod(of: .day, inside: period)?.dayComponents,
-              let last = lastPeriod(of: .day, inside: period)?.dayComponents,
+        guard let first = firstPeriod(of: .day, inside: period)?.dayComponents, let last = lastPeriod(of: .day, inside: period)?.dayComponents,
               let start = calendar.date(from: DateComponents(year: first.year, month: first.month, day: first.day)),
               let end = calendar.date(from: DateComponents(year: last.year, month: last.month, day: last.day)) else { return nil }
         return (start, end, first.year == last.year)

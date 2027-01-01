@@ -259,6 +259,29 @@ struct GoalsTreeTests {
         #expect(cancelled.height >= 44 - 0.01)
         #expect(cancelled.minY > toDo.maxY - 1)
         #expect(abs(toDo.width - cancelled.width) <= 1.5)
+
+        let quarter = try #require(fixture.session.catalog.first { $0.title == "Seed Quarter" })
+        #expect(await fixture.waitUntilIdentifier("goals-child-row-\(quarter.id.uuidString)"))
+        #expect(await fixture.waitUntilIdentifier("goals-child-status-\(quarter.id.uuidString)"))
+        let childRow = try #require(fixture.measuredFrame("goals-child-row-\(quarter.id.uuidString)"))
+        let childCircle = try #require(fixture.measuredFrame("goals-child-status-\(quarter.id.uuidString)"))
+        #expect(childCircle.minY >= childRow.minY + 20)
+        #expect(childRow.height >= childCircle.height + 20)
+    }
+
+    @Test func wideInspectorChildRowsKeepCircleTitleAndRollupOnOneLine() async throws {
+        let size = CGSize(width: 1024, height: 768)
+        let layout = DisplayPosture.spreadLayout(contentBounds: CGRect(origin: .zero, size: size), division: nil)
+        let fixture = try await makeGoalsFixture(size: size, posture: .unfolded(layout), typeSize: .large)
+        defer { fixture.host.close() }
+        let year = try #require(fixture.session.catalog.first { $0.title == "Seed Year" })
+        let quarter = try #require(fixture.session.catalog.first { $0.title == "Seed Quarter" })
+        fixture.router.selectGoal(id: year.id)
+        #expect(await fixture.waitUntilIdentifier("goals-child-row-\(quarter.id.uuidString)"))
+        #expect(await fixture.waitUntilIdentifier("goals-child-status-\(quarter.id.uuidString)"))
+        let childRow = try #require(fixture.measuredFrame("goals-child-row-\(quarter.id.uuidString)"))
+        let childCircle = try #require(fixture.measuredFrame("goals-child-status-\(quarter.id.uuidString)"))
+        #expect(abs(childCircle.midY - childRow.midY) <= 8)
     }
 
     @Test func wideInspectorStatusSegmentsHaveEqualWidthAndSingleRow() async throws {

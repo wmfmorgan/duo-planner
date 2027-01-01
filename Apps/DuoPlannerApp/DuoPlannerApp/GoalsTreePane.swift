@@ -17,7 +17,7 @@ struct GoalsTreePane: View {
             Text("Goals").font(twoPanes ? .largeTitle.bold() : .title.bold()).foregroundStyle(TodayInk.primary)
                 .accessibilityIdentifier("goals-pane-title").todayMeasured("goals-pane-title")
             pillStrip(rows: rows)
-            GoalsAddField(prompt: "Add goal…", identifier: "goals-quick-add", narrow: narrow) { title in
+            GoalsAddField(prompt: "Add goal…", identifier: "goals-quick-add", addLabel: "Add goal", narrow: narrow) { title in
                 let targetPeriod = GoalEditing.rootDefaults(selectedPill: router.goalsTimeframe, today: period).period
                 guard let created = await session.addTreeGoal(title: title, periodKey: targetPeriod, refreshPeriod: period) else { return false }
                 GoalsAddField.handleCreatedGoal(created, in: router, selectInInspector: twoPanes)
@@ -89,7 +89,7 @@ struct GoalsTreePane: View {
             }
         }
         .padding(.horizontal, GoalsTreeRow.cardInset(narrow: narrow)).padding(.vertical, 8)
-        .frame(maxWidth: .infinity, alignment: .leading).clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous).inset(by: 1)).todayCard()
+        .frame(maxWidth: .infinity, alignment: .leading).compositingGroup().clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous)).todayCard()
         .accessibilityElement(children: .contain).accessibilityIdentifier("goals-tree-card").todayMeasured("goals-tree-card")
     }
 
@@ -102,9 +102,8 @@ struct GoalsTreePane: View {
 }
 
 struct GoalsAddField: View {
-    let prompt, identifier: String
+    let prompt, identifier, addLabel: String
     let narrow: Bool
-    var fieldBackground: Color = .white
     let onSubmit: (String) async -> Bool
     @State private var draft = ""
     @State private var isSubmitting = false
@@ -118,14 +117,9 @@ struct GoalsAddField: View {
     private var canSubmit: Bool { !isSubmitting && !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     var body: some View {
-        let layout = narrow
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
-            : AnyLayout(HStackLayout(spacing: 6))
-        layout {
-            inputField
-            addButton
-        }
-        .accessibilityElement(children: .contain).accessibilityIdentifier(identifier).todayMeasured(identifier)
+        let layout = narrow ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 6))
+        layout { inputField; addButton }
+            .accessibilityElement(children: .contain).accessibilityIdentifier(identifier).todayMeasured(identifier)
     }
 
     private var inputField: some View {
@@ -133,16 +127,15 @@ struct GoalsAddField: View {
             Image(systemName: "plus").foregroundStyle(TodayInk.accent).accessibilityHidden(true)
             TextField("", text: $draft, prompt: Text(prompt).foregroundStyle(TodayInk.tertiary))
                 .frame(minHeight: 44).contentShape(Rectangle()).focused($isFocused).submitLabel(.done).onSubmit(submit)
-                .accessibilityLabel(prompt.replacingOccurrences(of: "…", with: ""))
-                .accessibilityIdentifier("\(identifier)-field").todayMeasured("\(identifier)-field")
+                .accessibilityLabel(addLabel).accessibilityIdentifier("\(identifier)-field").todayMeasured("\(identifier)-field")
         }
         .padding(.horizontal, narrow ? 4 : 6).frame(minHeight: 44).frame(maxWidth: .infinity, alignment: .leading)
-        .background(fieldBackground, in: RoundedRectangle(cornerRadius: 10, style: .continuous)).layoutPriority(narrow ? 1 : 0)
+        .background(Color.white, in: RoundedRectangle(cornerRadius: 10, style: .continuous)).layoutPriority(narrow ? 1 : 0)
     }
 
     private var addButton: some View {
         Button(action: submit) { TodayCopy.text("Add").font(.body.weight(.semibold)).foregroundStyle(.white) }
-            .accessibilityLabel("Add").frame(minWidth: 44, minHeight: 44).padding(.horizontal, 8)
+            .accessibilityLabel(addLabel).frame(minWidth: 44, minHeight: 44).padding(.horizontal, 8)
             .background(TodayInk.accent.opacity(canSubmit ? 1 : 0.4), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             .disabled(!canSubmit).fixedSize().accessibilityIdentifier("\(identifier)-button").todayMeasured("\(identifier)-button")
     }
