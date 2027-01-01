@@ -216,6 +216,22 @@ import Testing
     #expect(router.activeEditorID == nil)
     #expect(router.goalEditorDraft == nil)
     #expect(router.path(for: .goals) == [.goalInspector(goal.id)])
+    router.openGoalEditor(for: goal, onePane: false)
+    router.selectGoal(id: goal.id)
+    #expect(router.activeEditorID == goal.id)
+    let other = UUID()
+    router.selectGoal(id: other)
+    #expect(router.activeEditorID == nil)
+}
+
+@MainActor
+@Test func openGoalKeepsEditorWhenReselectingTheSameGoal() {
+    let goalID = UUID()
+    let editorID = UUID()
+    let router = PlannerRouter(selectedTab: .today, selectedGoalID: goalID, activeEditorID: editorID)
+    router.openGoal(id: goalID)
+    #expect(router.selectedGoalID == goalID)
+    #expect(router.activeEditorID == editorID)
 }
 
 @MainActor
