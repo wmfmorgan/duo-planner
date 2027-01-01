@@ -200,6 +200,25 @@ import Testing
 }
 
 @MainActor
+@Test func openAndCloseGoalEditorKeepsDraftUntilClose() throws {
+    let day = try #require(PeriodKey(rawValue: "2027-03-10"))
+    let goal = Goal(title: "Seed Day", periodKey: day)
+    let router = PlannerRouter(activeSpread: day, selectedTab: .goals)
+    router.selectGoal(id: goal.id)
+    router.openGoalEditor(for: goal, onePane: true)
+    #expect(router.activeEditorID == goal.id)
+    #expect(router.goalEditorDraft?.title == "Seed Day")
+    #expect(router.path(for: .goals) == [.goalInspector(goal.id), .goalEditor(goal.id)])
+    router.goalEditorDraft?.title = "Draft Title"
+    router.openGoalEditor(for: goal, onePane: false)
+    #expect(router.goalEditorDraft?.title == "Draft Title")
+    router.closeGoalEditor()
+    #expect(router.activeEditorID == nil)
+    #expect(router.goalEditorDraft == nil)
+    #expect(router.path(for: .goals) == [.goalInspector(goal.id)])
+}
+
+@MainActor
 @Test func selectGoalSetsSelectionAndSingleDepthInspectorPath() {
     let router = PlannerRouter(selectedTab: .goals)
     let first = UUID()

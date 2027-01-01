@@ -312,6 +312,18 @@ public final class SpreadSession {
         }
     }
 
+    @discardableResult public func saveEditedGoals(_ updated: [Goal], refreshPeriod: PeriodKey) async -> Bool {
+        do {
+            try await repository.saveAll(updated)
+            lastErrorMessage = nil
+            await load(period: refreshPeriod)
+            return true
+        } catch {
+            lastErrorMessage = Self.updateGoalErrorMessage
+            return false
+        }
+    }
+
     public func toggle(_ goal: Goal, period: PeriodKey) async {
         await setStatus(goal, to: goal.status == .completed ? .active : .completed, period: period)
     }
