@@ -41,6 +41,25 @@ private func key(_ raw: String) throws -> PeriodKey {
     #expect(GoalEditing.childDefaults(under: otherDay, today: today) == (.day, try key("2026-06-01")))
 }
 
+@Test func boundaryPeriodHandlesIsoWeekYearCrossingsAndLeapFebruary() throws {
+    // 2027-01-01 is a Friday in 2026-W53, so the first ISO week whose Thursday is in 2027 is 2027-W01.
+    #expect(GoalEditing.firstPeriod(of: .week, inside: try key("2027")) == (try key("2027-W01")))
+    #expect(GoalEditing.firstPeriod(of: .week, inside: try key("2027-01")) == (try key("2027-W01")))
+    #expect(GoalEditing.lastPeriod(of: .week, inside: try key("2026")) == (try key("2026-W53")))
+    #expect(GoalEditing.lastPeriod(of: .week, inside: try key("2026-12")) == (try key("2026-W53")))
+    #expect(GoalEditing.firstPeriod(of: .week, inside: try key("2026")) == (try key("2026-W01")))
+    #expect(GoalEditing.firstPeriod(of: .week, inside: try key("2021")) == (try key("2021-W01")))
+    #expect(GoalEditing.lastPeriod(of: .week, inside: try key("2020")) == (try key("2020-W53")))
+
+    // Leap-year February, non-leap February, century rules, and month-ends falling in the next month's ISO week.
+    #expect(GoalEditing.lastPeriod(of: .day, inside: try key("2024-02")) == (try key("2024-02-29")))
+    #expect(GoalEditing.lastPeriod(of: .day, inside: try key("2026-02")) == (try key("2026-02-28")))
+    #expect(GoalEditing.lastPeriod(of: .day, inside: try key("2000-02")) == (try key("2000-02-29")))
+    #expect(GoalEditing.lastPeriod(of: .day, inside: try key("2100-02")) == (try key("2100-02-28")))
+    #expect(GoalEditing.lastPeriod(of: .day, inside: try key("2026-03")) == (try key("2026-03-31")))
+    #expect(GoalEditing.firstPeriod(of: .day, inside: try key("2027-01")) == (try key("2027-01-01")))
+}
+
 @Test func stepPeriodAndDateSpanAndDayRangeRespectParentBounds() throws {
     let locale = Locale(identifier: "en_US")
     let gmt = TimeZone(secondsFromGMT: 0)!
@@ -162,7 +181,7 @@ private func key(_ raw: String) throws -> PeriodKey {
     #expect(!batch.contains(where: { $0.id == splitChild.id }))
 }
 
-@Test @MainActor func sessionTreeAddAndSaveEditedGoalsAndRouterEditorHelpers() async throws {
+@Test @MainActor func sessionTreeAddAndSaveEditedGoals() async throws {
     let today = try key("2027-03-10")
     let day2 = try key("2027-03-12")
     let repo = InMemoryGoalRepository()
@@ -187,19 +206,6 @@ private func key(_ raw: String) throws -> PeriodKey {
     #expect(saved)
     #expect(session.goal(id: parent.id)?.periodKey == day2)
     #expect(session.goal(id: child.id)?.periodKey == day2)
-
-    let router = PlannerRouter(activeSpread: today, selectedTab: .goals)
-    router.openGoalEditor(id: parent.id)
-    #expect(router.selectedGoalID == parent.id)
-    #expect(router.activeEditorID == parent.id)
-    #expect(router.path(for: .goals) == [.goalInspector(parent.id), .goalEditor(parent.id)])
-    router.closeGoalEditor()
-    #expect(router.activeEditorID == nil)
-    #expect(router.path(for: .goals) == [.goalInspector(parent.id)])
-    router.openGoalEditor(id: parent.id)
-    router.selectGoal(id: child.id)
-    #expect(router.activeEditorID == nil)
-    #expect(router.selectedGoalID == child.id)
 }
 
 private actor InMemoryGoalRepository: GoalRepository {

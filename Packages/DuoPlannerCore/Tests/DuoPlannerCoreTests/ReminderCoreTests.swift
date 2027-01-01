@@ -857,6 +857,7 @@ private actor EmptyReminderGoalRepository: GoalRepository {
     func descendants(of id: UUID) async throws -> [Goal] { [] }
     func ancestors(of id: UUID) async throws -> [Goal] { [] }
     func save(_ goal: Goal) async throws {}
+    func saveAll(_ goals: [Goal]) async throws {}
     func delete(id: UUID) async throws {}
 }
 
@@ -906,6 +907,7 @@ private actor GatedReminderGoalRepository: GoalRepository {
             goals.append(goal)
         }
     }
+    func saveAll(_ goals: [Goal]) async throws { for goal in goals { try await save(goal) } }
     func delete(id: UUID) async throws { goals.removeAll { $0.id == id } }
 }
 
@@ -976,5 +978,6 @@ private actor CountingReminderGoalRepository: GoalRepository {
     func descendants(of id: UUID) async throws -> [Goal] { [] }
     func ancestors(of id: UUID) async throws -> [Goal] { [] }
     func save(_ goal: Goal) async throws {}
+    func saveAll(_ goals: [Goal]) async throws {}
     func delete(id: UUID) async throws {}
 }

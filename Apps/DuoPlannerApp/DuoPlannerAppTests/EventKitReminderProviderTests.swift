@@ -124,5 +124,6 @@ private actor EmptyAppReminderGoalRepository: GoalRepository {
     func descendants(of id: UUID) async throws -> [Goal] { [] }
     func ancestors(of id: UUID) async throws -> [Goal] { [] }
     func save(_ goal: Goal) async throws {}
+    func saveAll(_ goals: [Goal]) async throws {}
     func delete(id: UUID) async throws {}
 }

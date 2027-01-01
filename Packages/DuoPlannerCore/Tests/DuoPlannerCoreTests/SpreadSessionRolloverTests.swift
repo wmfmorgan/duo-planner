@@ -141,6 +141,7 @@ private actor MemoryGoalRepository: GoalRepository {
     func descendants(of id: UUID) async throws -> [Goal] { GoalCascade.descendants(of: id, in: Array(stored.values)) }
     func ancestors(of id: UUID) async throws -> [Goal] { GoalCascade.ancestors(of: id, in: Array(stored.values)) }
     func save(_ goal: Goal) async throws { stored[goal.id] = goal }
+    func saveAll(_ goals: [Goal]) async throws { for goal in goals { stored[goal.id] = goal } }
     func delete(id: UUID) async throws { stored.removeValue(forKey: id) }
 }
 

@@ -28,10 +28,6 @@ extension GoalRepository {
         }.sorted(by: GoalCascade.ordered)
     }
 
-    public func saveAll(_ goals: [Goal]) async throws {
-        for goal in goals { try await save(goal) }
-    }
-
     public func deleteSubtree(id: UUID) async throws {
         for goal in GoalCascade.subtree(of: id, in: try await allGoals()).reversed() {
             try await delete(id: goal.id)

@@ -236,5 +236,6 @@ private actor MemoryGoalRepository: GoalRepository {
         try GoalCascade.validateSave(goal, replacing: prior, in: Array(snapshot))
         stored[goal.id] = goal
     }
+    func saveAll(_ goals: [Goal]) async throws { for goal in goals { try await save(goal) } }
     func delete(id: UUID) async throws { stored.removeValue(forKey: id) }
 }

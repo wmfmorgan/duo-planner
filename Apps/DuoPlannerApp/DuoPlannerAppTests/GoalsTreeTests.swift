@@ -233,16 +233,24 @@ struct GoalsTreeTests {
         defer { fixture.host.close() }
         #expect(await fixture.waitUntilIdentifier("goals-quick-add"))
         #expect(await fixture.waitUntilIdentifier("goals-quick-add-field"))
+        #expect(await fixture.waitUntilIdentifier("goals-quick-add-button"))
         let quickAdd = try #require(fixture.measuredFrame("goals-quick-add"))
         let quickAddField = try #require(fixture.measuredFrame("goals-quick-add-field"))
+        let quickAddButton = try #require(fixture.measuredFrame("goals-quick-add-button"))
         #expect(quickAddField.height >= 44 - 0.01)
+        #expect(quickAddButton.width >= 44 - 0.01 && quickAddButton.height >= 44 - 0.01)
+        #expect(quickAddButton.minY > quickAddField.maxY - 1)
         #expect(quickAdd.maxX <= layout.first.maxX - 20 + 1)
 
         let year = try #require(fixture.session.catalog.first { $0.title == "Seed Year" })
         fixture.router.selectGoal(id: year.id)
         #expect(await fixture.waitUntilIdentifier("goals-add-child-field"))
+        #expect(await fixture.waitUntilIdentifier("goals-add-child-button"))
         let childField = try #require(fixture.measuredFrame("goals-add-child-field"))
+        let childButton = try #require(fixture.measuredFrame("goals-add-child-button"))
         #expect(childField.height >= 44 - 0.01)
+        #expect(childButton.width >= 44 - 0.01 && childButton.height >= 44 - 0.01)
+        #expect(childButton.minY > childField.maxY - 1)
         #expect(await fixture.waitUntilIdentifier("goals-inspector-status-toDo"))
         #expect(await fixture.waitUntilIdentifier("goals-inspector-status-cancelled"))
         let toDo = try #require(fixture.measuredFrame("goals-inspector-status-toDo"))
@@ -250,6 +258,48 @@ struct GoalsTreeTests {
         #expect(toDo.height >= 44 - 0.01)
         #expect(cancelled.height >= 44 - 0.01)
         #expect(cancelled.minY > toDo.maxY - 1)
+        #expect(abs(toDo.width - cancelled.width) <= 1.5)
+    }
+
+    @Test func wideInspectorStatusSegmentsHaveEqualWidthAndSingleRow() async throws {
+        let size = CGSize(width: 1024, height: 768)
+        let layout = DisplayPosture.spreadLayout(contentBounds: CGRect(origin: .zero, size: size), division: nil)
+        let fixture = try await makeGoalsFixture(size: size, posture: .unfolded(layout), typeSize: .large)
+        defer { fixture.host.close() }
+        let year = try #require(fixture.session.catalog.first { $0.title == "Seed Year" })
+        fixture.router.selectGoal(id: year.id)
+        let settled = await waitUntil(timeout: .seconds(5)) {
+            guard let toDo = fixture.measuredFrame("goals-inspector-status-toDo"),
+                  let cancelled = fixture.measuredFrame("goals-inspector-status-cancelled") else { return false }
+            return toDo.width > 44 && abs(toDo.minY - cancelled.minY) <= 1
+        }
+        #expect(settled)
+        let toDo = try #require(fixture.measuredFrame("goals-inspector-status-toDo"))
+        let doing = try #require(fixture.measuredFrame("goals-inspector-status-doing"))
+        let done = try #require(fixture.measuredFrame("goals-inspector-status-done"))
+        let cancelled = try #require(fixture.measuredFrame("goals-inspector-status-cancelled"))
+        #expect(abs(toDo.minY - cancelled.minY) <= 1)
+        #expect(abs(toDo.width - doing.width) <= 1.5)
+        #expect(abs(toDo.width - done.width) <= 1.5)
+        #expect(cancelled.width >= toDo.width - 1.5)
+        #expect(toDo.width >= 75)
+    }
+
+    @Test func handleCreatedGoalAppliesExplicitSelectionRule() throws {
+        let day = try #require(PeriodKey(rawValue: "2026-04-15"))
+        let router = PlannerRouter(activeSpread: day, selectedTab: .goals)
+        let parent = Goal(title: "Parent", periodKey: day)
+        let child = Goal(title: "Child", periodKey: day, parentID: parent.id)
+        router.selectGoal(id: parent.id)
+
+        GoalsAddField.handleCreatedGoal(child, in: router, selectInInspector: false)
+        #expect(router.goalsTreeScrollAnchor == child.id.uuidString)
+        #expect(router.selectedGoalID == parent.id)
+        #expect(router.path(for: .goals) == [.goalInspector(parent.id)])
+
+        GoalsAddField.handleCreatedGoal(child, in: router, selectInInspector: true)
+        #expect(router.selectedGoalID == child.id)
+        #expect(router.path(for: .goals) == [.goalInspector(child.id)])
     }
 
     @Test func emptyTreeShowsSpecCopyWhileKeepingQuickAddAndPills() async throws {

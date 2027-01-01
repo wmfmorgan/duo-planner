@@ -296,8 +296,7 @@ public final class SpreadSession {
         }
     }
 
-    @discardableResult
-    public func addTreeGoal(title: String, periodKey: PeriodKey, parentID: UUID? = nil, refreshPeriod: PeriodKey) async -> Goal? {
+    @discardableResult public func addTreeGoal(title: String, periodKey: PeriodKey, parentID: UUID? = nil, refreshPeriod: PeriodKey) async -> Goal? {
         let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
         do {
@@ -307,17 +306,22 @@ public final class SpreadSession {
             lastErrorMessage = nil
             await load(period: refreshPeriod)
             return goal
-        } catch { lastErrorMessage = Self.addGoalErrorMessage; return nil }
+        } catch {
+            lastErrorMessage = Self.addGoalErrorMessage
+            return nil
+        }
     }
 
-    @discardableResult
-    public func saveEditedGoals(_ updated: [Goal], refreshPeriod: PeriodKey) async -> Bool {
+    @discardableResult public func saveEditedGoals(_ updated: [Goal], refreshPeriod: PeriodKey) async -> Bool {
         do {
             try await repository.saveAll(updated)
             lastErrorMessage = nil
             await load(period: refreshPeriod)
             return true
-        } catch { lastErrorMessage = Self.updateGoalErrorMessage; return false }
+        } catch {
+            lastErrorMessage = Self.updateGoalErrorMessage
+            return false
+        }
     }
 
     public func toggle(_ goal: Goal, period: PeriodKey) async {

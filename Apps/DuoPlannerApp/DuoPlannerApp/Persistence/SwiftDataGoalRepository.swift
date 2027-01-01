@@ -4,6 +4,7 @@ import SwiftData
 
 enum GoalRecordMappingError: Error, Equatable, Sendable {
     case invalidRecord
+    case duplicateGoalID(UUID)
 }
 
 private typealias V3GoalRecord = DuoPlannerSchemaV3.GoalRecord
@@ -11,9 +12,11 @@ private typealias V3GoalRecord = DuoPlannerSchemaV3.GoalRecord
 @MainActor
 final class SwiftDataGoalRepository: GoalRepository {
     private let context: ModelContext
+    private let persist: (ModelContext) throws -> Void
 
-    init(context: ModelContext) {
+    init(context: ModelContext, persist: @escaping (ModelContext) throws -> Void = { try $0.save() }) {
         self.context = context
+        self.persist = persist
     }
 
     func goals(for periodKey: PeriodKey) async throws -> [Goal] {
@@ -48,12 +51,13 @@ final class SwiftDataGoalRepository: GoalRepository {
 
     func saveAll(_ goals: [Goal]) async throws {
         guard !goals.isEmpty else { return }
+        var seenInput: Set<UUID> = []
+        for goal in goals where !seenInput.insert(goal.id).inserted { throw GoalRecordMappingError.duplicateGoalID(goal.id) }
         let storedRecords = try records()
-        let priorByID = Dictionary(uniqueKeysWithValues: try storedRecords.map { ($0.id, try mapped($0)) })
-        let updatedIDs = Set(goals.map(\.id))
-        let snapshot = priorByID.values.filter { !updatedIDs.contains($0.id) } + goals
+        let priorByID = Dictionary(try storedRecords.map { ($0.id, try mapped($0)) }, uniquingKeysWith: { existing, _ in existing })
+        let snapshot = priorByID.values.filter { !seenInput.contains($0.id) } + goals
         for goal in goals { try GoalCascade.validateSave(goal, replacing: priorByID[goal.id], in: snapshot) }
-        var recordByID = Dictionary(uniqueKeysWithValues: storedRecords.map { ($0.id, $0) })
+        var recordByID = Dictionary(storedRecords.map { ($0.id, $0) }, uniquingKeysWith: { existing, _ in existing })
         for goal in goals {
             var persisted = goal
             if let prior = priorByID[goal.id], goal.periodKey != prior.periodKey { persisted.rolloverReviewDay = nil }
@@ -62,7 +66,10 @@ final class SwiftDataGoalRepository: GoalRepository {
             recordByID[goal.id] = stored
         }
         for goal in goals { recordByID[goal.id]?.parent = goal.parentID.flatMap { recordByID[$0] } }
-        try context.save()
+        do { try persist(context) } catch {
+            context.rollback()
+            throw error
+        }
     }
 
     func delete(id: UUID) async throws {
