@@ -58,6 +58,7 @@ final class SwiftDataGoalRepository: GoalRepository {
             }
         }
         if context.hasChanges {
+            // Validation ignores main-context unsaved goals; a later main-context save of the same record wins (accepted).
             let batch = ModelContext(context.container)
             batch.autosaveEnabled = false
             try write(goals, seenInput: seenInput, in: batch)
