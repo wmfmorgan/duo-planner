@@ -25,7 +25,31 @@ public enum PlannerTab: String, CaseIterable, Equatable, Hashable, Sendable {
 
 public enum PlannerRoute: Equatable, Hashable, Sendable {
     case goalInspector(UUID)
+    case goalEditor(UUID)
     case taskInspector(UUID)
+
+    public var isGoalEditor: Bool {
+        if case .goalEditor = self { return true }
+        return false
+    }
+}
+
+public struct GoalEditorDraft: Equatable, Sendable {
+    public var goalID: UUID
+    public var title: String
+    public var level: TimeframeLevel
+    public var period: PeriodKey
+    public var parentID: UUID?
+    public var periodMoved: PeriodKey?
+
+    public init(goal: Goal) {
+        goalID = goal.id
+        title = goal.title
+        level = goal.level
+        period = goal.periodKey
+        parentID = goal.parentID
+        periodMoved = nil
+    }
 }
 
 public enum PresentedSheet: Equatable, Sendable {
@@ -75,6 +99,7 @@ public final class PlannerRouter {
     public private(set) var paths: [PlannerTab: [PlannerRoute]]
     public private(set) var presentedSheet: PresentedSheet?
     public var activeEditorID: UUID?
+    public var goalEditorDraft: GoalEditorDraft?
     public var scrollAnchors: [PeriodKey: String]
     public var todaySegment: TodaySegment
     public var goalsTimeframe: TimeframeLevel? = nil
@@ -134,8 +159,35 @@ public final class PlannerRouter {
     }
 
     public func selectGoal(id: UUID) {
+        if selectedGoalID != id { closeGoalEditor() }
         selectedGoalID = id
         setPath([.goalInspector(id)], for: .goals)
+    }
+
+    public func openGoalEditor(for goal: Goal, onePane: Bool) {
+        selectedGoalID = goal.id
+        activeEditorID = goal.id
+        if goalEditorDraft?.goalID != goal.id {
+            goalEditorDraft = GoalEditorDraft(goal: goal)
+        }
+        if onePane {
+            setPath([.goalInspector(goal.id), .goalEditor(goal.id)], for: .goals)
+        }
+    }
+
+    public func closeGoalEditor() {
+        activeEditorID = nil
+        goalEditorDraft = nil
+        var path = path(for: .goals)
+        if path.last?.isGoalEditor == true {
+            path.removeLast()
+            setPath(path, for: .goals)
+        }
+    }
+
+    public func revealCreatedGoal(_ created: Goal, select: Bool) {
+        goalsTreeScrollAnchor = created.id.uuidString
+        if select { selectGoal(id: created.id) }
     }
 
     public func openGoal(_ goal: Goal) { openGoal(id: goal.id) }

@@ -338,6 +338,67 @@ final class GoalRepositoryTests: XCTestCase {
         XCTAssertEqual(remaining.first?.title, "Original")
     }
 
+    func testSaveAllPersistFailureKeepsUnrelatedUnsavedInsert() async throws {
+        struct ForcedPersistFailure: Error {}
+        let (repo, container) = try makeRepository()
+        defer { _ = container }
+        let context = container.mainContext
+        let day = try XCTUnwrap(PeriodKey(rawValue: "2026-04-04"))
+        let original = Goal(title: "Original", periodKey: day)
+        try await repo.save(original)
+
+        let unrelated = DuoPlannerSchemaV3.GoalRecord()
+        unrelated.title = "Unrelated unsaved"
+        unrelated.levelRaw = TimeframeLevel.day.rawValue
+        unrelated.periodKey = day.rawValue
+        unrelated.statusRaw = GoalStatus.toDo.rawValue
+        context.insert(unrelated)
+        XCTAssertTrue(context.hasChanges)
+
+        let failingRepo = SwiftDataGoalRepository(context: context) { _ in
+            throw ForcedPersistFailure()
+        }
+        var modified = original
+        modified.title = "Mutated"
+        do {
+            try await failingRepo.saveAll([modified])
+            XCTFail("Expected forced persist failure")
+        } catch is ForcedPersistFailure {}
+
+        XCTAssertTrue(context.hasChanges)
+        let pending = try context.fetch(FetchDescriptor<DuoPlannerSchemaV3.GoalRecord>())
+        XCTAssertTrue(pending.contains { $0.title == "Unrelated unsaved" })
+        let stored = try await repo.goal(id: original.id)
+        XCTAssertEqual(stored?.title, "Original")
+    }
+
+    func testSaveAllWhileMainDirtyPersistsAndMainReadsNewValues() async throws {
+        let (repo, container) = try makeRepository()
+        defer { _ = container }
+        let context = container.mainContext
+        let day = try XCTUnwrap(PeriodKey(rawValue: "2026-04-04"))
+        let original = Goal(title: "Original", periodKey: day)
+        try await repo.save(original)
+
+        let unrelated = DuoPlannerSchemaV3.GoalRecord()
+        unrelated.title = "Unrelated unsaved"
+        unrelated.levelRaw = TimeframeLevel.day.rawValue
+        unrelated.periodKey = day.rawValue
+        unrelated.statusRaw = GoalStatus.toDo.rawValue
+        context.insert(unrelated)
+        XCTAssertTrue(context.hasChanges)
+
+        var modified = original
+        modified.title = "Updated"
+        try await repo.saveAll([modified])
+
+        let stored = try await repo.goal(id: original.id)
+        XCTAssertEqual(stored?.title, "Updated")
+        XCTAssertTrue(context.hasChanges)
+        let pending = try context.fetch(FetchDescriptor<DuoPlannerSchemaV3.GoalRecord>())
+        XCTAssertTrue(pending.contains { $0.title == "Unrelated unsaved" })
+    }
+
     func testSaveAllThrowsTypedErrorOnDuplicateInputIDs() async throws {
         let (repo, container) = try makeRepository()
         defer { _ = container }

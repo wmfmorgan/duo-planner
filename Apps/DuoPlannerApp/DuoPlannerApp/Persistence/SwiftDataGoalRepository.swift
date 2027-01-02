@@ -52,23 +52,53 @@ final class SwiftDataGoalRepository: GoalRepository {
     func saveAll(_ goals: [Goal]) async throws {
         guard !goals.isEmpty else { return }
         var seenInput: Set<UUID> = []
-        for goal in goals where !seenInput.insert(goal.id).inserted { throw GoalRecordMappingError.duplicateGoalID(goal.id) }
-        let storedRecords = try records()
-        let priorByID = Dictionary(try storedRecords.map { ($0.id, try mapped($0)) }, uniquingKeysWith: { existing, _ in existing })
+        for goal in goals {
+            if !seenInput.insert(goal.id).inserted {
+                throw GoalRecordMappingError.duplicateGoalID(goal.id)
+            }
+        }
+        if context.hasChanges {
+            // Validation ignores main-context unsaved goals; a later main-context save of the same record wins (accepted).
+            let batch = ModelContext(context.container)
+            batch.autosaveEnabled = false
+            try write(goals, seenInput: seenInput, in: batch)
+            try persist(batch)
+            return
+        }
+        do {
+            try write(goals, seenInput: seenInput, in: context)
+            try persist(context)
+        } catch {
+            context.rollback()
+            throw error
+        }
+    }
+
+    private func write(_ goals: [Goal], seenInput: Set<UUID>, in context: ModelContext) throws {
+        let storedRecords = try context.fetch(FetchDescriptor<V3GoalRecord>())
+        let priorByID = Dictionary(
+            try storedRecords.map { ($0.id, try mapped($0)) },
+            uniquingKeysWith: { existing, _ in existing }
+        )
         let snapshot = priorByID.values.filter { !seenInput.contains($0.id) } + goals
-        for goal in goals { try GoalCascade.validateSave(goal, replacing: priorByID[goal.id], in: snapshot) }
-        var recordByID = Dictionary(storedRecords.map { ($0.id, $0) }, uniquingKeysWith: { existing, _ in existing })
+        for goal in goals {
+            try GoalCascade.validateSave(goal, replacing: priorByID[goal.id], in: snapshot)
+        }
+        var recordByID = Dictionary(
+            storedRecords.map { ($0.id, $0) },
+            uniquingKeysWith: { existing, _ in existing }
+        )
         for goal in goals {
             var persisted = goal
-            if let prior = priorByID[goal.id], goal.periodKey != prior.periodKey { persisted.rolloverReviewDay = nil }
-            let stored = recordByID[goal.id] ?? insertRecord()
+            if let prior = priorByID[goal.id], goal.periodKey != prior.periodKey {
+                persisted.rolloverReviewDay = nil
+            }
+            let stored = recordByID[goal.id] ?? insertRecord(in: context)
             stored.apply(persisted)
             recordByID[goal.id] = stored
         }
-        for goal in goals { recordByID[goal.id]?.parent = goal.parentID.flatMap { recordByID[$0] } }
-        do { try persist(context) } catch {
-            context.rollback()
-            throw error
+        for goal in goals {
+            recordByID[goal.id]?.parent = goal.parentID.flatMap { recordByID[$0] }
         }
     }
 
@@ -102,7 +132,7 @@ final class SwiftDataGoalRepository: GoalRepository {
         try records().first { $0.id == id }
     }
 
-    private func insertRecord() -> V3GoalRecord {
+    private func insertRecord(in context: ModelContext) -> V3GoalRecord {
         let stored = V3GoalRecord()
         context.insert(stored)
         return stored

@@ -200,6 +200,43 @@ import Testing
 }
 
 @MainActor
+@Test func openAndCloseGoalEditorKeepsDraftUntilClose() throws {
+    let day = try #require(PeriodKey(rawValue: "2027-03-10"))
+    let goal = Goal(title: "Seed Day", periodKey: day)
+    let router = PlannerRouter(activeSpread: day, selectedTab: .goals)
+    router.selectGoal(id: goal.id)
+    router.openGoalEditor(for: goal, onePane: true)
+    #expect(router.activeEditorID == goal.id)
+    #expect(router.goalEditorDraft?.title == "Seed Day")
+    #expect(router.path(for: .goals) == [.goalInspector(goal.id), .goalEditor(goal.id)])
+    #expect(PlannerRoute.goalEditor(goal.id).isGoalEditor)
+    #expect(!PlannerRoute.goalInspector(goal.id).isGoalEditor)
+    router.goalEditorDraft?.title = "Draft Title"
+    router.openGoalEditor(for: goal, onePane: false)
+    #expect(router.goalEditorDraft?.title == "Draft Title")
+    router.closeGoalEditor()
+    #expect(router.activeEditorID == nil)
+    #expect(router.goalEditorDraft == nil)
+    #expect(router.path(for: .goals) == [.goalInspector(goal.id)])
+    router.openGoalEditor(for: goal, onePane: false)
+    router.selectGoal(id: goal.id)
+    #expect(router.activeEditorID == goal.id)
+    let other = UUID()
+    router.selectGoal(id: other)
+    #expect(router.activeEditorID == nil)
+}
+
+@MainActor
+@Test func openGoalKeepsEditorWhenReselectingTheSameGoal() {
+    let goalID = UUID()
+    let editorID = UUID()
+    let router = PlannerRouter(selectedTab: .today, selectedGoalID: goalID, activeEditorID: editorID)
+    router.openGoal(id: goalID)
+    #expect(router.selectedGoalID == goalID)
+    #expect(router.activeEditorID == editorID)
+}
+
+@MainActor
 @Test func selectGoalSetsSelectionAndSingleDepthInspectorPath() {
     let router = PlannerRouter(selectedTab: .goals)
     let first = UUID()
