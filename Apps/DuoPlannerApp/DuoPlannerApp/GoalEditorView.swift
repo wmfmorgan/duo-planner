@@ -6,7 +6,6 @@ struct GoalEditorView: View {
     var session: SpreadSession
     var period: PeriodKey
     var goalID: UUID
-    var showsInlineHeader: Bool
     @Environment(\.displayPosture) private var posture
     @State private var isSaving = false
 
@@ -17,7 +16,7 @@ struct GoalEditorView: View {
                 GoalsSelectGoalPlaceholder()
             } else {
                 VStack(alignment: .leading, spacing: 0) {
-                    if showsInlineHeader { header(narrow: posture.isNarrowTwoPane) }
+                    header(narrow: posture.isNarrowTwoPane)
                     ScrollView {
                         VStack(alignment: .leading, spacing: 16) {
                             if let message = session.lastErrorMessage {
@@ -37,14 +36,12 @@ struct GoalEditorView: View {
             }
         }
         .background(TabPlaceholderView.canvas)
-        .navigationTitle("Edit Goal").navigationBarTitleDisplayMode(.inline)
-        .toolbar { if original != nil, draft != nil, !showsInlineHeader { editorToolbar } }
-        .accessibilityElement(children: .contain).accessibilityIdentifier("goals-editor").todayMeasured("goals-editor")
-    }
-
-    @ToolbarContentBuilder private var editorToolbar: some ToolbarContent {
-        ToolbarItem(placement: .cancellationAction) { cancelButton }
-        ToolbarItem(placement: .confirmationAction) { saveButton }
+        .navigationTitle("Edit Goal")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(original != nil && draft != nil ? .hidden : .automatic, for: .navigationBar)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("goals-editor")
+        .todayMeasured("goals-editor")
     }
 
     private func header(narrow: Bool) -> some View {

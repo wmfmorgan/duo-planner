@@ -1,3 +1,4 @@
+import UIKit
 import XCTest
 
 @MainActor
@@ -306,7 +307,11 @@ final class GoalsTreeUITests: XCTestCase {
         XCTAssertTrue(onePaneEdit.waitForExistence(timeout: 5))
         onePaneEdit.tap()
         XCTAssertTrue(app.descendants(matching: .any)["goals-editor"].waitForExistence(timeout: 5))
+        let onePaneCancel = app.buttons["goals-editor-cancel"]
+        XCTAssertTrue(onePaneCancel.waitForExistence(timeout: 5))
+        XCTAssertEqual(onePaneCancel.label, "Cancel")
         attachScreenshot(named: "goals-one-pane-edit-g1")
+        attachTopCrop(named: "goals-one-pane-edit-g1-cancel-crop")
         app.buttons["goals-editor-cancel"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["goals-inspector"].waitForExistence(timeout: 5))
 
@@ -349,6 +354,8 @@ final class GoalsTreeUITests: XCTestCase {
         narrowEdit.tap()
         XCTAssertTrue(app.descendants(matching: .any)["goals-editor"].waitForExistence(timeout: 5))
         attachScreenshot(named: "goals-narrow-two-pane-xxxLarge-edit-g2b")
+        scrollNarrowEditorToPeriodAndParent()
+        attachScreenshot(named: "goals-narrow-two-pane-xxxLarge-edit-period-parent")
         app.buttons["goals-editor-cancel"].tap()
 
         app.terminate()
@@ -373,6 +380,51 @@ final class GoalsTreeUITests: XCTestCase {
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)
+    }
+
+    private func attachTopCrop(named name: String) {
+        let image = XCUIScreen.main.screenshot().image
+        let scale = image.scale
+        let cropHeight = min(image.size.height * 0.22, 180) * scale
+        let cropWidth = image.size.width * scale
+        let rect = CGRect(x: 0, y: 0, width: cropWidth, height: cropHeight)
+        guard let cropped = image.cgImage?.cropping(to: rect) else {
+            attachScreenshot(named: name)
+            return
+        }
+        let croppedImage = UIImage(
+            cgImage: cropped,
+            scale: scale,
+            orientation: image.imageOrientation
+        )
+        let attachment = XCTAttachment(image: croppedImage)
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    private func scrollNarrowEditorToPeriodAndParent() {
+        let editor = app.descendants(matching: .any)["goals-editor"]
+        let period = app.staticTexts["PERIOD"]
+        let parent = app.staticTexts["PARENT"]
+        let footnote = app.staticTexts.matching(
+            NSPredicate(format: "label BEGINSWITH %@", "Only goals above Year whose period contains")
+        ).firstMatch
+        var scrolls = 0
+        while scrolls < 8 {
+            let periodVisible = period.exists && period.isHittable
+            let parentVisible = parent.exists && parent.isHittable
+            let footnoteVisible = footnote.exists && footnote.isHittable
+            if periodVisible && parentVisible && footnoteVisible { break }
+            editor.swipeUp()
+            scrolls += 1
+        }
+        XCTAssertTrue(period.waitForExistence(timeout: 5), "PERIOD missing after scroll")
+        XCTAssertTrue(parent.waitForExistence(timeout: 5), "PARENT missing after scroll")
+        XCTAssertTrue(footnote.waitForExistence(timeout: 5), "Parent footnote missing after scroll")
+        XCTAssertTrue(period.isHittable, "PERIOD stayed off-screen")
+        XCTAssertTrue(parent.isHittable, "PARENT stayed off-screen")
+        XCTAssertTrue(footnote.isHittable, "Parent footnote stayed off-screen")
     }
 
     private func unfoldForTwoPanes() {

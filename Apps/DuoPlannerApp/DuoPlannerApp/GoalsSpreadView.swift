@@ -41,7 +41,7 @@ struct GoalsSpreadView: View {
                             .navigationBarTitleDisplayMode(.inline)
                     case .goalEditor(let id):
                         GoalEditorView(
-                            router: router, session: session, period: period, goalID: id, showsInlineHeader: false
+                            router: router, session: session, period: period, goalID: id
                         )
                     case .taskInspector:
                         // Goals stack never hosts task routes.
@@ -59,7 +59,7 @@ struct GoalsSpreadView: View {
                 NavigationStack {
                     if router.activeEditorID == id {
                         GoalEditorView(
-                            router: router, session: session, period: period, goalID: id, showsInlineHeader: true
+                            router: router, session: session, period: period, goalID: id
                         )
                         .toolbar(.hidden, for: .navigationBar)
                     } else {
