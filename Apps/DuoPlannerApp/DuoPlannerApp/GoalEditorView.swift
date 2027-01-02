@@ -8,27 +8,38 @@ struct GoalEditorView: View {
     var goalID: UUID
     var showsInlineHeader: Bool
     @Environment(\.displayPosture) private var posture
+    @State private var isSaving = false
 
     var body: some View {
         let inset: CGFloat = (posture.isNarrowTwoPane || posture == .folded) ? 20 : 24
-        VStack(alignment: .leading, spacing: 0) {
-            if showsInlineHeader { header(narrow: posture.isNarrowTwoPane) }
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    titleField
-                    levelSection
-                    periodSection
-                    parentSection
+        Group {
+            if original == nil {
+                GoalsSelectGoalPlaceholder()
+            } else {
+                VStack(alignment: .leading, spacing: 0) {
+                    if showsInlineHeader { header(narrow: posture.isNarrowTwoPane) }
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 16) {
+                            if let message = session.lastErrorMessage {
+                                Text(message).font(.footnote).foregroundStyle(TodayInk.destructive)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .accessibilityIdentifier("goals-editor-error")
+                            }
+                            titleField
+                            levelSection
+                            periodSection
+                            parentSection
+                        }
+                        .padding(.horizontal, inset).padding(.top, 16).padding(.bottom, 60)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
                 }
-                .padding(.horizontal, inset).padding(.top, 16).padding(.bottom, 60)
-                .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
         .background(TabPlaceholderView.canvas)
         .navigationTitle("Edit Goal").navigationBarTitleDisplayMode(.inline)
-        .toolbar { if !showsInlineHeader { editorToolbar } }
+        .toolbar { if original != nil, !showsInlineHeader { editorToolbar } }
         .accessibilityElement(children: .contain).accessibilityIdentifier("goals-editor").todayMeasured("goals-editor")
-        .onAppear(perform: seedDraft)
     }
 
     @ToolbarContentBuilder private var editorToolbar: some ToolbarContent {
@@ -68,7 +79,7 @@ struct GoalEditorView: View {
             .foregroundStyle(TodayInk.accent)
             .frame(minWidth: 44, minHeight: 44)
             .contentShape(Rectangle())
-            .disabled(!canSave)
+            .disabled(!canSave || isSaving)
             .accessibilityLabel("Save").accessibilityIdentifier("goals-editor-save").todayMeasured("goals-editor-save")
     }
 
@@ -85,8 +96,7 @@ struct GoalEditorView: View {
         return VStack(alignment: .leading, spacing: 8) {
             sectionLabel("LEVEL")
             FlowLevelPills(level: draft.level, parent: parent, onSelect: applyLevel)
-            if parent != nil, TimeframeLevel.allCases.contains(where: { !GoalEditing.isLevelAllowed($0, parent: parent) }),
-               let note = GoalEditing.levelRestrictionNote(for: parent) {
+            if let note = GoalEditing.levelRestrictionNote(for: parent) {
                 footnote(note)
             }
             if let note = GoalEditing.incompatibleChildrenNote(level: draft.level, count: incompatibleCount) { footnote(note) }
@@ -103,7 +113,7 @@ struct GoalEditorView: View {
             if draft.level == .day, draft.period != original?.periodKey, let note = GoalEditing.sameDayMoveNote(count: sameDayCount) {
                 footnote(note)
             }
-            if let note = draft.periodNote { footnote(note) }
+            if let moved = draft.periodMoved { footnote(GoalEditing.periodMovedNote(moved)) }
         }.padding(16).todayCard()
     }
 
@@ -140,7 +150,7 @@ struct GoalEditorView: View {
                     Image(systemName: "chevron.right").frame(minWidth: 44, minHeight: 44)
                 }.disabled(next == nil).accessibilityLabel("Next \(name)")
             }
-            if let span = GoalEditing.dateSpan(for: draft.period) { footnote(span) }
+            if let span = GoalEditing.dateSpan(for: draft.period, timeZone: session.dayCalendar.timeZone) { footnote(span) }
         }
     }
 
@@ -190,11 +200,14 @@ struct GoalEditorView: View {
 
     private var original: Goal? { session.goal(id: goalID) }
     private var draft: GoalEditorDraft {
-        router.goalEditorDraft ?? GoalEditorDraft(goal: original ?? Goal(title: "", periodKey: period))
+        if let existing = router.goalEditorDraft, existing.goalID == goalID { return existing }
+        guard let original else { preconditionFailure("Edit Goal needs a live goal.") }
+        return GoalEditorDraft(goal: original)
     }
     private var parentGoal: Goal? { draft.parentID.flatMap { session.goal(id: $0) } }
     private var canSave: Bool {
-        !draft.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && incompatibleCount == 0
+        guard original != nil else { return false }
+        return !draft.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && incompatibleCount == 0
     }
     private var incompatibleCount: Int {
         guard let original else { return 0 }
@@ -205,19 +218,13 @@ struct GoalEditorView: View {
         return GoalEditing.sameDaySubGoals(of: original, in: session.catalog).count
     }
     private var dayRange: ClosedRange<Date> {
-        GoalEditing.dayRange(within: parentGoal?.periodKey) ?? Date.distantPast...Date.distantFuture
+        GoalEditing.dayRange(within: parentGoal?.periodKey, calendar: session.dayCalendar) ?? Date.distantPast...Date.distantFuture
     }
     private var titleBinding: Binding<String> {
         Binding(get: { draft.title }, set: { value in updateDraft { $0.title = value } })
     }
     private var dayBinding: Binding<Date> {
-        Binding(get: { dayDate(draft.period) }, set: { setPeriod(PeriodKey.day(containing: $0, timeZone: .current)) })
-    }
-
-    private func seedDraft() {
-        guard let original else { return }
-        if router.goalEditorDraft?.goalID != original.id { router.goalEditorDraft = GoalEditorDraft(goal: original) }
-        router.activeEditorID = original.id
+        Binding(get: { dayDate(draft.period) }, set: { setPeriod(PeriodKey.day(containing: $0, timeZone: session.dayCalendar.timeZone)) })
     }
 
     private func updateDraft(_ mutate: (inout GoalEditorDraft) -> Void) {
@@ -230,7 +237,7 @@ struct GoalEditorView: View {
         updateDraft { draft in
             draft.level = level
             draft.period = GoalEditing.retargetPeriod(from: draft.period, to: level, parent: parentGoal, today: period)
-            draft.periodNote = nil
+            draft.periodMoved = nil
         }
     }
 
@@ -240,9 +247,9 @@ struct GoalEditorView: View {
             let moved = GoalEditing.reparentPeriod(draft.period, into: parent)
             draft.period = moved.period
             if moved.moved {
-                draft.periodNote = "Period moves to \(GoalTreeOutline.periodLabel(moved.period)) to fit the new parent."
+                draft.periodMoved = moved.period
             } else {
-                draft.periodNote = nil
+                draft.periodMoved = nil
             }
         }
     }
@@ -250,14 +257,16 @@ struct GoalEditorView: View {
     private func setPeriod(_ period: PeriodKey) {
         updateDraft { draft in
             draft.period = period
-            draft.periodNote = nil
+            draft.periodMoved = nil
         }
     }
 
-    private func dayDate(_ key: PeriodKey) -> Date { key.dateInterval()?.start ?? Date() }
+    private func dayDate(_ key: PeriodKey) -> Date { key.dateInterval(calendar: session.dayCalendar)?.start ?? Date() }
 
     private func save() async {
-        guard let original, canSave else { return }
+        guard let original, canSave, !isSaving else { return }
+        isSaving = true
+        defer { isSaving = false }
         let batch = GoalEditing.editedGoals(
             original: original, title: draft.title, level: draft.level, period: draft.period,
             parentID: draft.parentID, in: session.catalog
@@ -278,7 +287,7 @@ private struct FlowLevelPills: View {
                 let allowed = GoalEditing.isLevelAllowed(item, parent: parent)
                 let selected = item == level
                 let name = GoalTreeOutline.levelName(item)
-                Button { if allowed { onSelect(item) } } label: {
+                Button { onSelect(item) } label: {
                     Text(name).font(.subheadline.weight(.semibold))
                         .foregroundStyle(levelTint(selected: selected, allowed: allowed))
                         .frame(maxWidth: .infinity, minHeight: 44)

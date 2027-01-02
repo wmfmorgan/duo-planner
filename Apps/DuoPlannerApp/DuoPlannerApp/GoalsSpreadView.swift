@@ -24,7 +24,7 @@ struct GoalsSpreadView: View {
         }
         .onChange(of: router.path(for: .goals)) { _, path in
             guard posture == .folded, router.activeEditorID != nil else { return }
-            let editing = path.contains { if case .goalEditor = $0 { return true } else { return false } }
+            let editing = path.contains { $0.isGoalEditor }
             if !editing { router.closeGoalEditor() }
         }
     }
@@ -44,6 +44,8 @@ struct GoalsSpreadView: View {
                             router: router, session: session, period: period, goalID: id, showsInlineHeader: false
                         )
                     case .taskInspector:
+                        // Goals stack never hosts task routes.
+                        let _ = assertionFailure("Goals navigation stack received a taskInspector route.")
                         EmptyView()
                     }
                 }
