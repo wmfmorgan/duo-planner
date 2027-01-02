@@ -57,9 +57,24 @@ final class SwiftDataGoalRepository: GoalRepository {
                 throw GoalRecordMappingError.duplicateGoalID(goal.id)
             }
         }
-        let batch = ModelContext(context.container)
-        batch.autosaveEnabled = false
-        let storedRecords = try batch.fetch(FetchDescriptor<V3GoalRecord>())
+        if context.hasChanges {
+            let batch = ModelContext(context.container)
+            batch.autosaveEnabled = false
+            try write(goals, seenInput: seenInput, in: batch)
+            try persist(batch)
+            return
+        }
+        do {
+            try write(goals, seenInput: seenInput, in: context)
+            try persist(context)
+        } catch {
+            context.rollback()
+            throw error
+        }
+    }
+
+    private func write(_ goals: [Goal], seenInput: Set<UUID>, in context: ModelContext) throws {
+        let storedRecords = try context.fetch(FetchDescriptor<V3GoalRecord>())
         let priorByID = Dictionary(
             try storedRecords.map { ($0.id, try mapped($0)) },
             uniquingKeysWith: { existing, _ in existing }
@@ -77,14 +92,13 @@ final class SwiftDataGoalRepository: GoalRepository {
             if let prior = priorByID[goal.id], goal.periodKey != prior.periodKey {
                 persisted.rolloverReviewDay = nil
             }
-            let stored = recordByID[goal.id] ?? insertRecord(in: batch)
+            let stored = recordByID[goal.id] ?? insertRecord(in: context)
             stored.apply(persisted)
             recordByID[goal.id] = stored
         }
         for goal in goals {
             recordByID[goal.id]?.parent = goal.parentID.flatMap { recordByID[$0] }
         }
-        try persist(batch)
     }
 
     func delete(id: UUID) async throws {

@@ -98,8 +98,7 @@ final class GoalRepositoryTests: XCTestCase {
         let loaded = try XCTUnwrap(fetched)
         XCTAssertEqual(loaded.status, .done)
         try await repo.save(loaded)
-        let rewritten = try context.fetch(FetchDescriptor<DuoPlannerSchemaV3.GoalRecord>())
-        XCTAssertEqual(rewritten.first { $0.id == record.id }?.statusRaw, "done")
+        XCTAssertEqual(record.statusRaw, "done")
     }
 
     func testDeleteSubtreeUnlinksTasksAndRemovesDescendants() async throws {
