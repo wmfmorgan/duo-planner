@@ -79,6 +79,7 @@ private func key(_ raw: String) throws -> PeriodKey {
     #expect(GoalEditing.dateSpan(for: try key("2026-W53"), locale: locale, timeZone: gmt) == "Dec 28, 2026 – Jan 3, 2027")
     #expect(GoalEditing.dateSpan(for: .life, locale: locale, timeZone: gmt) == nil)
     #expect(GoalEditing.dateSpan(for: try key("2027-01-01"), locale: locale, timeZone: gmt) == nil)
+    #expect(GoalEditing.periodMovedNote(q1) == "Period moves to Q1 2027 to fit the new parent.")
 
     var cal = Calendar(identifier: .gregorian)
     cal.timeZone = gmt

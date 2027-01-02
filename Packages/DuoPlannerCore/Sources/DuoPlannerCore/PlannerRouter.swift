@@ -27,6 +27,11 @@ public enum PlannerRoute: Equatable, Hashable, Sendable {
     case goalInspector(UUID)
     case goalEditor(UUID)
     case taskInspector(UUID)
+
+    public var isGoalEditor: Bool {
+        if case .goalEditor = self { return true }
+        return false
+    }
 }
 
 public struct GoalEditorDraft: Equatable, Sendable {
@@ -35,7 +40,7 @@ public struct GoalEditorDraft: Equatable, Sendable {
     public var level: TimeframeLevel
     public var period: PeriodKey
     public var parentID: UUID?
-    public var periodNote: String?
+    public var periodMoved: PeriodKey?
 
     public init(goal: Goal) {
         goalID = goal.id
@@ -43,7 +48,7 @@ public struct GoalEditorDraft: Equatable, Sendable {
         level = goal.level
         period = goal.periodKey
         parentID = goal.parentID
-        periodNote = nil
+        periodMoved = nil
     }
 }
 
@@ -174,7 +179,7 @@ public final class PlannerRouter {
         activeEditorID = nil
         goalEditorDraft = nil
         var path = path(for: .goals)
-        if case .goalEditor = path.last {
+        if path.last?.isGoalEditor == true {
             path.removeLast()
             setPath(path, for: .goals)
         }

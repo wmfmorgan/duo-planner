@@ -209,6 +209,8 @@ import Testing
     #expect(router.activeEditorID == goal.id)
     #expect(router.goalEditorDraft?.title == "Seed Day")
     #expect(router.path(for: .goals) == [.goalInspector(goal.id), .goalEditor(goal.id)])
+    #expect(PlannerRoute.goalEditor(goal.id).isGoalEditor)
+    #expect(!PlannerRoute.goalInspector(goal.id).isGoalEditor)
     router.goalEditorDraft?.title = "Draft Title"
     router.openGoalEditor(for: goal, onePane: false)
     #expect(router.goalEditorDraft?.title == "Draft Title")

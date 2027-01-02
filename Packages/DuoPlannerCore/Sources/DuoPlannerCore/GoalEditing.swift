@@ -185,6 +185,10 @@ public enum GoalEditing: Sendable {
         }
     }
 
+    public static func periodMovedNote(_ period: PeriodKey) -> String {
+        "Period moves to \(GoalTreeOutline.periodLabel(period)) to fit the new parent."
+    }
+
     public static func parentListNote(level: TimeframeLevel, period: PeriodKey) -> String {
         if level == .day {
             return "Only goals whose period contains \(GoalTreeOutline.periodLabel(period)) are listed."

@@ -50,7 +50,7 @@ public final class SpreadSession {
     private let rollover: (any RolloverService)?
     private let now: @Sendable () -> Date
     private let reminders: ReminderSource?
-    private let dayCalendar: Calendar
+    public let dayCalendar: Calendar
     private var loadGeneration = 0
     private var externalGeneration = 0
     private var reminderItems: [ReminderItem] = []
