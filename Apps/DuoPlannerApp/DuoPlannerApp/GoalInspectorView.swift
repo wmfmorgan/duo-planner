@@ -50,7 +50,10 @@ struct GoalInspectorView: View {
     }
 
     private func editButton(_ goal: Goal) -> some View {
-        Button("Edit") { router.openGoalEditor(for: goal, onePane: posture == .folded) }
+        Button("Edit") {
+            session.lastErrorMessage = nil
+            router.openGoalEditor(for: goal, onePane: posture == .folded)
+        }
             .buttonStyle(.plain)
             .foregroundStyle(TodayInk.accent)
             .frame(minWidth: 44, minHeight: 44)

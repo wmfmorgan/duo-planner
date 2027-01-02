@@ -367,6 +367,22 @@ struct GoalsTreeTests {
         #expect(await fixture.waitUntilIdentifier("goals-inspector"))
     }
 
+    @Test func deletingGoalWhileEditorOpenShowsPlaceholder() async throws {
+        let size = CGSize(width: 1024, height: 768)
+        let layout = DisplayPosture.spreadLayout(contentBounds: CGRect(origin: .zero, size: size), division: nil)
+        let fixture = try await makeGoalsFixture(size: size, posture: .unfolded(layout), typeSize: .large)
+        defer { fixture.host.close() }
+        let year = try #require(fixture.session.catalog.first { $0.title == "Seed Year" })
+        fixture.router.selectGoal(id: year.id)
+        fixture.router.openGoalEditor(for: year, onePane: false)
+        #expect(await fixture.waitUntilIdentifier("goals-editor"))
+        let repo = SwiftDataGoalRepository(context: fixture.container.mainContext)
+        try await repo.delete(id: year.id)
+        await fixture.session.load(period: PeriodKey.day(containing: Date(), timeZone: .current))
+        #expect(fixture.session.goal(id: year.id) == nil)
+        #expect(await fixture.waitUntilIdentifier("goals-select-placeholder"))
+    }
+
     @Test func savingDayParentEditMovesSameDayChild() async throws {
         let day = PeriodKey.day(containing: Date(), timeZone: .current)
         let fixture = try await makeGoalsFixture(size: CGSize(width: 1024, height: 768), posture: .unfolded(
